@@ -8,7 +8,7 @@ PADELEANDO is a full-stack web app for managing padel tennis tournaments. It sup
 
 ## Current Status (updated 2026-11-28)
 
-- **In progress: Vista del torneo** — branch `feat/torneo-vista` (both repos). Stages 1 and 2 of 7 done: live match on the server (API) and the match number on every card (see [Número de partido](#número-de-partido)). Plan: Project doc `claude/torneo-vista-plan.md`. Mockups: https://claude.ai/artifact/PV5BG3fPkNN1TXBDZyN9We
+- **In progress: Vista del torneo** — branch `feat/torneo-vista` (both repos). Stages 1 to 3 of 7 done: live match on the server, the match number on every card and live scoring inside the tournament (see [Número de partido](#número-de-partido) and [En vivo](#en-vivo)). Plan: Project doc `claude/torneo-vista-plan.md`. Mockups: https://claude.ai/artifact/PV5BG3fPkNN1TXBDZyN9We
 - **In progress: Perfil de club** — branch `feat/club-perfil` (both repos), the six stages committed, pending the real test. Resumen · Reservar · Fotos · Gestión, `/club/:id/torneos`, `/club/:id/editar`, gallery, follow, floor color per court and opening hours past midnight (see [Perfil de club](#perfil-de-club)). Mockup: https://claude.ai/artifact/M7X6TF6Pdi8pCbkXiYND9m
 - **In progress: Cards de torneo** — branch `feat/cards-torneo` (both repos). One card system for every tournament list plus a Calendario tab (see [Cards de torneo](#cards-de-torneo)). Mockup: https://claude.ai/artifact/BtVLoLqXkyWLei3ogEyLYT
 - **In progress: Home público** — branch `feat/home-publico` (both repos). New landing for visitors at `/` (see [Portada del visitante](#portada-del-visitante)). Mockup: https://claude.ai/artifact/NQ7phGaJwe1fwSHBSA4FTY
@@ -183,6 +183,15 @@ Rules that keep the three from drifting:
 - Leagues run on a fixed weekday: the profile's weekday chart only renders with 3+ active days, otherwise it is five empty bars.
 
 **The profile's advanced stats are gated server-side.** `GET /groups/user/:username` returns them only to the owner, or to anyone if a premium user opted in via `users.advanced_stats_public` (default `false`). The queries that only feed that block are skipped entirely when it won't render. The frontend's `canSeeAdvanced` mirrors the same rule for the UI and the profile snapshot, but it is cosmetic — the payload is the source of truth, so don't put those fields back into the public response.
+
+### En vivo
+
+- A match in play lives on the server (`tournament.live_match`, see the API's CLAUDE.md › En vivo). The browser keeps only drafts: the load forms of `Matches` and `Previa` (localStorage) before a match starts.
+- `useTournament` exposes `handleLiveStart`, `handleLiveOps` (optimistic: applies `utils/live.js#applyLiveOp`, the mirror of the API's `lib/live.js`, then takes the server's list), `handleLiveCancel` and `handleLiveFinish` (saves with `liveId`, the API removes the entry). `Main` passes them as `acciones.vivo`.
+- `components/Live/LiveMatchCard.jsx` is the one live card: number, phase, court, clock with pause, games per set and, with `canEdit`, the +/− buttons, pause, next set, finish and cancel. Liga and previa show it in "En juego" above the drafts; the bracket below the tree; the spectator in `SpectatorLive`.
+- Starting: "Empezar" on a fixture match or on a draft (or its timer) calls `handleLiveStart`; in the bracket, "Empezar partido" on the match card. "Cargar resultado" still opens a draft for a match that was not followed live.
+- Whoever manages also refreshes every 30 s while there are live matches: another organizer or the live bar may change them.
+- Every clock reads `pausedAt`/`pausedMs`. Never compute elapsed time from `startedAt` alone.
 
 ### Número de partido
 

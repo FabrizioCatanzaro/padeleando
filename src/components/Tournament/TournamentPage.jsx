@@ -355,7 +355,7 @@ export default function TournamentPage({
                   onAddMatch={acciones.onAddMatch}
                   onEditMatch={acciones.onEditMatch}
                   onDeleteMatch={acciones.onDeleteMatch}
-                  onSetLiveMatch={acciones.onSetLiveMatch}
+                  vivo={acciones.vivo}
                   onAddScheduled={acciones.onAddScheduled}
                   onEditScheduled={acciones.onEditScheduled}
                   onDeleteScheduled={acciones.onDeleteScheduled}
@@ -371,7 +371,7 @@ export default function TournamentPage({
                   onAddMatch={acciones.onAddMatch}
                   onEditMatch={acciones.onEditMatch}
                   onDeleteMatch={acciones.onDeleteMatch}
-                  onSetLiveMatch={acciones.onSetLiveMatch}
+                  vivo={acciones.vivo}
                   onAddScheduled={acciones.onAddScheduled}
                   onEditScheduled={acciones.onEditScheduled}
                   onDeleteScheduled={acciones.onDeleteScheduled}
@@ -412,7 +412,7 @@ export default function TournamentPage({
                 onClearMatch={acciones?.onClearBracketMatch}
                 onSetBracket={acciones?.onSetBracket}
                 onDeleteBracket={acciones?.onDeleteBracket}
-                onSetLiveMatch={acciones?.onSetLiveMatch}
+                vivo={acciones?.vivo}
                 onProgramar={esCopa ? acciones?.onProgramarCruce : undefined}
               />
             </>
@@ -426,7 +426,7 @@ export default function TournamentPage({
               onUpdateMatch={acciones?.onUpdateBracketMatch}
               onClearMatch={acciones?.onClearBracketMatch}
               onSetBracket={acciones?.onSetBracket}
-              onSetLiveMatch={acciones?.onSetLiveMatch}
+              vivo={acciones?.vivo}
               onProgramar={acciones?.onProgramarCruce}
             />
           )}

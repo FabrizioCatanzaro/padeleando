@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { api } from '../utils/api';
-import { adaptTournament, adaptMatch, adaptScheduled, patchBracketNames, getTournamentWinnerLabel, courtIdDe } from '../utils/helpers';
+import { adaptTournament, adaptMatch, adaptScheduled, patchBracketNames, getTournamentWinnerLabel, courtIdDe, localDateStr } from '../utils/helpers';
+import { applyLiveOp } from '../utils/live';
 import { useAuth } from '../context/useAuth';
 import { useToast } from '../context/useToast';
 
@@ -110,6 +111,7 @@ export function useTournament(groupId, tournamentId) {
   // fila afectada (RETURNING *), así que se aplica esa respuesta al estado
   // local en vez de volver a pedir el torneo entero. La tabla de posiciones se
   // deriva de `matches` en el cliente, de modo que se actualiza sola.
+  const sinLive = ({ live_match: _omit, ...row }) => row; // eslint-disable-line no-unused-vars
   async function handleAddMatch(matchData) {
     const created = await api.matches.create({
       tournamentId: tournament.id,
@@ -126,14 +128,16 @@ export function useTournament(groupId, tournamentId) {
       // Si venía programado, el backend lo saca del fixture en la misma
       // llamada: en dos viajes, un fallo entre medio lo dejaría duplicado.
       scheduledId:  matchData.scheduledId ?? null,
+      liveId:       matchData.liveId ?? null,
     });
     // El backend ordena por created_at DESC: el nuevo va al principio.
     setTournament((prev) => (prev ? {
       ...prev,
-      matches: [adaptMatch(created), ...prev.matches],
+      matches: [adaptMatch(sinLive(created)), ...prev.matches],
       scheduled_matches: matchData.scheduledId
         ? (prev.scheduled_matches ?? []).filter((s) => s.id !== matchData.scheduledId)
         : (prev.scheduled_matches ?? []),
+      ...(matchData.liveId ? { live_match: created.live_match?.length ? created.live_match : null } : {}),
     } : prev));
     flash();
     showToast('Partido registrado');
@@ -494,12 +498,68 @@ export function useTournament(groupId, tournamentId) {
     showToast('Inscripción actualizada');
   }
 
-  async function handleSetLiveMatch(data) {
-    await api.tournaments.setLive(tournament.id, data ?? null);
-    // Solo es metadata para los espectadores (ReadonlyView). No hace falta
-    // recargar todo el torneo (eso disparaba el skeleton de carga y el
-    // parpadeo al iniciar el cronómetro); basta con actualizar el estado local.
-    setTournament((prev) => (prev ? { ...prev, live_match: data ?? null } : prev));
+  // ── En vivo ─────────────────────────────────────────────────────────
+  // El servidor es la fuente: cada respuesta trae la lista entera y reemplaza la local.
+  const setLive = (list) => setTournament((prev) => (prev ? { ...prev, live_match: list?.length ? list : null } : prev));
+
+  async function handleLiveStart(body) {
+    try {
+      const res = await api.tournaments.liveStart(tournament.id, body);
+      setLive(res.live_match);
+      return res.entry;
+    } catch (err) {
+      showToast(err.message, 'error');
+      return null;
+    }
+  }
+
+  // Optimista: el +1 se ve al instante y la respuesta del servidor lo confirma.
+  async function handleLiveOps(entryId, ops) {
+    setTournament((prev) => {
+      if (!prev) return prev;
+      const list = Array.isArray(prev.live_match) ? prev.live_match : [];
+      return { ...prev, live_match: list.map((e) => (e.id === entryId
+        ? ops.reduce((acc, op) => (acc ? applyLiveOp(acc, op) ?? acc : acc), e)
+        : e)) };
+    });
+    try {
+      const res = await api.tournaments.liveOps(tournament.id, entryId, ops);
+      setLive(res.live_match);
+    } catch (err) {
+      showToast(err.message, 'error');
+      reload(true);
+    }
+  }
+
+  async function handleLiveCancel(entryId) {
+    try {
+      const res = await api.tournaments.liveCancel(tournament.id, entryId);
+      setLive(res.live_match);
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  }
+
+  // Terminar: guarda el resultado con liveId y el servidor saca la entrada en la misma llamada.
+  async function handleLiveFinish(entry, result) {
+    try {
+      if (entry.source === 'bracket') {
+        await handleUpdateBracketMatch(entry.bracketMatchId, result.score1, result.score2, null, result.court, false,
+          { sets_format: result.sets_format, sets: result.sets, liveId: entry.id }, entry.cup ?? 'oro');
+      } else {
+        await handleAddMatch({
+          team1: entry.team1Ids, team2: entry.team2Ids,
+          score1: result.score1, score2: result.score2,
+          date: localDateStr(), duration_seconds: null,
+          sets_format: result.sets_format, sets: result.sets,
+          court: result.court, scheduledId: entry.scheduledId ?? null, liveId: entry.id,
+        });
+      }
+      return true;
+    } catch (err) {
+      showToast(err.message, 'error');
+      return false;
+    }
   }
 
   // El back guarda el calendario como partidos programados y devuelve el
@@ -563,8 +623,10 @@ export function useTournament(groupId, tournamentId) {
       score1, score2, duration_seconds, court,
       sets_format: setsData.sets_format ?? null,
       sets:        setsData.sets ?? [],
+      ...(setsData.liveId ? { liveId: setsData.liveId } : {}),
     }, cup);
     applyBracket(res[colCuadro(cup)], cup);
+    if (setsData.liveId) setLive(res.live_match);
     flash();
     showToast(isEdit ? 'Partido actualizado' : 'Partido registrado');
   }
@@ -648,7 +710,8 @@ export function useTournament(groupId, tournamentId) {
     handleAddPlayer,   handleEditPlayer,   handleDeletePlayer,
     handleAddPair,     handleEditPair,     handleDeletePair,     handleWithdrawPair,
     handleResetScores, handleDeleteTournament,
-    getShareLink, handleToggleStatus, handleUpdateName, handleUpdateClubEvent, handleUpdateSignup, handleUpdateDatos, handleSetLiveMatch,
+    getShareLink, handleToggleStatus, handleUpdateName, handleUpdateClubEvent, handleUpdateSignup, handleUpdateDatos,
+    handleLiveStart, handleLiveOps, handleLiveCancel, handleLiveFinish,
     handleGenerateSchedule, handleGenerateBracket, handleUpdateBracketMatch, handleClearBracketMatch, handleSetBracket, handleDeleteBracket,
     handleUpdateMode, handleUpdateLiga, handleGeneratePlayoffs, handleUploadFlyer, handleDeleteFlyer,
     handleProgramarCruce, handlePropuestaCopa, handleArmarCopa,

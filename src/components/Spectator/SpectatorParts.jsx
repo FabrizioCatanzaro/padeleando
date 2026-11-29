@@ -19,6 +19,7 @@ import Standings from "../Standings/Standings";
 // 111 KB de Recharts a toda visita del modo espectador.
 const Stats = lazy(() => import("../Stats/Stats"));
 import MatchCard from "../Matches/MatchCard";
+import LiveMatchCard from "../Live/LiveMatchCard";
 import { porNumeroDesc } from "../../utils/matchNumbers";
 import Bracket from "../Americano/Bracket";
 import PhotoGallery from "../Photos/PhotoGallery";
@@ -854,14 +855,21 @@ function CourtName({ pos, player, side, avatarSize = 22 }) {
   );
 }
 
+// Games del set en juego, para la cancha del Modo TV; null antes del primer game.
+function marcadorCorto(match) {
+  const s = match.sets?.[match.sets.length - 1];
+  if (!s || match.startedAt == null || (s.s1 === 0 && s.s2 === 0 && match.sets.length === 1)) return null;
+  return `${s.s1}-${s.s2}`;
+}
+
 // Cronómetro que tickea desde el timestamp de inicio del partido.
-function CourtTimer({ startedAt }) {
+function CourtTimer({ startedAt, pausedAt = null, pausedMs = 0 }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, []);
-  const secs = Math.max(0, Math.floor((now - startedAt) / 1000));
+  const secs = Math.max(0, Math.floor(((pausedAt ?? now) - startedAt - (pausedMs ?? 0)) / 1000));
   const mm = String(Math.floor(secs / 60)).padStart(2, "0");
   const ss = String(secs % 60).padStart(2, "0");
   return (
@@ -910,14 +918,14 @@ function LiveCourt({ match, tournament, isAmericano, avatarSize = 22 }) {
       {/* VS sobre la red */}
       <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
         <div className="w-9 h-9 sm:w-11 sm:h-11 lg:w-14 lg:h-14 rounded-full bg-base/85 border border-brand/40 backdrop-blur-sm flex items-center justify-center">
-          <span className="font-condensed font-bold text-brand text-[12px] sm:text-[14px] lg:text-[18px]">VS</span>
+          <span className="font-condensed font-bold text-brand text-[12px] sm:text-[14px] lg:text-[18px] tabular-nums">{marcadorCorto(match) ?? 'VS'}</span>
         </div>
       </div>
 
       {/* Cronómetro — franja inferior de la imagen */}
       {match.startedAt != null && (
         <div className="absolute left-1/2 top-[91%] -translate-x-1/2 -translate-y-1/2 z-10">
-          <CourtTimer startedAt={match.startedAt} />
+          <CourtTimer startedAt={match.startedAt} pausedAt={match.pausedAt} pausedMs={match.pausedMs} />
         </div>
       )}
     </div>
@@ -1146,13 +1154,13 @@ function TickerItem({ item }) {
 // Se inyecta arriba de la Previa (fase de grupos) y del Cuadro, filtrando por fase.
 
 // Cronómetro compacto que tickea desde el inicio del partido.
-export function LiveClock({ startedAt }) {
+export function LiveClock({ startedAt, pausedAt = null, pausedMs = 0 }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, []);
-  const secs = Math.max(0, Math.floor((now - startedAt) / 1000));
+  const secs = Math.max(0, Math.floor(((pausedAt ?? now) - startedAt - (pausedMs ?? 0)) / 1000));
   const mm = String(Math.floor(secs / 60)).padStart(2, "0");
   const ss = String(secs % 60).padStart(2, "0");
   return <span className="font-mono text-[11px] text-brand tabular-nums shrink-0">{mm}:{ss}</span>;
@@ -1178,7 +1186,7 @@ export function SpectatorLiveCard({ match, tournament, isAmericano }) {
           {phaseLabel && <span className="text-brand/40 truncate">· {phaseLabel}</span>}
           {court != null && <span className="text-brand/40 shrink-0">· CANCHA {court}</span>}
         </div>
-        {live && <LiveClock startedAt={match.startedAt} />}
+        {live && <LiveClock startedAt={match.startedAt} pausedAt={match.pausedAt} pausedMs={match.pausedMs} />}
       </div>
       <div className="flex items-center gap-3">
         <div className="flex-1 min-w-0 font-condensed font-bold text-[14px] text-white leading-tight text-left">
@@ -1213,7 +1221,12 @@ export function SpectatorLive({ tournament, isAmericano, scope }) {
       </div>
       <div className="flex flex-col gap-2.5">
         {sorted.map((m, i) => (
-          <SpectatorLiveCard key={i} match={m} tournament={tournament} isAmericano={isAmericano} />
+          m.id ? (
+            <LiveMatchCard key={m.id} entry={m} tournament={tournament} canEdit={false}
+              titulo={isAmericano && m.phase && m.phase !== 'previa' ? (PHASE_LABEL[m.phase] ?? null) : null} />
+          ) : (
+            <SpectatorLiveCard key={i} match={m} tournament={tournament} isAmericano={isAmericano} />
+          )
         ))}
       </div>
     </div>

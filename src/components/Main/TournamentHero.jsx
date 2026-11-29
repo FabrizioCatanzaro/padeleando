@@ -16,7 +16,7 @@ import { flyerSrc } from '../../utils/flyer';
 // Reloj del partido en curso. Vive acá y no adentro del formulario: el que mira
 // no tiene ningún formulario abierto, y el organizador puede cerrar el suyo sin
 // que el cronómetro del espectador se quede sin dueño.
-function LiveClock({ startedAt }) {
+function LiveClock({ startedAt, pausedAt = null, pausedMs = 0 }) {
   const [ahora, setAhora] = useState(() => Date.now());
   useEffect(() => {
     if (!startedAt) return undefined;
@@ -24,7 +24,7 @@ function LiveClock({ startedAt }) {
     return () => clearInterval(id);
   }, [startedAt]);
   if (!startedAt) return null;
-  const s = Math.max(0, Math.floor((ahora - startedAt) / 1000));
+  const s = Math.max(0, Math.floor(((pausedAt ?? ahora) - startedAt - (pausedMs ?? 0)) / 1000));
   return (
     <span className="text-green tabular-nums">
       {String(Math.floor(s / 60)).padStart(2, '0')}:{String(s % 60).padStart(2, '0')}
@@ -309,7 +309,7 @@ export default function TournamentHero({
                 {jugandose ? 'En juego' : 'Por empezar'}
                 {m.court != null && <span className="text-soft font-normal">· Cancha {m.court}</span>}
                 {fase && <span className="text-soft font-normal">· {fase.charAt(0) + fase.slice(1).toLowerCase()}</span>}
-                {jugandose && <span className="font-normal">· <LiveClock startedAt={m.startedAt} /></span>}
+                {jugandose && <span className="font-normal">· <LiveClock startedAt={m.startedAt} pausedAt={m.pausedAt} pausedMs={m.pausedMs} /></span>}
               </span>
               <div className="text-[15px] font-semibold text-white leading-snug">
                 {m.team1Label} <span className="text-secondary font-normal text-[13px]">contra</span> {m.team2Label}

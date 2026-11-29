@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useCallback } from "react";
 import { Trophy, Pencil, Trash2, Info, CalendarClock } from "lucide-react";
 import { PairAvatar } from "../shared/PlayerAvatar";
 import { courtLabel, AMERICANO_MIN_PAIRS, MAX_PREVIA_MATCHES, previaPendingPairs, isPreviaComplete, setWinner, visibleSetsCount, scoreFromSets, bracketNodes, courtName, courtIdDe, tournamentCourts, fmtHora } from "../../utils/helpers";
@@ -10,6 +10,8 @@ import BracketStory from "../Snapshot/BracketStory";
 import { ScoreRow, MatchNumber } from "../Matches/MatchCard";
 import { numeroDeCuadro } from "../../utils/matchNumbers";
 import AvisoDirectas from "./AvisoDirectas";
+import LiveMatchCard from "../Live/LiveMatchCard";
+import { liveEntries } from "../../utils/live";
 import useDragScroll from "../../hooks/useDragScroll";
 
 const PHASE_TITLE = { dieciseisavos: "16AVOS DE FINAL", octavos: "OCTAVOS", cuartos: "CUARTOS DE FINAL", semis: "SEMIFINALES", final: "FINAL", tercer: "TERCER PUESTO" };
@@ -78,47 +80,6 @@ function PairName({ name, className = "" }) {
       <span className="break-words">{name.slice(idx + 3)}</span>
     </span>
   );
-}
-
-const EMPTY_TIMER = { startedAt: null, stoppedAt: null };
-const getLiveKey  = (id) => `bracket_live_${id}`;
-
-/**
- * Reconstruye los partidos en curso del cuadro a partir de lo que ya sabe el
- * servidor (`live_match`), para cuando este navegador no los tiene guardados.
- *
- * Sólo se toman las entradas de una fase del cuadro y que apunten a un cruce que
- * todavía no se jugó: si el resultado ya está cargado, `live_match` quedó viejo
- * y no hay nada que reabrir.
- */
-function recuperarVivosDelServidor(tournament, bracket, cup) {
-  const entradas = (Array.isArray(tournament?.live_match) ? tournament.live_match : [])
-    .filter((e) => (e.cup ?? 'oro') === cup);
-  if (!bracket || entradas.length === 0) return [];
-
-  const cruces = bracketNodes(bracket).map((m) => ({ m, phase: m.phase }));
-
-  const usados = new Set();
-  const out = [];
-  for (const e of entradas) {
-    const encontrado = cruces.find(({ m, phase }) =>
-      !usados.has(m.id)
-      && m.winner_id == null
-      && phase === e.phase
-      && m.pair1_name === e.team1Label
-      && m.pair2_name === e.team2Label);
-    if (!encontrado) continue;
-    usados.add(encontrado.m.id);
-    out.push({
-      matchId: encontrado.m.id,
-      timer: { startedAt: e.startedAt ?? null, stoppedAt: null },
-      score: {
-        score1: 0, score2: 0, duration_seconds: null,
-        court: e.court ?? null, sets_format: null, sets: [],
-      },
-    });
-  }
-  return out;
 }
 
 // Inverso de la propagación del ganador: qué partido se alimenta del ganador de matchId.
@@ -262,7 +223,7 @@ function BracketMatchCard({
       </div>
 
       {/* Anunciar el cruce: sólo si las dos parejas ya están confirmadas. */}
-      {isOwner && !isPlayed && !isTBD1 && !isTBD2 && (
+      {isOwner && !isPlayed && !isTBD1 && !isTBD2 && !anunciado && (
         <div className="mt-2.5">
           <button
             onClick={onToggleLive}
@@ -272,9 +233,7 @@ function BracketMatchCard({
                       : 'bg-transparent text-muted border-dashed border-border-strong hover:text-white hover:border-border-mid'
             }`}
           >
-            {enVivo ? 'DEJAR DE MARCAR EN VIVO'
-              : proximo ? 'SACAR DE PRÓXIMOS'
-              : onProgramar ? 'ANUNCIAR' : 'PROGRAMAR'}
+            EMPEZAR PARTIDO
           </button>
         </div>
       )}
@@ -455,29 +414,13 @@ function BracketPlayedCard({ match, tournament, isOwner, onEdit, onClear, phase,
 
 // ── Componente principal ───────────────────────────────────────────────────────
 // `cup` elige el cuadro de la copa: 'oro' (el principal) o 'plata'. `onProgramar` sólo llega en la copa.
-export default function Bracket({ tournament, isOwner, onGenerateBracket, onUpdateMatch, onClearMatch, onSetBracket, onDeleteBracket, onSetLiveMatch, onProgramar, cup = 'oro' }) {
+export default function Bracket({ tournament, isOwner, onGenerateBracket, onUpdateMatch, onClearMatch, onSetBracket, onDeleteBracket, vivo = null, onProgramar, cup = 'oro' }) {
   const bracket = cup === 'plata' ? tournament.bracket_plata : tournament.bracket;
-  const liveId = cup === 'plata' ? `${tournament.id}:plata` : tournament.id;
   const esPlata = cup === 'plata';
   const esCopa = tournament.format === 'copa';
 
-  const [liveMatches,  setLiveMatches]  = useState(() => {
-    // En modo readOnly NUNCA se leen partidos en curso: el localStorage se
-    // comparte entre pestañas y muestra live matches del owner.
-    if (!isOwner) return [];
-    let guardados = [];
-    try {
-      const raw = localStorage.getItem(getLiveKey(liveId));
-      const parsed = raw ? JSON.parse(raw) : [];
-      if (Array.isArray(parsed)) guardados = parsed;
-    } catch { guardados = []; }
-    if (guardados.length > 0) return guardados;
-    // Este navegador no sabe del partido, pero el servidor sí: el organizador
-    // lo arrancó desde otro dispositivo, o limpió los datos del sitio. Sin esto
-    // el encabezado decía EN VIVO y el cuadro no mostraba nada.
-    return recuperarVivosDelServidor(tournament, bracket, cup);
-  });
-  // Each entry: { matchId, timer: {...}, score: { score1, score2, duration_seconds } }
+  // Los partidos del cuadro en juego viven en el servidor, uno por cruce.
+  const vivos = liveEntries(tournament).filter((e) => e.source === 'bracket' && (e.cup ?? 'oro') === cup);
 
   const [saving,       setSaving]       = useState(null);
   const [generating,   setGenerating]   = useState(false);
@@ -496,111 +439,29 @@ export default function Bracket({ tournament, isOwner, onGenerateBracket, onUpda
   const [reorgBlocked, setReorgBlocked] = useState(false);
   const [programando, setProgramando] = useState(null);
 
-  // Persist liveMatches + sync onSetLiveMatch
-  const prevLiveRef = useRef(liveMatches);
   const dragRef = useDragScroll();
   const findBracketMatchWithPhase = useCallback((matchId) => {
     const found = bracketNodes(bracket).find((m) => m.id === matchId);
     return found ? { match: found, phase: found.phase } : null;
   }, [bracket]);
 
-  useEffect(() => {
-    // El espectador (y el cuadro dentro del modo TV) monta este mismo
-    // componente con isOwner=false y la lista vacía. Si escribiera, borraría del
-    // localStorage los partidos que el organizador tiene abiertos en otra
-    // pestaña del mismo navegador: era exactamente eso lo que hacía desaparecer
-    // el partido en vivo del cuadro mientras el encabezado lo seguía anunciando.
-    if (!isOwner) return;
-    const key = getLiveKey(liveId);
-    if (liveMatches.length > 0) localStorage.setItem(key, JSON.stringify(liveMatches));
-    else                        localStorage.removeItem(key);
-
-    const prevIds = new Set(prevLiveRef.current.map(m => m.matchId));
-    const currIds = new Set(liveMatches.map(m => m.matchId));
-    const changed = prevIds.size !== currIds.size ||
-      [...currIds].some(id => !prevIds.has(id)) ||
-      [...prevIds].some(id => !currIds.has(id));
-
-    // Detectar si cambió la cancha o arrancó/reanudó el cronómetro en partidos que
-    // ya están en vivo (no sincronizar por cambios en score)
-    const dataChanged = liveMatches.some((lm) => {
-      const prevMatch = prevLiveRef.current.find(m => m.matchId === lm.matchId);
-      if (!prevMatch) return false;
-      return prevMatch.score.court !== lm.score.court
-        || (prevMatch.timer?.startedAt ?? null) !== (lm.timer?.startedAt ?? null);
-    });
-
-    if (changed || dataChanged) {
-      const labels = liveMatches.map(lm => {
-        const result = findBracketMatchWithPhase(lm.matchId);
-        if (!result) return null;
-        return { team1Label: result.match.pair1_name, team2Label: result.match.pair2_name, phase: result.phase, court: lm.score.court ?? null, startedAt: lm.timer?.startedAt ?? null, ...(esPlata ? { cup } : {}) };
-      }).filter(Boolean);
-      // Los anuncios del otro cuadro de la copa se conservan.
-      const otros = (Array.isArray(tournament.live_match) ? tournament.live_match : []).filter((x) => (x.cup ?? 'oro') !== cup && x.phase !== 'previa' && esCopa);
-      const todos = [...otros, ...labels];
-      onSetLiveMatch?.(todos.length > 0 ? todos : null);
-    }
-    prevLiveRef.current = liveMatches;
-  }, [liveMatches, liveId, isOwner, findBracketMatchWithPhase, onSetLiveMatch, tournament.live_match, cup, esPlata, esCopa]);
-
+  // Empezar un cruce: lo crea en vivo con sus dos parejas y la cancha programada.
   function handleToggleLive(matchId) {
-    const existing = liveMatches.find(m => m.matchId === matchId);
-    if (existing) {
-      setLiveMatches(prev => prev.filter(m => m.matchId !== matchId));
-    } else {
-      // La cancha programada del cruce de la copa llega como valor inicial.
-      const court = findBracketMatchWithPhase(matchId)?.match.programado?.court ?? null;
-      setLiveMatches(prev => [...prev, {
-        matchId,
-        timer: EMPTY_TIMER,
-        score: { score1: 0, score2: 0, duration_seconds: null, court, sets_format: null, sets: [] },
-      }]);
-    }
-  }
-
-  function handleTimerChange(matchId, newTimer) {
-    setLiveMatches(prev => prev.map(m => m.matchId === matchId ? { ...m, timer: newTimer } : m));
-  }
-
-  // MatchForm trabaja con un `form` entero; acá se traduce a nuestro `score`.
-  function handleFormChange(matchId, bracketMatch, updater) {
-    setLiveMatches(prev => prev.map(m =>
-      m.matchId === matchId ? { ...m, score: aplicarAlScore(bracketMatch, m.score, updater) } : m
-    ));
-  }
-
-  async function handleSaveResult(matchId) {
-    const lm = liveMatches.find(m => m.matchId === matchId);
-    if (!lm) return;
-    const fmt = lm.score.sets_format ?? null;
-    const nv  = fmt ? visibleSetsCount(fmt, lm.score.sets ?? []) : 0;
-    const [s1, s2] = fmt
-      ? scoreFromSets(fmt, lm.score.sets ?? [])
-      : [Number(lm.score.score1), Number(lm.score.score2)];
-    if (s1 === s2) return;
-
-    // Si el cronómetro está corriendo, detenerlo y calcular la duración
-    let duration = lm.score.duration_seconds;
-    if (lm.timer.startedAt !== null && lm.timer.stoppedAt === null) {
-      duration = Math.floor((Date.now() - lm.timer.startedAt) / 1000);
-    }
-
-    // Cerrar la card ANTES del await para evitar que un remount restaure desde localStorage
-    const remaining = liveMatches.filter(m => m.matchId !== matchId);
-    setLiveMatches(remaining);
-    const key = getLiveKey(liveId);
-    if (remaining.length > 0) localStorage.setItem(key, JSON.stringify(remaining));
-    else localStorage.removeItem(key);
-    setSaving(matchId);
-    try {
-      await onUpdateMatch(matchId, s1, s2, duration ?? null, lm.score.court ?? null, false, {
-        sets_format: fmt,
-        sets: nv > 0 ? (lm.score.sets ?? []).slice(0, nv) : [],
-      }, cup);
-    } finally {
-      setSaving(null);
-    }
+    if (!vivo || vivos.some((e) => e.bracketMatchId === matchId)) return;
+    const found = findBracketMatchWithPhase(matchId);
+    if (!found) return;
+    const { match, phase } = found;
+    const ids = (pid) => {
+      const p = tournament.pairs?.find((x) => x.id === pid);
+      return p ? [p.p1, p.p2] : [];
+    };
+    vivo.onStart({
+      source: 'bracket', bracketMatchId: match.id, cup, phase,
+      team1Label: match.pair1_name, team2Label: match.pair2_name,
+      team1Ids: ids(match.pair1_id), team2Ids: ids(match.pair2_id),
+      court: match.programado?.court ?? null, courtId: match.programado?.court_id ?? null,
+      setsFormat: 1,
+    });
   }
 
   function handleOpenEdit(match) {
@@ -747,26 +608,14 @@ export default function Bracket({ tournament, isOwner, onGenerateBracket, onUpda
 
   const standings = bracket.standings ?? [];
 
-  // Estado anunciado de un cruce: null, 'proximo' (con cancha, todavía sin
-  // arrancar) o 'vivo' (cronómetro corriendo). Para el owner sale de sus
-  // liveMatches locales; para el espectador se deriva de la metadata que
-  // difunde el owner (tournament.live_match), matcheando por fase y nombres.
-  const liveEntries = Array.isArray(tournament.live_match) ? tournament.live_match : [];
+  // Estado de un cruce en juego. Las entradas viejas no traen el id del cruce: se buscan por fase y nombres.
   function anuncioDelCruce(match, phase) {
-    if (isOwner) {
-      const lm = liveMatches.find(l => l.matchId === match.id);
-      if (!lm) return null;
-      return {
-        estado: lm.timer?.startedAt != null ? 'vivo' : 'proximo',
-        court: lm.score?.court ?? null,
-      };
+    let e = vivos.find((x) => x.bracketMatchId === match.id);
+    if (!e && match.pair1_name && match.pair2_name) {
+      e = vivos.find((x) => !x.bracketMatchId && x.phase === phase
+        && ((x.team1Label === match.pair1_name && x.team2Label === match.pair2_name)
+          || (x.team1Label === match.pair2_name && x.team2Label === match.pair1_name)));
     }
-    if (!match.pair1_name || !match.pair2_name) return null;
-    const e = liveEntries.find(x =>
-      x.phase === phase && (x.cup ?? 'oro') === cup &&
-      ((x.team1Label === match.pair1_name && x.team2Label === match.pair2_name) ||
-       (x.team1Label === match.pair2_name && x.team2Label === match.pair1_name))
-    );
     if (!e) return null;
     return { estado: e.startedAt != null ? 'vivo' : 'proximo', court: e.court ?? null };
   }
@@ -1090,31 +939,21 @@ export default function Bracket({ tournament, isOwner, onGenerateBracket, onUpda
         </section>
       )}
 
-      {/* Cards EN VIVO (debajo del cuadro) — sólo para el owner */}
-      {isOwner && liveMatches.length > 0 && (
-        <div className="mt-6">
-          <h3 className="m-0 mb-3 font-condensed font-semibold text-[15px] text-white">Partidos anunciados</h3>
-          {liveMatches.map(lm => {
-            const result = findBracketMatchWithPhase(lm.matchId);
-            if (!result) return null;
-            return (
-              <MatchForm
-                key={lm.matchId}
-                tournament={tournament}
-                fixedTeams
-                titulo={PHASE_TITLE[result.phase] ?? 'PARTIDO DEL CUADRO'}
-                saving={saving === lm.matchId}
-                form={formDeCuadro(result.match, lm.score)}
-                setForm={(updater) => handleFormChange(lm.matchId, result.match, updater)}
-                isEditing={false}
-                timerState={lm.timer}
-                onTimerChange={newTimer => handleTimerChange(lm.matchId, newTimer)}
-                onSave={() => handleSaveResult(lm.matchId)}
-                onCancel={() => handleToggleLive(lm.matchId)}
-              />
-            );
-          })}
-        </div>
+      {vivos.length > 0 && (
+        <section className="mt-6" aria-label="Partidos del cuadro en juego">
+          <div className="flex items-center gap-2.5 mb-2.5">
+            <span className="w-2 h-2 rounded-full bg-danger animate-pulse shrink-0" aria-hidden="true" />
+            <h3 className="m-0 text-[13px] font-bold text-white">En juego</h3>
+            <span className="flex-1 h-px bg-border" />
+          </div>
+          <div className="grid gap-2.5 xl:grid-cols-2">
+            {vivos.map((e) => (
+              <LiveMatchCard key={e.id} entry={e} tournament={tournament} canEdit={isOwner && !!vivo}
+                titulo={sentence(PHASE_TITLE[e.phase] ?? 'Cuadro')}
+                onOps={vivo?.onOps} onFinish={vivo?.onFinish} onCancel={(x) => vivo?.onCancel(x.id)} />
+            ))}
+          </div>
+        </section>
       )}
 
       {/* Partidos jugados del bracket — se muestran siempre (también tras finalizar
