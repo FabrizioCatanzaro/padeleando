@@ -4,7 +4,7 @@ import { TeamName, MatchNumber } from '../Matches/MatchCard';
 import Modal from '../shared/Modal';
 import { canchaTexto } from '../../utils/helpers';
 import { numeroDeVivo } from '../../utils/matchNumbers';
-import { elapsedSeconds, fmtReloj, liveResult, puedeSiguienteSet } from '../../utils/live';
+import { elapsedSeconds, fmtReloj, liveResult, puedeSiguienteSet, setsVivo, setWinner } from '../../utils/live';
 
 export function LiveClock({ entry, className = '' }) {
   const corre = entry?.startedAt != null && entry.pausedAt == null;
@@ -33,6 +33,17 @@ export function LiveBadge({ entry }) {
   );
 }
 
+// Marcador en una línea: los sets cerrados en gris y el que se juega en blanco.
+export function SetsLinea({ entry, className = '' }) {
+  return (
+    <span className={`inline-flex items-baseline gap-1.5 font-condensed tabular-nums ${className}`}>
+      {setsVivo(entry).map((s, i) => (
+        <span key={i} className={s.actual ? 'text-white font-extrabold' : 'text-secondary font-bold'}>{s.s1}–{s.s2}</span>
+      ))}
+    </span>
+  );
+}
+
 const stepBase = 'inline-flex items-center justify-center rounded-xl border cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed';
 
 function Fila({ label, team, entry, canEdit, grande, onGame }) {
@@ -47,7 +58,7 @@ function Fila({ label, team, entry, canEdit, grande, onGame }) {
         <TeamName label={label} />
       </div>
       {previos.map((s, i) => (
-        <span key={i} className="font-condensed font-bold text-[14px] text-secondary w-5 text-center tabular-nums">{s[k]}</span>
+        <span key={i} className={`font-condensed text-[16px] w-7 shrink-0 text-center tabular-nums ${setWinner(s) === team ? 'font-extrabold text-white' : 'font-bold text-secondary'}`}>{s[k]}</span>
       ))}
       {canEdit && (
         <button type="button" onClick={() => onGame(team, -1)} disabled={actual === 0}
@@ -62,6 +73,21 @@ function Fila({ label, team, entry, canEdit, grande, onGame }) {
           <Plus size={18} strokeWidth={2.6} />
         </button>
       )}
+    </div>
+  );
+}
+
+// Rótulos de columna: SET 1, SET 2… sobre los games de cada set; el que se juega en rojo.
+function Cabecera({ entry, canEdit, grande }) {
+  const n = entry.sets?.length || 1;
+  const boton = grande ? 'w-12' : 'w-11 sm:w-9';
+  return (
+    <div className="flex items-center gap-2.5 -mb-1.5 text-[10px] font-bold tracking-wider text-secondary" aria-hidden="true">
+      <span className="flex-1" />
+      {Array.from({ length: n - 1 }, (_, i) => <span key={i} className="w-7 shrink-0 text-center">S{i + 1}</span>)}
+      {canEdit && <span className={`${boton} shrink-0`} />}
+      <span className={`${grande ? 'w-12' : 'w-9'} shrink-0 text-center text-danger`}>S{n}</span>
+      {canEdit && <span className={`${boton} shrink-0`} />}
     </div>
   );
 }
@@ -90,12 +116,13 @@ export default function LiveMatchCard({ entry, tournament, canEdit, onOps, onFin
           {titulo && <span className="font-semibold text-brand">{titulo}</span>}
           {titulo && cancha != null && <span aria-hidden="true">·</span>}
           {cancha != null && <span className="font-semibold text-soft">{cancha}</span>}
-          {entry.setsFormat === 3 && <span>· Set {entry.sets?.length ?? 1}</span>}
+          {entry.setsFormat === 3 && <span>· Set {entry.sets?.length ?? 1} de 3</span>}
           <span className="flex-1" />
           <LiveBadge entry={entry} />
           <LiveClock entry={entry} className="font-bold text-[12px]" />
         </div>
 
+        {entry.setsFormat === 3 && <Cabecera entry={entry} canEdit={canEdit} grande={grande} />}
         <Fila label={entry.team1Label} team={1} entry={entry} canEdit={canEdit} grande={grande} onGame={(t, d) => ops({ type: 'game', team: t, delta: d })} />
         <Fila label={entry.team2Label} team={2} entry={entry} canEdit={canEdit} grande={grande} onGame={(t, d) => ops({ type: 'game', team: t, delta: d })} />
 

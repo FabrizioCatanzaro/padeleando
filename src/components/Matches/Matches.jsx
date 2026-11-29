@@ -24,7 +24,7 @@ export default function Matches({
   tournament, isOwner, categoryName, myPlayerIds = [],
   onAddMatch, onEditMatch, onDeleteMatch, vivo = null,
   onAddScheduled, onEditScheduled, onDeleteScheduled,
-  onPreviewFecha, onSaveFecha, onDeleteFecha,
+  onPreviewFecha, onSaveFecha, onDeleteFecha, pedidoNuevo = null,
 }) {
   const isPairs = tournament.mode === "pairs";
   const canEdit = isOwner && tournament.status !== 'finished';
@@ -58,6 +58,14 @@ export default function Matches({
       return parsed;
     } catch { return []; }
   });
+
+  // Canchas ahora pide un borrador nuevo con la cancha elegida.
+  const [pedidoVisto, setPedidoVisto] = useState(null);
+  if (canEdit && pedidoNuevo && pedidoNuevo.n !== pedidoVisto) {
+    setPedidoVisto(pedidoNuevo.n);
+    const id = `c${pedidoNuevo.n}`;
+    setLiveMatches((prev) => (prev.some((m) => m.id === id) ? prev : [...prev, { id, form: { ...emptyForm(), court: pedidoNuevo.court }, timer: EMPTY_TIMER }]));
+  }
 
   // Partido en edición (separado de los live)
   const [editId,        setEditId]        = useState(null);
@@ -477,8 +485,8 @@ export default function Matches({
 
       {/* Borradores de carga */}
       {canEdit && liveMatches.map((liveMatch) => (
+        <div key={liveMatch.id} id={`borrador-${liveMatch.id}`} className="scroll-mt-24">
         <MatchForm
-          key={liveMatch.id}
           form={liveMatch.form}
           setForm={(updater) => handleFormChange(liveMatch.id, updater)}
           tournament={tournament}
@@ -490,6 +498,7 @@ export default function Matches({
           onEmpezar={() => empezarAhora(liveMatch.id)}
           onProgramar={() => programarDesdeForm(liveMatch.id)}
         />
+        </div>
       ))}
 
       {/* El formulario de programar: equipos, cancha y hora, sin resultado. */}

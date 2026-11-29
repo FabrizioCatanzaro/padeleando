@@ -13,6 +13,13 @@ function visibles(format, sets) {
   return setWinner(sets[0]) === setWinner(sets[1]) ? 2 : 3;
 }
 
+// Sets del partido en juego: los cerrados con su ganador y el que se juega.
+export function setsVivo(entry) {
+  const sets = entry?.sets?.length ? entry.sets : [{ s1: 0, s2: 0 }];
+  const ultimo = sets.length - 1;
+  return sets.map((s, i) => ({ s1: s.s1, s2: s.s2, actual: i === ultimo, gana: i === ultimo ? null : setWinner(s) }));
+}
+
 export const liveEntries = (t) => (Array.isArray(t?.live_match) ? t.live_match.filter((e) => e && e.id) : []);
 
 // Marcador que se guarda: a 1 set son los games, a 3 los sets ganados.

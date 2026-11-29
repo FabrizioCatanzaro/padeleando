@@ -1,12 +1,12 @@
-import { Play } from 'lucide-react';
+import { Play, Plus } from 'lucide-react';
 import { tournamentCourts, canchaNumero } from '../../utils/helpers';
 import { liveEntries } from '../../utils/live';
 import { numeroDeVivo } from '../../utils/matchNumbers';
-import { LiveClock } from '../Live/LiveMatchCard';
+import { LiveClock, SetsLinea } from '../Live/LiveMatchCard';
 import { apellidos, cuerpoDesdeProgramado, etiquetaEquipo, porJugar } from '../Live/cuerpoVivo';
 
 // Qué pasa en cada cancha y, en las libres, el siguiente del fixture para empezarlo ahí.
-export default function CanchasAhora({ tournament: t, vivo }) {
+export default function CanchasAhora({ tournament: t, vivo, onCargar = null }) {
   const n = Math.min(tournamentCourts(t), 12);
   if (n < 1) return null;
   const vivos = liveEntries(t);
@@ -32,7 +32,7 @@ export default function CanchasAhora({ tournament: t, vivo }) {
           {e ? (
             <>
               <span className="flex-1 min-w-0 text-[13px] leading-snug">
-                <span className="block text-white font-bold">#{numeroDeVivo(t, e.id) ?? '–'} · {e.sets?.[e.sets.length - 1]?.s1 ?? 0}–{e.sets?.[e.sets.length - 1]?.s2 ?? 0}</span>
+                <span className="block text-white font-bold">#{numeroDeVivo(t, e.id) ?? '–'} · <SetsLinea entry={e} /></span>
                 <span className="block text-secondary truncate">{apellidos(e.team1Label)} vs {apellidos(e.team2Label)}</span>
               </span>
               <LiveClock entry={e} className="text-[12px] font-bold shrink-0" />
@@ -50,6 +50,13 @@ export default function CanchasAhora({ tournament: t, vivo }) {
                   aria-label={`Empezar en la cancha ${c}`}
                   className="shrink-0 inline-flex items-center gap-1 min-h-10 px-2.5 rounded-lg border border-brand/45 bg-transparent text-brand text-[12px] font-bold cursor-pointer hover:bg-brand/10">
                   <Play size={12} /> Empezar
+                </button>
+              )}
+              {!sm && onCargar && (
+                <button type="button" onClick={() => onCargar(c)}
+                  aria-label={`Cargar un partido en la cancha ${c}`}
+                  className="shrink-0 inline-flex items-center gap-1 min-h-10 px-2.5 rounded-lg border border-border-strong bg-transparent text-content text-[12px] font-bold cursor-pointer hover:text-white hover:border-soft">
+                  <Plus size={12} /> Cargar
                 </button>
               )}
             </>

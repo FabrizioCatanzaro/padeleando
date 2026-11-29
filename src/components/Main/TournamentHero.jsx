@@ -9,7 +9,7 @@ import {
 import { esTemporada, resumenTemporada } from '../../utils/fechas';
 import { formatPrice } from '../../utils/signup';
 import { levelShort, FORMAT_META } from '../../utils/tournamentCard';
-import { liveEntries, liveScore } from '../../utils/live';
+import { liveEntries, setsVivo } from '../../utils/live';
 import { numeroDeVivo } from '../../utils/matchNumbers';
 import Btn from '../shared/Btn';
 import PlayerAvatar from '../shared/PlayerAvatar';
@@ -38,7 +38,7 @@ function cierreTxt(iso) {
   return `${DIAS[d.getDay()]} ${d.getDate()}/${d.getMonth() + 1} · ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
-const cldHero = (url) => (url?.includes('/upload/') ? url.replace('/upload/', '/upload/c_fill,g_auto,f_auto,q_auto,w_1600,h_900/') : url);
+const cldHero = (url, w = 1600) => (url?.includes('/upload/') ? url.replace('/upload/', `/upload/c_fill,g_auto,f_auto,q_auto,w_${w},h_${Math.round(w * 9 / 16)}/`) : url);
 
 // Etiqueta de un equipo (dos ids): la pareja si existe, si no los dos nombres.
 function etiquetaEquipo(t, team) {
@@ -213,8 +213,12 @@ function TarjetaEstado({ estado, t, isOwner, signup, ctx, acc }) {
           <span className="text-[12px] text-secondary">{ctx.vivos.length} {ctx.vivos.length === 1 ? 'partido' : 'partidos'}</span>
         </div>
         {ctx.vivos.slice(0, 3).map((e) => {
-          const [s1, s2] = liveScore(e);
-          const actual = e.sets?.[e.sets.length - 1] ?? { s1: 0, s2: 0 };
+          const sets = setsVivo(e);
+          const games = (k) => (
+            <span className="flex gap-2 font-condensed tabular-nums">
+              {sets.map((s, i) => <span key={i} className={`w-4 text-center ${s.actual ? '' : 'text-secondary font-semibold'}`}>{s[k]}</span>)}
+            </span>
+          );
           return (
             <div key={e.id} className="flex items-center gap-3 p-3 rounded-2xl bg-surface border border-danger/30">
               <span className="flex flex-col items-center w-10 shrink-0">
@@ -222,8 +226,8 @@ function TarjetaEstado({ estado, t, isOwner, signup, ctx, acc }) {
                 {canchaCorta(t, e.court) && <span className="text-[11px] font-bold text-secondary">{canchaCorta(t, e.court)}</span>}
               </span>
               <span className="flex-1 min-w-0 text-[13px] leading-relaxed">
-                <span className="flex justify-between gap-2 text-white font-bold"><span className="truncate">{apellidos(e.team1Label)}</span><span className="font-condensed tabular-nums">{e.setsFormat === 3 ? `${s1} · ${actual.s1}` : actual.s1}</span></span>
-                <span className="flex justify-between gap-2 text-soft"><span className="truncate">{apellidos(e.team2Label)}</span><span className="font-condensed tabular-nums">{e.setsFormat === 3 ? `${s2} · ${actual.s2}` : actual.s2}</span></span>
+                <span className="flex justify-between gap-2 text-white font-bold"><span className="truncate">{apellidos(e.team1Label)}</span>{games('s1')}</span>
+                <span className="flex justify-between gap-2 text-soft"><span className="truncate">{apellidos(e.team2Label)}</span>{games('s2')}</span>
               </span>
               <LiveClock entry={e} className="text-[12px] font-semibold shrink-0" />
             </div>
@@ -286,7 +290,11 @@ export default function TournamentHero({
   const [verReglamento, setVerReglamento] = useState(false);
   const [verFlyer, setVerFlyer] = useState(false);
   const flyer = t.flyer_url ?? null;
-  const heroSrc = t.cover_url ? cldHero(t.cover_url) : `/formatos/${FORMAT_META[t.format] ? t.format : 'liga'}-1200.webp`;
+  const fmtFoto = FORMAT_META[t.format] ? t.format : 'liga';
+  const heroSrc = t.cover_url ? cldHero(t.cover_url) : `/formatos/${fmtFoto}-1200.webp`;
+  const heroSet = t.cover_url
+    ? `${cldHero(t.cover_url, 800)} 800w, ${cldHero(t.cover_url, 1600)} 1600w`
+    : `/formatos/${fmtFoto}-600.webp 600w, /formatos/${fmtFoto}-1200.webp 1200w`;
 
   const vivos = liveEntries(t).filter((e) => e.startedAt != null);
   const terminado = t.status === 'finished';
@@ -339,7 +347,7 @@ export default function TournamentHero({
 
   return (
     <header className="relative isolate overflow-hidden border-b border-border">
-      <img src={heroSrc} alt="" width={1600} height={900} fetchPriority="high"
+      <img src={heroSrc} srcSet={heroSet} sizes="(min-width: 1024px) 75vw, 100vw" alt="" width={1600} height={900} fetchPriority="high"
         className="absolute inset-0 -z-20 w-full h-full object-cover object-[65%_40%]" />
       <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,color-mix(in_srgb,var(--color-base)_55%,transparent)_0%,color-mix(in_srgb,var(--color-base)_80%,transparent)_45%,var(--color-base)_100%)] lg:bg-[linear-gradient(90deg,var(--color-base)_0%,color-mix(in_srgb,var(--color-base)_82%,transparent)_42%,color-mix(in_srgb,var(--color-base)_30%,transparent)_100%)]" />
       <div aria-hidden="true" className="hidden lg:block absolute inset-x-0 bottom-0 h-1/2 -z-10 bg-[linear-gradient(0deg,var(--color-base),transparent)]" />

@@ -3,10 +3,10 @@ import { Link, matchPath, useLocation } from 'react-router-dom';
 import { ChevronDown, ChevronUp, ChevronRight, Play, X } from 'lucide-react';
 import { api } from '../../utils/api';
 import { canchaCorta, canchaNumero, courtIdDe, localDateStr } from '../../utils/helpers';
-import { applyLiveOp, liveScore } from '../../utils/live';
+import { applyLiveOp } from '../../utils/live';
 import { refreshSummary } from '../../hooks/useSummary';
 import { useToast } from '../../context/useToast';
-import LiveMatchCard, { LiveClock } from '../Live/LiveMatchCard';
+import LiveMatchCard, { LiveClock, SetsLinea } from '../Live/LiveMatchCard';
 
 const POLL_MS = 15_000;
 const apellidos = (label) => String(label ?? '').split(' & ').map((n) => n.trim().split(' ').slice(-1)[0]).join(' / ');
@@ -157,8 +157,6 @@ export default function LiveDock() {
   );
 
   const chip = ({ e, t, numero }) => {
-    const s = e.sets?.[e.sets.length - 1] ?? { s1: 0, s2: 0 };
-    const [a, b] = e.setsFormat === 3 ? liveScore(e) : [s.s1, s.s2];
     const c = canchaCorta(t, e.court);
     return (
       <button key={e.id} type="button" onClick={() => { setSel(e.id); setAbierto(true); }}
@@ -166,7 +164,7 @@ export default function LiveDock() {
         <span className="font-condensed font-extrabold text-[14px] text-danger tabular-nums">{numero != null ? `#${numero}` : '–'}</span>
         {c && <span className="text-[11px] font-bold text-secondary">{c}</span>}
         <span className="font-semibold text-white">{apellidos(e.team1Label)}</span>
-        <span className="font-condensed font-extrabold text-[15px] text-white tabular-nums">{a}–{b}</span>
+        <SetsLinea entry={e} className="text-[15px]" />
         <span className="text-soft">{apellidos(e.team2Label)}</span>
         <LiveClock entry={e} className="text-[12px] font-semibold" />
       </button>
@@ -214,12 +212,11 @@ export default function LiveDock() {
           <span className="w-px h-7 bg-border-strong shrink-0" aria-hidden="true" />
           <span className="flex-1 min-w-0 flex flex-col">
             {entradas.slice(0, 2).map(({ e, t, numero }) => {
-              const s = e.sets?.[e.sets.length - 1] ?? { s1: 0, s2: 0 };
               const c = canchaCorta(t, e.court);
               return (
                 <span key={e.id} className="text-[12px] text-content truncate">
                   <span className="font-condensed font-bold text-danger">{numero != null ? `#${numero}` : '–'}</span>
-                  {c ? ` ${c}` : ''} · <span className="font-bold text-white tabular-nums">{s.s1}–{s.s2}</span> · <LiveClock entry={e} />
+                  {c ? ` ${c}` : ''} · <SetsLinea entry={e} /> · <LiveClock entry={e} />
                 </span>
               );
             })}

@@ -855,11 +855,11 @@ function CourtName({ pos, player, side, avatarSize = 22 }) {
   );
 }
 
-// Games del set en juego, para la cancha del Modo TV; null antes del primer game.
+// Games por set, para la cancha del Modo TV y la cinta; null antes del primer game.
 function marcadorCorto(match) {
   const s = match.sets?.[match.sets.length - 1];
   if (!s || match.startedAt == null || (s.s1 === 0 && s.s2 === 0 && match.sets.length === 1)) return null;
-  return `${s.s1}-${s.s2}`;
+  return match.sets.map((x) => `${x.s1}-${x.s2}`).join(' ');
 }
 
 // Cronómetro que tickea desde el timestamp de inicio del partido.

@@ -141,6 +141,7 @@ export default function TournamentPage({
     try { return new URLSearchParams(window.location.search).get('tab'); } catch { return null; }
   });
   const [shareOpen, setShareOpen] = useState(false);
+  const [pedidoNuevo, setPedidoNuevo] = useState(null);
   const [qrOpen, setQrOpen] = useState(false);
   const [finishModal, setFinishModal] = useState(false);
   const [editingName, setEditingName] = useState(false);
@@ -172,6 +173,7 @@ export default function TournamentPage({
   // Una solapa que no existe para este usuario (por ejemplo, del link) cae en la de siempre.
   const porDefecto = terminado ? 'resumen' : (!puedeGestionar && !arranco) ? 'info' : (esAmericano ? 'matches' : TABS[0].id);
   const activeTab = (tab && TABS.some((t) => t.id === tab)) ? tab : porDefecto;
+  if (pedidoNuevo && activeTab !== 'matches') setPedidoNuevo(null);
   const canEditMatches = puedeGestionar && tournament.status !== 'finished';
 
   const playedCount = countPlayed(tournament);
@@ -236,6 +238,13 @@ export default function TournamentPage({
   }
 
   const irATab = (id) => { setTvMode(false); setTab(id); };
+  // Canchas ahora en una cancha libre: abre un partido nuevo en esa cancha.
+  const cargarEnCancha = (court) => {
+    const n = Date.now();
+    setPedidoNuevo({ court, n });
+    irATab('matches');
+    setTimeout(() => document.getElementById(`borrador-c${n}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 120);
+  };
 
   return (
     <div className="bg-base text-content font-sans pb-15">
@@ -365,7 +374,7 @@ export default function TournamentPage({
             },
           ]} />
         )}
-        <AdRail extra={canEditMatches && arranco && !terminado ? <CanchasAhora tournament={tournament} vivo={acciones?.vivo} /> : null}>
+        <AdRail extra={canEditMatches && arranco && !terminado ? <CanchasAhora tournament={tournament} vivo={acciones?.vivo} onCargar={esTemporada(tournament) ? null : cargarEnCancha} /> : null}>
           {activeTab === 'resumen' && (
             <ResumenTab tournament={tournament} onTab={irATab}
               onFotos={() => document.getElementById('fotos')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />
@@ -407,6 +416,7 @@ export default function TournamentPage({
                   onEditMatch={acciones.onEditMatch}
                   onDeleteMatch={acciones.onDeleteMatch}
                   vivo={acciones.vivo}
+                  pedidoNuevo={pedidoNuevo}
                   onAddScheduled={acciones.onAddScheduled}
                   onEditScheduled={acciones.onEditScheduled}
                   onDeleteScheduled={acciones.onDeleteScheduled}
@@ -423,6 +433,7 @@ export default function TournamentPage({
                   onEditMatch={acciones.onEditMatch}
                   onDeleteMatch={acciones.onDeleteMatch}
                   vivo={acciones.vivo}
+                  pedidoNuevo={pedidoNuevo}
                   onAddScheduled={acciones.onAddScheduled}
                   onEditScheduled={acciones.onEditScheduled}
                   onDeleteScheduled={acciones.onDeleteScheduled}

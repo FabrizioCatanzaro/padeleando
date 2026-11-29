@@ -26,7 +26,7 @@ export default function Previa({
   tournament, isOwner, categoryName, myPlayerIds = [],
   onAddMatch, onEditMatch, onDeleteMatch, vivo = null,
   onAddScheduled, onEditScheduled, onDeleteScheduled,
-  onGenerateSchedule, onGenerateBracket,
+  onGenerateSchedule, onGenerateBracket, pedidoNuevo = null,
 }) {
   const [generating,        setGenerating]        = useState(false);
   const [generatingBracket, setGeneratingBracket] = useState(false);
@@ -45,6 +45,14 @@ export default function Previa({
       return parsed;
     } catch { return []; }
   });
+
+  // Canchas ahora pide un borrador nuevo con la cancha elegida.
+  const [pedidoVisto, setPedidoVisto] = useState(null);
+  if (isOwner && pedidoNuevo && pedidoNuevo.n !== pedidoVisto) {
+    setPedidoVisto(pedidoNuevo.n);
+    const id = `c${pedidoNuevo.n}`;
+    setLiveMatches((prev) => (prev.some((m) => m.id === id) ? prev : [...prev, { id, form: { ...emptyForm(), court: pedidoNuevo.court }, timer: EMPTY_TIMER }]));
+  }
 
   const [editId,       setEditId]       = useState(null);
   const [editForm,     setEditForm]     = useState(null);
@@ -473,8 +481,8 @@ export default function Previa({
 
       {/* Borradores de carga */}
       {liveMatches.map(liveMatch => (
+        <div key={liveMatch.id} id={`borrador-${liveMatch.id}`} className="scroll-mt-24">
         <MatchForm
-          key={liveMatch.id}
           form={liveMatch.form}
           setForm={updater => handleFormChange(liveMatch.id, updater)}
           tournament={tournament}
@@ -488,6 +496,7 @@ export default function Previa({
           timerState={EMPTY_TIMER}
           onTimerChange={t => { if (t?.startedAt) empezarAhora(liveMatch.id); }}
         />
+        </div>
       ))}
 
       {/* Programar: equipos, cancha y hora, sin resultado. */}

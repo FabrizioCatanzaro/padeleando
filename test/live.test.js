@@ -43,3 +43,12 @@ test('liveEntries ignora lo que no tiene id', () => {
   assert.deepEqual(liveEntries({ live_match: [null, { id: 'a' }, { x: 1 }] }), [{ id: 'a' }]);
   assert.deepEqual(liveEntries({}), []);
 });
+
+test('setsVivo marca el set en juego y el ganador de los cerrados', async () => {
+  const { setsVivo } = await import('../src/utils/live.js');
+  assert.deepEqual(setsVivo({ sets: [{ s1: 4, s2: 6 }, { s1: 6, s2: 3 }] }), [
+    { s1: 4, s2: 6, actual: false, gana: 2 },
+    { s1: 6, s2: 3, actual: true, gana: null },
+  ]);
+  assert.deepEqual(setsVivo({}), [{ s1: 0, s2: 0, actual: true, gana: null }]);
+});
