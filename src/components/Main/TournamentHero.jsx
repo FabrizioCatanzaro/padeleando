@@ -4,7 +4,7 @@ import {
   ChevronLeft, Pencil, Share2, Eye, QrCode, Tv, Lock, User, Link2, FileText, CalendarDays, MapPin, Play, Trophy, Image as ImageIcon,
 } from 'lucide-react';
 import {
-  fmtHora, tournamentCourts, isDeletedAccount, getPairLabel, courtLabel, courtIdDe, getTournamentWinners, bracketNodes,
+  fmtHora, tournamentCourts, isDeletedAccount, getPairLabel, courtLabel, getTournamentWinners, bracketNodes,
 } from '../../utils/helpers';
 import { esTemporada, resumenTemporada } from '../../utils/fechas';
 import { formatPrice } from '../../utils/signup';
@@ -17,6 +17,7 @@ import RulesModal from '../shared/RulesModal';
 import FlyerViewer from '../shared/FlyerViewer';
 import { LevelTag, FormatPill } from '../shared/tournament/CardBits';
 import { LiveClock } from '../Live/LiveMatchCard';
+import { cuerpoDesdeProgramado } from '../Live/cuerpoVivo';
 import { flyerSrc } from '../../utils/flyer';
 
 const CUPO = { open: 'Hay cupos', few: 'Quedan pocos lugares', full: 'Cupo completo' };
@@ -313,14 +314,7 @@ export default function TournamentHero({
     porParejas, inscriptos, pendientes, cierre, draft, jugados: playedCount, total,
     fase: faseActual(t), proximo: proximoProgramado(t), vivos, ganadores,
   };
-  const empezar = (sm) => {
-    if (!vivo) return;
-    vivo.onStart({
-      team1Ids: sm.team1, team2Ids: sm.team2,
-      team1Label: etiquetaEquipo(t, sm.team1), team2Label: etiquetaEquipo(t, sm.team2),
-      court: sm.court ?? null, courtId: courtIdDe(t, sm.court) ?? null, scheduledId: sm.id, setsFormat: 1,
-    });
-  };
+  const empezar = (sm) => vivo?.onStart(cuerpoDesdeProgramado(t, sm));
 
   const rail = estado === 'final'
     ? [

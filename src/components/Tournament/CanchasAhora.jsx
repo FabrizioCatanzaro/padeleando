@@ -1,0 +1,61 @@
+import { Play } from 'lucide-react';
+import { tournamentCourts, courtName } from '../../utils/helpers';
+import { liveEntries } from '../../utils/live';
+import { numeroDeVivo } from '../../utils/matchNumbers';
+import { LiveClock } from '../Live/LiveMatchCard';
+import { apellidos, cuerpoDesdeProgramado, etiquetaEquipo, porJugar } from '../Live/cuerpoVivo';
+
+// Qué pasa en cada cancha y, en las libres, el siguiente del fixture para empezarlo ahí.
+export default function CanchasAhora({ tournament: t, vivo }) {
+  const n = Math.min(tournamentCourts(t), 12);
+  if (n < 1) return null;
+  const vivos = liveEntries(t);
+  const cola = porJugar(t);
+  const usados = new Set();
+  const filas = Array.from({ length: n }, (_, i) => {
+    const c = i + 1;
+    const e = vivos.find((x) => x.court === c);
+    if (e) return { c, e };
+    const sm = cola.find((x) => x.court === c && !usados.has(x.id)) ?? cola.find((x) => x.court == null && !usados.has(x.id));
+    if (sm) usados.add(sm.id);
+    return { c, sm };
+  });
+
+  return (
+    <section aria-label="Canchas ahora" className="bg-surface border border-border-mid rounded-2xl p-4 flex flex-col gap-2.5">
+      <h2 className="m-0 font-condensed font-bold text-[13px] text-white">Canchas ahora</h2>
+      {filas.map(({ c, e, sm }) => (
+        <div key={c} className="flex items-center gap-3 p-2.5 rounded-xl bg-surface-alt">
+          <span className={`w-9 h-9 shrink-0 rounded-[10px] inline-flex items-center justify-center font-condensed font-extrabold text-[13px] ${e ? 'bg-danger/15 text-danger' : 'bg-border-mid text-secondary'}`}>
+            {courtName(t, c).length <= 3 ? courtName(t, c) : c}
+          </span>
+          {e ? (
+            <>
+              <span className="flex-1 min-w-0 text-[13px] leading-snug">
+                <span className="block text-white font-bold">#{numeroDeVivo(t, e.id) ?? '–'} · {e.sets?.[e.sets.length - 1]?.s1 ?? 0}–{e.sets?.[e.sets.length - 1]?.s2 ?? 0}</span>
+                <span className="block text-secondary truncate">{apellidos(e.team1Label)} vs {apellidos(e.team2Label)}</span>
+              </span>
+              <LiveClock entry={e} className="text-[12px] font-bold shrink-0" />
+            </>
+          ) : (
+            <>
+              <span className="flex-1 min-w-0 text-[13px] leading-snug">
+                <span className="block text-white font-bold">Libre</span>
+                <span className="block text-secondary truncate">
+                  {sm ? `Sigue ${apellidos(etiquetaEquipo(t, sm.team1))} vs ${apellidos(etiquetaEquipo(t, sm.team2))}` : 'Sin partido en cola'}
+                </span>
+              </span>
+              {sm && vivo && (
+                <button type="button" onClick={() => vivo.onStart(cuerpoDesdeProgramado(t, sm, c))}
+                  aria-label={`Empezar en la cancha ${c}`}
+                  className="shrink-0 inline-flex items-center gap-1 min-h-10 px-2.5 rounded-lg border border-brand/45 bg-transparent text-brand text-[12px] font-bold cursor-pointer hover:bg-brand/10">
+                  <Play size={12} /> Empezar
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      ))}
+    </section>
+  );
+}

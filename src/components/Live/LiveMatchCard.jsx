@@ -120,7 +120,7 @@ export default function LiveMatchCard({ entry, tournament, canEdit, onOps, onFin
             )}
             <button type="button" onClick={terminar} disabled={!resultado || guardando}
               title={resultado ? undefined : 'Falta un ganador: en padel no hay empate'}
-              className="flex-1 min-w-[150px] inline-flex items-center justify-center min-h-[40px] px-3 rounded-xl border-0 bg-brand text-base text-[13px] font-bold cursor-pointer disabled:bg-border-mid disabled:text-muted disabled:cursor-not-allowed">
+              className="flex-1 min-w-[120px] inline-flex items-center justify-center min-h-[40px] px-3 rounded-xl border-0 bg-brand text-base text-[13px] font-bold cursor-pointer disabled:bg-border-mid disabled:text-muted disabled:cursor-not-allowed">
               {guardando ? 'Guardando…' : 'Terminar y guardar'}
             </button>
             <button type="button" onClick={() => setConfirmar(true)} aria-label="Borrar el partido en juego"

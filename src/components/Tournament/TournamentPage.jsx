@@ -1,8 +1,12 @@
 import { useState, useEffect, lazy, Suspense } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  Check, Trophy, Settings, Flame, ChartNoAxesCombined, X, List, Split, Users, Eye, Ticket, LayoutGrid, Medal,
+  Check, Trophy, Settings, Flame, ChartNoAxesCombined, X, List, Split, Users, Eye, Ticket, LayoutGrid, Medal, Award, Info,
 } from "lucide-react";
+import InfoTab from "./InfoTab";
+import ResumenTab from "./ResumenTab";
+import CanchasAhora from "./CanchasAhora";
+import AntesDeArrancar from "./AntesDeArrancar";
 import {
   countPlayed, isDraftTournament, isLive, managementWarnings,
   tournamentDisplayStatus, TOURNAMENT_STATUS_META,
@@ -71,8 +75,10 @@ function miEstadoDe(e) {
 
 // CUADRO aparece cuando hay cuadro o la previa ya terminó (para generarlo):
 // antes era una solapa vacía en la barra de abajo (auditoría UI).
-function tabsDe({ esAmericano, esCopa, copaZonas, puedeGestionar, conCuadro, conPlata }) {
+function tabsDe({ esAmericano, esCopa, copaZonas, puedeGestionar, conCuadro, conPlata, terminado = false, arranco = false }) {
   const tabs = [];
+  if (terminado) tabs.push({ id: 'resumen', label: 'RESUMEN', corto: 'Resumen', icon: Award });
+  if (!puedeGestionar && !arranco && !terminado) tabs.push({ id: 'info', label: 'INFO', corto: 'Info', icon: Info });
   if (esCopa) {
     // Copa con grupos: grupos y fechas, y el cuadro al final. Copa de cuadro: solo el cuadro.
     if (copaZonas) {
@@ -99,6 +105,7 @@ function tabsDe({ esAmericano, esCopa, copaZonas, puedeGestionar, conCuadro, con
   tabs.push({ id: 'stats', label: 'ESTADÍSTICAS', corto: 'Stats', icon: ChartNoAxesCombined });
   if (puedeGestionar) tabs.push({ id: 'registrations', label: 'INSCRIPCIONES', corto: 'Inscriptos', icon: Ticket });
   if (puedeGestionar) tabs.push({ id: 'management', label: 'GESTIÓN', corto: 'Gestión', icon: Settings });
+  if (!puedeGestionar && (arranco || terminado)) tabs.push({ id: 'info', label: 'INFO', corto: 'Info', icon: Info });
   return tabs;
 }
 
@@ -159,9 +166,12 @@ export default function TournamentPage({
   const isPairs = esAmericano || esCopa || tournament.mode === 'pairs';
   // En la copa con grupos, PLAYOFFS aparece con los grupos armados: ahí se arman los cruces.
   const conCuadro = !!tournament.bracket || (esAmericano && isPreviaComplete(tournament)) || (copaZonas && gruposArmados(tournament));
-  const TABS = tabsDe({ esAmericano, esCopa, copaZonas, puedeGestionar, conCuadro, conPlata: !!tournament.bracket_plata });
+  const terminado = tournament.status === 'finished';
+  const arranco = countPlayed(tournament) > 0 || isLive(tournament) || !!tournament.bracket;
+  const TABS = tabsDe({ esAmericano, esCopa, copaZonas, puedeGestionar, conCuadro, conPlata: !!tournament.bracket_plata, terminado, arranco });
   // Una solapa que no existe para este usuario (por ejemplo, del link) cae en la de siempre.
-  const activeTab = (tab && TABS.some((t) => t.id === tab)) ? tab : (esAmericano ? 'matches' : TABS[0].id);
+  const porDefecto = terminado ? 'resumen' : (!puedeGestionar && !arranco) ? 'info' : (esAmericano ? 'matches' : TABS[0].id);
+  const activeTab = (tab && TABS.some((t) => t.id === tab)) ? tab : porDefecto;
   const canEditMatches = puedeGestionar && tournament.status !== 'finished';
 
   const playedCount = countPlayed(tournament);
@@ -333,7 +343,39 @@ export default function TournamentPage({
       </div>
 
       <div className="p-6">
-        <AdRail>
+        {puedeGestionar && !arranco && !terminado && (
+          <AntesDeArrancar pasos={[
+            { id: 'creado', titulo: 'Torneo creado', detalle: [esAmericano ? 'Americano' : esCopa ? 'Copa' : 'Liga', tournament.club_name].filter(Boolean).join(' · '), hecho: true },
+            {
+              id: 'insc', titulo: signup.open ? 'Inscripción abierta' : 'Inscripción',
+              detalle: pendientes > 0 ? `${pendientes} para aprobar` : signup.open ? 'Recibiendo inscripciones' : 'Cerrada: cargás vos el plantel',
+              hecho: pendientes === 0,
+              accion: { label: pendientes > 0 ? 'Revisar' : 'Configurar', fn: () => irATab(pendientes > 0 ? 'registrations' : 'management') },
+            },
+            {
+              id: 'plantel', titulo: porParejas || isPairs ? 'Parejas' : 'Jugadores',
+              detalle: draftText ?? `${isPairs ? tournament.pairs.length : activos} ${isPairs ? 'cargadas' : 'cargados'}`,
+              hecho: !isDraft, accion: { label: 'Cargar', fn: () => irATab('management') },
+            },
+            {
+              id: 'fixture', titulo: esAmericano ? 'Previa armada' : copaZonas ? 'Grupos armados' : 'Fixture',
+              detalle: scheduled.length > 0 ? `${scheduled.length} ${scheduled.length === 1 ? 'partido programado' : 'partidos programados'}` : 'Todavía sin partidos programados',
+              hecho: scheduled.length > 0 || (tournament.fechas ?? []).length > 0 || (copaZonas && gruposArmados(tournament)),
+              accion: { label: 'Armar', fn: () => irATab(copaZonas ? 'standings' : esCopa ? 'bracket' : 'matches') },
+            },
+          ]} />
+        )}
+        <AdRail extra={canEditMatches && arranco && !terminado ? <CanchasAhora tournament={tournament} vivo={acciones?.vivo} /> : null}>
+          {activeTab === 'resumen' && (
+            <ResumenTab tournament={tournament} onTab={irATab}
+              onFotos={() => document.getElementById('fotos')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />
+          )}
+
+          {activeTab === 'info' && (
+            <InfoTab tournament={tournament} signup={signup} owner={owner}
+              onInscribirme={() => document.getElementById('inscripcion')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />
+          )}
+
           {activeTab === 'standings' && (copaZonas ? (
             <Suspense fallback={<div style={{ minHeight: 400 }} />}>
               <CopaGrupos
