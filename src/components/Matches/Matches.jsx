@@ -466,7 +466,7 @@ export default function Matches({
             <span className="flex-1 h-px bg-border" />
             <span className="text-[12px] text-secondary shrink-0">{vivos.length}</span>
           </div>
-          <div className="grid gap-2.5 xl:grid-cols-2">
+          <div className="flex flex-col gap-2.5">
             {vivos.map((e) => (
               <LiveMatchCard key={e.id} entry={e} tournament={tournament} canEdit={canEdit && !!vivo}
                 onOps={vivo?.onOps} onFinish={vivo?.onFinish} onCancel={(x) => vivo?.onCancel(x.id)} />

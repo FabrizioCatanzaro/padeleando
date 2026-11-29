@@ -946,7 +946,7 @@ export default function Bracket({ tournament, isOwner, onGenerateBracket, onUpda
             <h3 className="m-0 text-[13px] font-bold text-white">En juego</h3>
             <span className="flex-1 h-px bg-border" />
           </div>
-          <div className="grid gap-2.5 xl:grid-cols-2">
+          <div className="flex flex-col gap-2.5">
             {vivos.map((e) => (
               <LiveMatchCard key={e.id} entry={e} tournament={tournament} canEdit={isOwner && !!vivo}
                 titulo={sentence(PHASE_TITLE[e.phase] ?? 'Cuadro')}

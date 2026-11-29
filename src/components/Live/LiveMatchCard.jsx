@@ -123,7 +123,7 @@ export default function LiveMatchCard({ entry, tournament, canEdit, onOps, onFin
               className="flex-1 min-w-[150px] inline-flex items-center justify-center min-h-[40px] px-3 rounded-xl border-0 bg-brand text-base text-[13px] font-bold cursor-pointer disabled:bg-border-mid disabled:text-muted disabled:cursor-not-allowed">
               {guardando ? 'Guardando…' : 'Terminar y guardar'}
             </button>
-            <button type="button" onClick={() => setConfirmar(true)} aria-label="Cancelar el partido en juego"
+            <button type="button" onClick={() => setConfirmar(true)} aria-label="Borrar el partido en juego"
               className="inline-flex items-center justify-center w-10 min-h-[40px] rounded-xl border border-border-strong bg-transparent text-danger cursor-pointer hover:border-danger/60">
               <X size={16} />
             </button>
@@ -132,9 +132,9 @@ export default function LiveMatchCard({ entry, tournament, canEdit, onOps, onFin
       </div>
       {confirmar && (
         <Modal
-          title="Cancelar el partido en juego"
+          title="¿Borrar el partido en juego?"
           message="Se borra el marcador en vivo y no se guarda ningún resultado. Si salió del fixture, vuelve a Próximos."
-          confirmText="Cancelar partido"
+          confirmText="Borrar marcador"
           confirmDanger
           onConfirm={() => { setConfirmar(false); onCancel?.(entry); }}
           onCancel={() => setConfirmar(false)}

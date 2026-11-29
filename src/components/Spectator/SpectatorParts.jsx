@@ -995,6 +995,7 @@ export function LiveTicker({ tournament, isAmericano }) {
       court: courtLabel(tournament, m.court),
       team1: m.team1Label,
       team2: m.team2Label,
+      marcador: marcadorCorto(m),
     }));
 
   const previaItems = tournament.matches
@@ -1136,7 +1137,9 @@ function TickerItem({ item }) {
       {isLive ? (
         <div className="flex items-center gap-2">
           <span className="font-condensed font-bold text-[14px] text-white">{item.team1}</span>
-          <span className="font-mono text-[10px] text-muted">vs</span>
+          {item.marcador
+            ? <span className="font-condensed font-bold text-[14px] text-brand tabular-nums">{item.marcador}</span>
+            : <span className="font-mono text-[10px] text-muted">vs</span>}
           <span className="font-condensed font-bold text-[14px] text-white">{item.team2}</span>
         </div>
       ) : (
