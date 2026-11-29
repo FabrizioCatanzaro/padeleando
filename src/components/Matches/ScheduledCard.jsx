@@ -4,12 +4,7 @@ import { diaCorto } from '../../utils/fechas';
 import { grupoNombre } from '../../utils/copa';
 import { TeamName } from './MatchCard';
 
-/**
- * Un partido del fixture: equipos, cancha y hora, todavía sin resultado.
- * Es la misma anatomía que la tarjeta de un partido jugado —azulejo de datos
- * arriba, equipos abajo— para que la lista no cambie de idioma a mitad de
- * camino. Lo que cambia es qué se puede hacer con él.
- */
+// Un partido del fixture: misma anatomía que la tarjeta jugada, con la hora donde va el número.
 export default function ScheduledCard({
   match, tournament, isOwner, esMio = false, enVivo = false,
   onEmpezar, onCargar, onEdit, onDelete,
@@ -34,16 +29,13 @@ export default function ScheduledCard({
   const hora = match.scheduled_at ? fmtHora(match.scheduled_at) : null;
   const dia = match.scheduled_date ? diaCorto(match.scheduled_date) : null;
 
+  const slotTono = enVivo ? 'text-green' : match.postponed ? 'text-premium' : esMio ? 'text-brand' : 'text-cyan';
+  const slotTexto = enVivo ? 'EN JUEGO' : match.postponed ? 'POSTERG.' : hora ? (dia ?? 'HORA') : 'SIN HORA';
+
   return (
-    <div
-      className={`border rounded-xl px-4 py-3 border-l-[3px] ${
-        enVivo
-          ? 'border-green/40 border-l-green'
-          : match.postponed
-            ? 'border-premium/40 border-l-premium'
-            : esMio
-            ? 'border-border-mid border-l-brand'
-            : 'border-border-mid border-l-border-strong'
+    <article
+      className={`flex border border-dashed rounded-2xl overflow-hidden ${
+        enVivo ? 'border-green/45' : match.postponed ? 'border-premium/45' : esMio ? 'border-brand/45' : 'border-border-strong'
       }`}
       style={enVivo
         ? { background: 'color-mix(in srgb, var(--color-green) 7%, var(--color-surface))' }
@@ -51,6 +43,11 @@ export default function ScheduledCard({
           ? { background: 'color-mix(in srgb, var(--color-brand) 5%, var(--color-surface))' }
           : { background: 'var(--color-surface)' }}
     >
+      <div className="w-[54px] sm:w-[60px] shrink-0 flex flex-col items-center justify-center gap-1 border-r border-dashed border-border-strong bg-surface-alt/60 px-1 text-center">
+        <span className={`font-sans font-bold text-[11px] leading-tight tracking-wide uppercase ${slotTono}`}>{slotTexto}</span>
+        {hora && <span className="font-condensed font-bold text-[13px] text-white tabular-nums">{hora}</span>}
+      </div>
+      <div className="flex-1 min-w-0 px-3.5 py-3">
       <div className="flex items-center gap-2 mb-2.5 flex-wrap">
         {enVivo && (
           <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-green">
@@ -60,9 +57,9 @@ export default function ScheduledCard({
         {match.postponed && (
           <span className="text-[12px] font-semibold text-premium">Postergado</span>
         )}
-        {(dia || hora) && (
+        {dia && !hora && (
           <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-cyan">
-            <Clock size={12} /> {[dia, hora].filter(Boolean).join(' · ')}
+            <Clock size={12} /> {dia}
           </span>
         )}
         {cancha != null && (
@@ -131,6 +128,7 @@ export default function ScheduledCard({
           </span>
         )}
       </div>
-    </div>
+      </div>
+    </article>
   );
 }

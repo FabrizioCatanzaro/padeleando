@@ -7,7 +7,8 @@ import Modal from "../shared/Modal";
 import ShareStoryButton from "../Snapshot/ShareStoryButton";
 import SnapshotModal from "../Snapshot/SnapshotModal";
 import BracketStory from "../Snapshot/BracketStory";
-import { ScoreRow } from "../Matches/MatchCard";
+import { ScoreRow, MatchNumber } from "../Matches/MatchCard";
+import { numeroDeCuadro } from "../../utils/matchNumbers";
 import AvisoDirectas from "./AvisoDirectas";
 import useDragScroll from "../../hooks/useDragScroll";
 
@@ -141,7 +142,7 @@ function countDependentResults(bracket, matchId) {
 function BracketMatchCard({
   match, phase, isOwner, standings, tournament,
   editMode, draftMatch, allPairs, onPairChange, pairLocations,
-  anuncio, onToggleLive, onProgramar,
+  anuncio, onToggleLive, onProgramar, cup,
 }) {
   // Un cruce anunciado puede estar todavía por jugarse (próximo, con su cancha)
   // o ya jugándose. En el cuadro no se arma fixture de cruces sin parejas
@@ -194,6 +195,7 @@ function BracketMatchCard({
   // programado o jugándose, el resultado —y con él `match.court`— todavía no se
   // guardó, y sin esto un próximo con cancha asignada se veía sin cancha.
   const cancha = courtLabel(tournament, anuncio?.court ?? match.court);
+  const numero = isPlayed ? numeroDeCuadro(tournament, match.id, cup) : null;
   // Las celdas del marcador, con la misma forma que en liga: una por set jugado,
   // o una sola con el resultado cuando no se cargó por sets.
   const sets     = match.sets ?? [];
@@ -217,8 +219,11 @@ function BracketMatchCard({
                  'border-border-mid'
     }`}>
       {match.programado && !isPlayed && <ProgramadoLinea tournament={tournament} programado={match.programado} />}
-      {(cancha != null || anunciado) && (
+      {(cancha != null || anunciado || numero != null) && (
         <div className="flex items-center gap-1.5 mb-2 flex-wrap">
+          {numero != null && (
+            <span className="font-condensed font-bold text-[12px] text-content tabular-nums" aria-label={`Partido número ${numero}`}>#{numero}</span>
+          )}
           {enVivo && (
             <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full text-green border border-green/40">
               En vivo
@@ -388,7 +393,7 @@ function aplicarAlScore(bracketMatch, score, updater) {
 }
 
 // ── Card de partido jugado del bracket ────────────────────────────────────────
-function BracketPlayedCard({ match, tournament, isOwner, onEdit, onClear, phase }) {
+function BracketPlayedCard({ match, tournament, isOwner, onEdit, onClear, phase, cup }) {
   const win1  = match.winner_id === match.pair1_id;
   const court = courtLabel(tournament, match.court);
 
@@ -407,18 +412,15 @@ function BracketPlayedCard({ match, tournament, isOwner, onEdit, onClear, phase 
   };
 
   return (
-    <div className="bg-surface border border-border-mid rounded-xl px-4 py-3">
-      <div className="flex items-center gap-2 mb-2.5 flex-wrap">
+    <article className="flex bg-surface border border-border-mid rounded-2xl overflow-hidden">
+      <MatchNumber numero={numeroDeCuadro(tournament, match.id, cup)} walkover={!!match.walkover} />
+      <div className="flex-1 min-w-0 px-3.5 py-3">
+      <div className="flex items-center gap-2 mb-2.5 flex-wrap min-h-[22px]">
         <span className="text-[12px] font-semibold text-brand">
           {sentence(phase ? (PHASE_TITLE[phase] ?? phase) : 'Cuadro')}
         </span>
         {court != null && court !== '-' && (
           <span className="text-[12px] text-secondary">· Cancha {court}</span>
-        )}
-        {match.walkover && (
-          <span title="La pareja rival se retiró: se le dio por perdido 6-0" className="text-[12px] font-semibold text-muted border border-border-strong px-2 py-0.5 rounded-full">
-            W.O.
-          </span>
         )}
         <span className="flex-1" />
         {isOwner && (
@@ -445,7 +447,8 @@ function BracketPlayedCard({ match, tournament, isOwner, onEdit, onClear, phase 
         <ScoreRow label={match.pair1_name} cells={celdas(1)} win={win1}  color="brand" />
         <ScoreRow label={match.pair2_name} cells={celdas(2)} win={!win1} color="cyan" />
       </div>
-    </div>
+      </div>
+    </article>
   );
 }
 
@@ -953,6 +956,7 @@ export default function Bracket({ tournament, isOwner, onGenerateBracket, onUpda
                         isOwner={isOwner}
                         standings={standings}
                         tournament={tournament}
+              cup={cup}
                         editMode={false}
                         draftMatch={getDraftMatch(sel.key, item.data.id)}
                         allPairs={standings}
@@ -998,6 +1002,7 @@ export default function Bracket({ tournament, isOwner, onGenerateBracket, onUpda
                       isOwner={isOwner}
                       standings={standings}
                       tournament={tournament}
+              cup={cup}
                       editMode={editMode}
                       draftMatch={getDraftMatch(phase.key, item.data.id)}
                       allPairs={standings}
@@ -1074,6 +1079,7 @@ export default function Bracket({ tournament, isOwner, onGenerateBracket, onUpda
               isOwner={isOwner}
               standings={standings}
               tournament={tournament}
+              cup={cup}
               editMode={false}
               anuncio={anuncioDelCruce(bracket.tercer, 'tercer')}
               onToggleLive={() => handleToggleLive(bracket.tercer.id)}
@@ -1119,7 +1125,7 @@ export default function Bracket({ tournament, isOwner, onGenerateBracket, onUpda
         <div className={`mt-6 ${isOwner ? '' : 'hidden sm:block'}`}>
           <h3 className="m-0 mb-3 font-condensed font-semibold text-[15px] text-white">Resultados</h3>
           <div className="flex flex-col gap-2.5">
-            {[...playedBracketMatches].reverse().map((m) => {
+            {[...playedBracketMatches].sort((a, b) => (numeroDeCuadro(tournament, b.id, cup) ?? 0) - (numeroDeCuadro(tournament, a.id, cup) ?? 0)).map((m) => {
               return editMatchId === m.id ? (
                 <MatchForm
                   key={m.id}
@@ -1134,7 +1140,7 @@ export default function Bracket({ tournament, isOwner, onGenerateBracket, onUpda
                   onCancel={() => setEditMatchId(null)}
                 />
               ) : (
-                <BracketPlayedCard key={m.id} match={m} tournament={tournament} isOwner={isOwner} onEdit={() => handleOpenEdit(m)} onClear={() => setClearTarget(m)} phase={m.phase} />
+                <BracketPlayedCard key={m.id} match={m} tournament={tournament} cup={cup} isOwner={isOwner} onEdit={() => handleOpenEdit(m)} onClear={() => setClearTarget(m)} phase={m.phase} />
               );
             })}
           </div>

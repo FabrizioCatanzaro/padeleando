@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef } from "react";
 import { expandPair, emptyForm, localDateStr, getPairLabel, visibleSetsCount, scoreFromSets, groupMatchesByDate } from "../../utils/helpers";
 import MatchCard from "./MatchCard";
+import { porNumeroDesc } from "../../utils/matchNumbers";
 import MatchForm from "./MatchForm";
 import ScheduledCard from "./ScheduledCard";
 import ScheduleForm from "./ScheduleForm";
@@ -370,7 +371,7 @@ export default function Matches({
 
   const sorted = [...tournament.matches]
     .filter((m) => !temporada || m.round === fechaSel)
-    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    .sort(porNumeroDesc(tournament));
   // Los ids del fixture que ahora mismo están abiertos en un formulario. Un
   // partido no puede estar a la vez "por jugar" y "cargándose": mientras tenga
   // su tarjeta de carga abierta, sale de PRÓXIMOS.

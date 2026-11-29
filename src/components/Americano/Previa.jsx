@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef } from "react";
 import { expandPair, emptyForm, localDateStr, getPairLabel, visibleSetsCount, scoreFromSets, pairKeyOf, AMERICANO_MIN_PAIRS } from "../../utils/helpers";
 import MatchCard from "../Matches/MatchCard";
+import { porNumeroDesc } from "../../utils/matchNumbers";
 import MatchForm from "../Matches/MatchForm";
 import ScheduledCard from "../Matches/ScheduledCard";
 import ScheduleForm from "../Matches/ScheduleForm";
@@ -306,7 +307,7 @@ export default function Previa({
 
   // ── Derived state ────────────────────────────────────────────────────────────
 
-  const sorted = [...tournament.matches].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  const sorted = [...tournament.matches].sort(porNumeroDesc(tournament));
 
   // Contar PJ por pareja: el partido es de la pareja si el equipo son exactamente sus dos jugadores
   const pairMatchCounts = {};

@@ -19,6 +19,7 @@ import Standings from "../Standings/Standings";
 // 111 KB de Recharts a toda visita del modo espectador.
 const Stats = lazy(() => import("../Stats/Stats"));
 import MatchCard from "../Matches/MatchCard";
+import { porNumeroDesc } from "../../utils/matchNumbers";
 import Bracket from "../Americano/Bracket";
 import PhotoGallery from "../Photos/PhotoGallery";
 import PlayerAvatar, { PairAvatar } from "../shared/PlayerAvatar";
@@ -1223,10 +1224,10 @@ export function ReadonlyMatches({ tournament, groupName }) {
   const { user } = useAuth() ?? {};
   const [shareFixture, setShareFixture] = useState(false);
   const [soloMios, setSoloMios] = useState(false);
-  // Más nuevo primero, igual que en la vista del organizador.
+  // Del último jugado al primero, igual que en la vista del organizador.
   const played = tournament.matches
     .filter((m) => m.score1 !== "" && m.score2 !== "")
-    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    .sort(porNumeroDesc(tournament));
   // "Mis partidos": sólo si el usuario juega el torneo (auditoría UI).
   const mios = myPlayerIds(tournament, user?.username);
   const misPartidos = played.filter((m) => isMyMatch(m, mios));
