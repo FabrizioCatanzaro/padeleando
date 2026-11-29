@@ -8,7 +8,7 @@ PADELEANDO is a full-stack web app for managing padel tennis tournaments. It sup
 
 ## Current Status (updated 2026-11-28)
 
-- **In progress: Vista del torneo** — branch `feat/torneo-vista` (both repos). Stages 1 to 3 of 7 done: live match on the server, the match number on every card and live scoring inside the tournament (see [Número de partido](#número-de-partido) and [En vivo](#en-vivo)). Plan: Project doc `claude/torneo-vista-plan.md`. Mockups: https://claude.ai/artifact/PV5BG3fPkNN1TXBDZyN9We
+- **In progress: Vista del torneo** — branch `feat/torneo-vista` (both repos). Stages 1 to 4 of 7 done: live match on the server, the match number on every card, live scoring inside the tournament and the new header (see [Número de partido](#número-de-partido) and [En vivo](#en-vivo)). Plan: Project doc `claude/torneo-vista-plan.md`. Mockups: https://claude.ai/artifact/PV5BG3fPkNN1TXBDZyN9We
 - **In progress: Perfil de club** — branch `feat/club-perfil` (both repos), the six stages committed, pending the real test. Resumen · Reservar · Fotos · Gestión, `/club/:id/torneos`, `/club/:id/editar`, gallery, follow, floor color per court and opening hours past midnight (see [Perfil de club](#perfil-de-club)). Mockup: https://claude.ai/artifact/M7X6TF6Pdi8pCbkXiYND9m
 - **In progress: Cards de torneo** — branch `feat/cards-torneo` (both repos). One card system for every tournament list plus a Calendario tab (see [Cards de torneo](#cards-de-torneo)). Mockup: https://claude.ai/artifact/BtVLoLqXkyWLei3ogEyLYT
 - **In progress: Home público** — branch `feat/home-publico` (both repos). New landing for visitors at `/` (see [Portada del visitante](#portada-del-visitante)). Mockup: https://claude.ai/artifact/NQ7phGaJwe1fwSHBSA4FTY
@@ -183,6 +183,12 @@ Rules that keep the three from drifting:
 - Leagues run on a fixed weekday: the profile's weekday chart only renders with 3+ active days, otherwise it is five empty bars.
 
 **The profile's advanced stats are gated server-side.** `GET /groups/user/:username` returns them only to the owner, or to anyone if a premium user opted in via `users.advanced_stats_public` (default `false`). The queries that only feed that block are skipped entirely when it won't render. The frontend's `canSeeAdvanced` mirrors the same rule for the UI and the profile snapshot, but it is cosmetic — the payload is the source of truth, so don't put those fields back into the public response.
+
+### Encabezado del torneo
+
+- `Main/TournamentHero.jsx`: the gallery cover (`cover_url`, Cloudinary 1600×900) or `/formatos/<format>-1200.webp` behind a scrim made from `--color-base`, so it works in both themes. Level tag, format pill, state pill, the name, date and club, organizer, rules and flyer.
+- The state card on the right depends on the state and on who looks: inscription (price, availability label, Inscribirme scrolls to `#inscripcion`), organizer before starting (loaded pairs against the capacity in the same unit, pending registrations, Gestionar), in progress (played of total, the next fixture match, "Empezar el próximo" through `acciones.vivo`), live (each match with number, court, games and clock) and finished (champions from `getTournamentWinners`, the final's score, "Ver las fotos" scrolls to `#fotos`). A tournament that didn't start and has no signup shows no card to the public.
+- Below, four data cells that also depend on the state. Total matches = played + fixture not live + live.
 
 ### En vivo
 

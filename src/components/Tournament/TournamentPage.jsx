@@ -252,6 +252,11 @@ export default function TournamentPage({
         onTv={toggleTv}
         onSpectator={() => window.open(enlace, '_blank', 'noopener')}
         onManage={() => irATab('management')}
+        onTab={irATab}
+        pendientes={pendientes}
+        vivo={canEditMatches ? acciones?.vivo : null}
+        onInscribirme={() => document.getElementById('inscripcion')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+        onFotos={() => document.getElementById('fotos')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
       />
 
       {/* El nombre se edita en el lugar donde se lee. */}
@@ -296,7 +301,11 @@ export default function TournamentPage({
           trae su propio estado; sin inscripción abierta no muestra nada. */}
       {esCopa && <PremiosCard tournament={tournament} />}
 
-      {puedeGestionar ? null : <RegistrationCard tournament={tournament} groupName={groupName} signup={signup} onEstado={setMiInscripcion} />}
+      {puedeGestionar ? null : (
+        <div id="inscripcion" className="scroll-mt-4">
+          <RegistrationCard tournament={tournament} groupName={groupName} signup={signup} onEstado={setMiInscripcion} />
+        </div>
+      )}
       {espectador?.joinBanner}
       {espectador && enJuegoAhora && <LiveTicker tournament={tournament} isAmericano={esAmericano} />}
 
@@ -476,12 +485,16 @@ export default function TournamentPage({
 
           {/* Fotos cuando el torneo arrancó: antes de que haya jugadores el botón
               competía con la acción principal (auditoría UI). */}
-          {(tournament.status === 'finished' || playedCount > 0 || isLive(tournament)) && <PhotoGallery
-            tournamentId={tournament.id}
-            isOwner={puedeGestionar}
-            isPremium={groupOwnerIsPremium}
-            canUpload={puedeGestionar}
-          />}
+          {(tournament.status === 'finished' || playedCount > 0 || isLive(tournament)) && (
+            <div id="fotos" className="scroll-mt-4">
+              <PhotoGallery
+                tournamentId={tournament.id}
+                isOwner={puedeGestionar}
+                isPremium={groupOwnerIsPremium}
+                canUpload={puedeGestionar}
+              />
+            </div>
+          )}
           {(tournament.status === 'finished' || playedCount > 0 || isLive(tournament)) && (
             <InstagramPosts tournamentId={tournament.id} isOwner={puedeGestionar} isPremium={groupOwnerIsPremium} />
           )}
