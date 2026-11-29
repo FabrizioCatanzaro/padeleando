@@ -363,6 +363,9 @@ A July 2026 audit took the four main routes from 36–78 to 85–95 on mobile Li
 - **Loading states shorter than the real content.** If the placeholder leaves the footer inside the viewport, the real content evicts it and that alone can cost 0.7 CLS. Pages whose content always exceeds the viewport should reserve `min-h-screen` (or `<Loader minHeight="100vh" />`).
 - **Images.** Always set `width`/`height`. Cloudinary images go through URL transformations (`f_auto,q_auto,w_N,c_limit`) — untransformed banners were 97% of the mobile page weight.
 
+- **Inicio paints in one go** (`Home/Inicio/useInicio.js`): the skeleton stays until `/api/home` (the live band), Para sumarte (which waits up to 1.5 s for the location when permission is granted, so the general list doesn't turn into the nearby one) and, from 1280 px, Para seguir and the nearby clubs arrived. Each used to arrive on its own and push the page: 0.15 CLS on mobile.
+- **The registration card starts from `tournament.viewer`** (see the API's CLAUDE.md › HTTP behavior), and so does the header's registration chip. Don't drop it: the card used to paint open and then collapse or vanish when `/registrations/mine` arrived.
+
 ### Verifying
 
 Do not claim an improvement without measuring it — reading the code is not enough, and several "obvious" hypotheses in the audit turned out to be false when executed.

@@ -150,7 +150,9 @@ export default function TournamentPage({
   const [tvPaused, setTvPaused] = useState(false);
   const [tvStep, setTvStep] = useState(0);
   // Estado de la inscripción del que mira: lo trae RegistrationCard.
-  const [miInscripcion, setMiInscripcion] = useState(null);
+  const [miInscripcion, setMiInscripcion] = useState(() => (tournament.viewer
+    ? { status: tournament.viewer.registration?.status ?? null, inTournament: !!tournament.viewer.in_tournament }
+    : null));
   const { user } = useAuth() ?? {};
   // Inscripciones pendientes: la marca de la solapa INSCRIPCIONES.
   const [pendientes, setPendientes] = useState(0);

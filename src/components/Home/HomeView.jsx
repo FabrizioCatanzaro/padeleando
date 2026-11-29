@@ -21,6 +21,7 @@ import RolePicker from './RolePicker';
 import FirstSteps from './FirstSteps';
 import { buildSteps, isRoleDismissed, isFirstStepsDismissed, dismissFirstSteps, isLevelDismissed, dismissLevel } from '../../utils/onboarding';
 import ParaSumarte from './Inicio/ParaSumarte';
+import { useParaSumarte, useParaSeguir } from './Inicio/useInicio';
 import { StatRail, LiveBand } from './PanelBands';
 import Pendientes from './Inicio/Pendientes';
 import Agenda from './Inicio/Agenda';
@@ -104,6 +105,12 @@ export default function HomeView() {
   const [stepsDismissed, setStepsDismissed] = useState(isFirstStepsDismissed);
 
   const [homeData, setHomeData] = useState(null);
+  const [homeListo, setHomeListo] = useState(false);
+  const [pintado, setPintado] = useState(false);
+  // Inicio se pinta entero cuando llegó lo de arriba (en vivo) y lo de la columna: así nada empuja.
+  const [conColumna] = useState(() => typeof window !== 'undefined' && window.matchMedia?.('(min-width: 1280px)').matches);
+  const sumarte = useParaSumarte();
+  const seguir = useParaSeguir(isLoggedIn && conColumna);
 
   // Listado unificado y vitrina de descubrimiento (sólo con sesión).
   const [agenda,       setAgenda]       = useState(null);
@@ -180,7 +187,8 @@ export default function HomeView() {
   useEffect(() => {
     api.home.get()
       .then(setHomeData)
-      .catch(() => setHomeData(null));
+      .catch(() => setHomeData(null))
+      .finally(() => setHomeListo(true));
   }, []);
 
   // "Ver todos" del buscador del header llega como ?q=.
@@ -340,9 +348,13 @@ export default function HomeView() {
     weekCount > 0 && `${weekCount} ${weekCount === 1 ? 'partido' : 'partidos'} esta semana`,
   ].filter(Boolean).join(' · ') || 'Todo tranquilo por acá';
 
-  if (loading) return (
+  // Una vez pintado no vuelve al esqueleto: después cada bloque se actualiza solo.
+  const faltaAlgo = isLoggedIn && !pintado && (!homeListo || !sumarte.listo || !seguir.listo || (conColumna && nearbyStatus === 'loading'));
+  if (!loading && !faltaAlgo && isLoggedIn && !pintado) setPintado(true);
+  const esperando = loading || faltaAlgo;
+  if (esperando) return (
     <div className="text-content font-sans pb-16">
-      <div className="px-4 sm:px-6 py-6 max-w-5xl mx-auto">
+      <div className="px-4 sm:px-6 py-6 mx-auto max-w-5xl xl:max-w-[1180px]">
         <div className="flex items-center justify-between gap-4 mb-5">
           <Skeleton className="h-9 w-52 rounded-lg" />
           <Skeleton className="h-10 w-40 rounded-lg" />
@@ -539,7 +551,7 @@ export default function HomeView() {
               <Pendientes friendlies={agenda?.pending?.friendlies} registrations={agenda?.pending?.registrations} />
               <Agenda items={agenda?.items ?? null} />
 
-                <ParaSumarte signup={discoverSignup} />
+                <ParaSumarte signup={discoverSignup} datos={sumarte} />
             </div>
 
             <aside className="hidden xl:flex flex-col gap-7 sticky top-24" aria-label="Tu resumen">
@@ -550,7 +562,7 @@ export default function HomeView() {
                 onFetch={fetchNearbyClubs}
                 onOpen={(id) => navigate(`/club/${id}`)}
               />
-              <ParaSeguir />
+              <ParaSeguir people={seguir.people} />
               <AdBanner />
             </aside>
             <AdInline />
