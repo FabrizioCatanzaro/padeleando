@@ -1,5 +1,5 @@
 import { Clock, Pencil, Trash2 } from "lucide-react";
-import { fmt, getPairLabel, courtLabel, setWinner, visibleSetsCount } from "../../utils/helpers";
+import { fmt, getPairLabel, canchaTexto, setWinner, visibleSetsCount } from "../../utils/helpers";
 import { numeroDeMatch } from "../../utils/matchNumbers";
 
 // "Ana & Beto" va en dos líneas, un jugador por línea, para que nunca se corte con "…".
@@ -85,7 +85,7 @@ export default function MatchCard({ match, tournament, isOwner, onEdit, onDelete
       })
     : [{ v1: displayS1, v2: displayS2, w1: win1, w2: !win1 }];
 
-  const cancha = courtLabel(tournament, match.court);
+  const cancha = canchaTexto(tournament, match.court);
   const dur = match.duration_seconds != null
     ? `${String(Math.floor(match.duration_seconds / 60)).padStart(2, '0')}:${String(match.duration_seconds % 60).padStart(2, '0')} min`
     : null;
@@ -102,7 +102,7 @@ export default function MatchCard({ match, tournament, isOwner, onEdit, onDelete
 
   const meta = [
     fase && <span key="f" className="font-semibold text-brand">{fase}</span>,
-    cancha != null && <span key="c" className="font-semibold text-soft">Cancha {cancha}</span>,
+    cancha != null && <span key="c" className="font-semibold text-soft">{cancha}</span>,
     !hideDate && <span key="d">{fmt(date || createdAt)}</span>,
     dur && <span key="t" className="inline-flex items-center gap-1"><Clock size={12} className="shrink-0" />{dur}</span>,
   ].filter(Boolean);

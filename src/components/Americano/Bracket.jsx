@@ -1,7 +1,7 @@
 import { useState, useCallback } from "react";
 import { Trophy, Pencil, Trash2, Info, CalendarClock } from "lucide-react";
 import { PairAvatar } from "../shared/PlayerAvatar";
-import { courtLabel, AMERICANO_MIN_PAIRS, MAX_PREVIA_MATCHES, previaPendingPairs, isPreviaComplete, setWinner, visibleSetsCount, scoreFromSets, bracketNodes, courtName, courtIdDe, tournamentCourts, fmtHora } from "../../utils/helpers";
+import { canchaTexto, AMERICANO_MIN_PAIRS, MAX_PREVIA_MATCHES, previaPendingPairs, isPreviaComplete, setWinner, visibleSetsCount, scoreFromSets, bracketNodes, courtName, courtIdDe, tournamentCourts, fmtHora } from "../../utils/helpers";
 import MatchForm from "../Matches/MatchForm";
 import Modal from "../shared/Modal";
 import ShareStoryButton from "../Snapshot/ShareStoryButton";
@@ -155,7 +155,7 @@ function BracketMatchCard({
   // La cancha del anuncio manda sobre la del cruce: mientras el partido está
   // programado o jugándose, el resultado —y con él `match.court`— todavía no se
   // guardó, y sin esto un próximo con cancha asignada se veía sin cancha.
-  const cancha = courtLabel(tournament, anuncio?.court ?? match.court);
+  const cancha = canchaTexto(tournament, anuncio?.court ?? match.court);
   const numero = isPlayed ? numeroDeCuadro(tournament, match.id, cup) : null;
   // Las celdas del marcador, con la misma forma que en liga: una por set jugado,
   // o una sola con el resultado cuando no se cargó por sets.
@@ -197,7 +197,7 @@ function BracketMatchCard({
           )}
           {cancha != null && (
             <span className="inline-flex items-center text-[11px] font-semibold px-2 py-0.5 rounded-full text-brand border border-brand/40">
-              Cancha {cancha}
+              {cancha}
             </span>
           )}
         </div>
@@ -354,7 +354,7 @@ function aplicarAlScore(bracketMatch, score, updater) {
 // ── Card de partido jugado del bracket ────────────────────────────────────────
 function BracketPlayedCard({ match, tournament, isOwner, onEdit, onClear, phase, cup }) {
   const win1  = match.winner_id === match.pair1_id;
-  const court = courtLabel(tournament, match.court);
+  const court = canchaTexto(tournament, match.court);
 
   // Mismas celdas que la tarjeta de liga: una por set jugado, o una sola con el
   // resultado cuando el partido no se cargó por sets.
@@ -379,7 +379,7 @@ function BracketPlayedCard({ match, tournament, isOwner, onEdit, onClear, phase,
           {sentence(phase ? (PHASE_TITLE[phase] ?? phase) : 'Cuadro')}
         </span>
         {court != null && court !== '-' && (
-          <span className="text-[12px] text-secondary">· Cancha {court}</span>
+          <span className="text-[12px] text-secondary">· {court}</span>
         )}
         <span className="flex-1" />
         {isOwner && (

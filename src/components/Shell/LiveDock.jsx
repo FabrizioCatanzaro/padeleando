@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, matchPath, useLocation } from 'react-router-dom';
 import { ChevronDown, ChevronUp, ChevronRight, Play, X } from 'lucide-react';
 import { api } from '../../utils/api';
-import { courtLabel, courtIdDe, localDateStr } from '../../utils/helpers';
+import { canchaCorta, canchaNumero, courtIdDe, localDateStr } from '../../utils/helpers';
 import { applyLiveOp, liveScore } from '../../utils/live';
 import { refreshSummary } from '../../hooks/useSummary';
 import { useToast } from '../../context/useToast';
@@ -125,11 +125,11 @@ export default function LiveDock() {
         <div role="tablist" aria-label="Partidos en juego" className="flex gap-2 overflow-x-auto pb-0.5">
           {entradas.map(({ e, t, numero }) => {
             const on = e.id === elegida.e.id;
-            const c = courtLabel(t, e.court);
+            const c = canchaCorta(t, e.court);
             return (
               <button key={e.id} type="button" role="tab" aria-selected={on} onClick={() => setSel(e.id)}
                 className={`shrink-0 min-h-11 px-3.5 rounded-xl border text-[13px] font-semibold cursor-pointer ${on ? 'border-danger/50 bg-danger/12 text-white' : 'border-border-strong bg-transparent text-soft hover:text-white'}`}>
-                {numero != null ? `#${numero}` : 'En cancha'}{c != null && c !== '-' ? ` · C${c}` : ''}{visibles.length > 1 ? ` · ${t.name}` : ''}
+                {numero != null ? `#${numero}` : 'En cancha'}{c ? ` · ${c}` : ''}{visibles.length > 1 ? ` · ${t.name}` : ''}
               </button>
             );
           })}
@@ -141,7 +141,7 @@ export default function LiveDock() {
       {elegida.t.next && (
         <div className="flex items-center gap-3 p-3 rounded-2xl bg-surface-alt border border-border-mid">
           <span className="w-9 h-9 shrink-0 rounded-xl bg-border-mid text-secondary font-condensed font-bold text-[13px] inline-flex items-center justify-center">
-            {elegida.t.next.court != null ? courtLabel(elegida.t, elegida.t.next.court) : '–'}
+            {elegida.t.next.court != null ? canchaNumero(elegida.t, elegida.t.next.court) : '–'}
           </span>
           <span className="flex-1 min-w-0 text-[13px] leading-snug">
             <span className="block text-white font-semibold">Sigue{elegida.t.next.time ? ` · ${String(elegida.t.next.time).slice(0, 5)}` : ''}</span>
@@ -159,12 +159,12 @@ export default function LiveDock() {
   const chip = ({ e, t, numero }) => {
     const s = e.sets?.[e.sets.length - 1] ?? { s1: 0, s2: 0 };
     const [a, b] = e.setsFormat === 3 ? liveScore(e) : [s.s1, s.s2];
-    const c = courtLabel(t, e.court);
+    const c = canchaCorta(t, e.court);
     return (
       <button key={e.id} type="button" onClick={() => { setSel(e.id); setAbierto(true); }}
         className={`shrink-0 inline-flex items-center gap-2.5 min-h-11 px-3.5 rounded-2xl border cursor-pointer text-[13px] ${elegida?.e.id === e.id && abierto ? 'border-danger/50 bg-danger/10' : 'border-border-strong bg-transparent hover:border-soft'}`}>
         <span className="font-condensed font-extrabold text-[14px] text-danger tabular-nums">{numero != null ? `#${numero}` : '–'}</span>
-        {c != null && c !== '-' && <span className="text-[11px] font-bold text-secondary">C{c}</span>}
+        {c && <span className="text-[11px] font-bold text-secondary">{c}</span>}
         <span className="font-semibold text-white">{apellidos(e.team1Label)}</span>
         <span className="font-condensed font-extrabold text-[15px] text-white tabular-nums">{a}–{b}</span>
         <span className="text-soft">{apellidos(e.team2Label)}</span>
@@ -182,6 +182,7 @@ export default function LiveDock() {
 
   return (
     <>
+      <div aria-hidden="true" className="h-20 lg:h-24 shrink-0" />
       {/* Desktop: barra flotante y panel encima. */}
       <div className="hidden lg:block fixed z-40 bottom-5 left-[calc(72px+24px)] xl:left-[calc(15.5rem+24px)] right-6 pointer-events-none">
         <div className="relative max-w-6xl mx-auto pointer-events-auto">
@@ -214,11 +215,11 @@ export default function LiveDock() {
           <span className="flex-1 min-w-0 flex flex-col">
             {entradas.slice(0, 2).map(({ e, t, numero }) => {
               const s = e.sets?.[e.sets.length - 1] ?? { s1: 0, s2: 0 };
-              const c = courtLabel(t, e.court);
+              const c = canchaCorta(t, e.court);
               return (
                 <span key={e.id} className="text-[12px] text-content truncate">
                   <span className="font-condensed font-bold text-danger">{numero != null ? `#${numero}` : '–'}</span>
-                  {c != null && c !== '-' ? ` C${c}` : ''} · <span className="font-bold text-white tabular-nums">{s.s1}–{s.s2}</span> · <LiveClock entry={e} />
+                  {c ? ` ${c}` : ''} · <span className="font-bold text-white tabular-nums">{s.s1}–{s.s2}</span> · <LiveClock entry={e} />
                 </span>
               );
             })}

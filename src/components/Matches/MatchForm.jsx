@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { getPairLabel, setWinner, setsWon, visibleSetsCount, scoreFromSets, setsResultReady, tournamentCourts, canchasConNombre, courtName } from "../../utils/helpers";
+import { getPairLabel, setWinner, setsWon, visibleSetsCount, scoreFromSets, setsResultReady, tournamentCourts, canchasConNombre, canchaTexto } from "../../utils/helpers";
 import { CirclePlay, CircleStop, CircleX, Play, Minimize2, Maximize2, CalendarPlus, ChevronLeft, ChevronRight, ChevronUp, ChevronDown, Check } from "lucide-react";
 import { PairAvatar } from "../shared/PlayerAvatar";
 import Modal from "../shared/Modal";
@@ -670,7 +670,7 @@ function PairsForm({ form, setForm, tournament, isEditing, onSave, onCancel, tim
 
       {hayCanchas && (
         <Step
-          n={2} titulo="Cancha" resumen={form.court != null ? `Cancha ${courtName(tournament, form.court)}` : 'Sin asignar'}
+          n={2} titulo="Cancha" resumen={form.court != null ? canchaTexto(tournament, form.court) : 'Sin asignar'}
           abierto={teamsComplete && paso === 2} hecho={teamsComplete && form.court != null}
           bloqueado={!teamsComplete} onAbrir={() => setPaso(2)}
         >
@@ -817,7 +817,7 @@ function FreeForm({ form, setForm, tournament, isEditing, onSave, onCancel, time
 
       {hayCanchas && (
         <Step
-          n={2} titulo="Cancha" resumen={form.court != null ? `Cancha ${courtName(tournament, form.court)}` : 'Sin asignar'}
+          n={2} titulo="Cancha" resumen={form.court != null ? canchaTexto(tournament, form.court) : 'Sin asignar'}
           abierto={teamsComplete && paso === 2} hecho={teamsComplete && form.court != null}
           bloqueado={!teamsComplete} onAbrir={() => setPaso(2)}
         >

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Minus, Plus, Pause, Play, ChevronRight, X } from 'lucide-react';
 import { TeamName, MatchNumber } from '../Matches/MatchCard';
 import Modal from '../shared/Modal';
-import { courtLabel } from '../../utils/helpers';
+import { canchaTexto } from '../../utils/helpers';
 import { numeroDeVivo } from '../../utils/matchNumbers';
 import { elapsedSeconds, fmtReloj, liveResult, puedeSiguienteSet } from '../../utils/live';
 
@@ -70,7 +70,7 @@ function Fila({ label, team, entry, canEdit, grande, onGame }) {
 export default function LiveMatchCard({ entry, tournament, canEdit, onOps, onFinish, onCancel, titulo = null, grande = false, numero }) {
   const [guardando, setGuardando] = useState(false);
   const [confirmar, setConfirmar] = useState(false);
-  const cancha = courtLabel(tournament, entry.court);
+  const cancha = canchaTexto(tournament, entry.court);
   const resultado = liveResult(entry);
   const pausado = entry.pausedAt != null;
   const arranco = entry.startedAt != null;
@@ -89,7 +89,7 @@ export default function LiveMatchCard({ entry, tournament, canEdit, onOps, onFin
         <div className="flex items-center gap-x-2 gap-y-1 flex-wrap text-[12px] text-secondary min-h-[22px]">
           {titulo && <span className="font-semibold text-brand">{titulo}</span>}
           {titulo && cancha != null && <span aria-hidden="true">·</span>}
-          {cancha != null && <span className="font-semibold text-soft">Cancha {cancha}</span>}
+          {cancha != null && <span className="font-semibold text-soft">{cancha}</span>}
           {entry.setsFormat === 3 && <span>· Set {entry.sets?.length ?? 1}</span>}
           <span className="flex-1" />
           <LiveBadge entry={entry} />

@@ -99,9 +99,10 @@ function Layout() {
         </main>
       </div>
 
-      {isLoggedIn && <LiveDockGate />}
-
       <Footer />
+
+      {/* Va después del pie: su espaciador deja el pie visible sobre la barra. */}
+      {isLoggedIn && <LiveDockGate />}
 
       {isLoggedIn && <BottomNav />}
 

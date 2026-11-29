@@ -1,5 +1,5 @@
 import { Play } from 'lucide-react';
-import { tournamentCourts, courtName } from '../../utils/helpers';
+import { tournamentCourts, canchaNumero } from '../../utils/helpers';
 import { liveEntries } from '../../utils/live';
 import { numeroDeVivo } from '../../utils/matchNumbers';
 import { LiveClock } from '../Live/LiveMatchCard';
@@ -27,7 +27,7 @@ export default function CanchasAhora({ tournament: t, vivo }) {
       {filas.map(({ c, e, sm }) => (
         <div key={c} className="flex items-center gap-3 p-2.5 rounded-xl bg-surface-alt">
           <span className={`w-9 h-9 shrink-0 rounded-[10px] inline-flex items-center justify-center font-condensed font-extrabold text-[13px] ${e ? 'bg-danger/15 text-danger' : 'bg-border-mid text-secondary'}`}>
-            {courtName(t, c).length <= 3 ? courtName(t, c) : c}
+            {canchaNumero(t, c)}
           </span>
           {e ? (
             <>

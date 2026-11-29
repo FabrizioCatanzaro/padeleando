@@ -4,7 +4,7 @@ import {
   ChevronLeft, Pencil, Share2, Eye, QrCode, Tv, Lock, User, Link2, FileText, CalendarDays, MapPin, Play, Trophy, Image as ImageIcon,
 } from 'lucide-react';
 import {
-  fmtHora, tournamentCourts, isDeletedAccount, getPairLabel, courtLabel, getTournamentWinners, bracketNodes,
+  fmtHora, tournamentCourts, isDeletedAccount, getPairLabel, canchaTexto, canchaCorta, getTournamentWinners, bracketNodes,
 } from '../../utils/helpers';
 import { esTemporada, resumenTemporada } from '../../utils/fechas';
 import { formatPrice } from '../../utils/signup';
@@ -193,7 +193,7 @@ function TarjetaEstado({ estado, t, isOwner, signup, ctx, acc }) {
           <div className="flex items-center gap-3 p-3 rounded-xl bg-surface-alt border border-border-mid">
             <span className="font-condensed font-bold text-[15px] text-cyan tabular-nums shrink-0">{prox.scheduled_at ? fmtHora(prox.scheduled_at) : 'Sigue'}</span>
             <span className="text-[13px] leading-snug min-w-0">
-              <span className="text-content">{prox.court != null ? `Cancha ${courtLabel(t, prox.court)}` : 'Próximo'}</span><br />
+              <span className="text-content">{prox.court != null ? canchaTexto(t, prox.court) : 'Próximo'}</span><br />
               <span className="text-secondary">{apellidos(etiquetaEquipo(t, prox.team1))} vs {apellidos(etiquetaEquipo(t, prox.team2))}</span>
             </span>
           </div>
@@ -219,7 +219,7 @@ function TarjetaEstado({ estado, t, isOwner, signup, ctx, acc }) {
             <div key={e.id} className="flex items-center gap-3 p-3 rounded-2xl bg-surface border border-danger/30">
               <span className="flex flex-col items-center w-10 shrink-0">
                 <span className="font-condensed font-bold text-[15px] text-danger tabular-nums">#{numeroDeVivo(t, e.id) ?? '–'}</span>
-                {e.court != null && <span className="text-[11px] font-bold text-secondary">C{courtLabel(t, e.court)}</span>}
+                {canchaCorta(t, e.court) && <span className="text-[11px] font-bold text-secondary">{canchaCorta(t, e.court)}</span>}
               </span>
               <span className="flex-1 min-w-0 text-[13px] leading-relaxed">
                 <span className="flex justify-between gap-2 text-white font-bold"><span className="truncate">{apellidos(e.team1Label)}</span><span className="font-condensed tabular-nums">{e.setsFormat === 3 ? `${s1} · ${actual.s1}` : actual.s1}</span></span>

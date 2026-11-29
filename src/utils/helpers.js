@@ -1,5 +1,6 @@
 import { copaMinPairs } from './copa';
 import { FileText, CalendarClock, CircleCheckBig } from 'lucide-react';
+import { textoCancha, cortaCancha, numeroCancha } from './cancha';
 
 export const uid = () => Math.random().toString(36).slice(2, 9);
 
@@ -493,6 +494,13 @@ export function courtLabel(tournament, court) {
   if (tournamentCourts(tournament) === 0) return '-';
   return court != null ? courtName(tournament, court) : null;
 }
+
+// "Cancha 2" o el nombre del club, sin repetir "Cancha".
+export const canchaTexto = (t, court) => textoCancha(courtLabel(t, court));
+// Para chips: "C2", o el nombre si no es un número.
+export const canchaCorta = (t, court) => cortaCancha(courtLabel(t, court));
+// Para un casillero chico: el número, o el nombre si es corto.
+export const canchaNumero = (t, court) => numeroCancha(courtLabel(t, court), court);
 
 /**
  * Arma el texto plano del fixture de un torneo para compartir (WhatsApp, etc.).

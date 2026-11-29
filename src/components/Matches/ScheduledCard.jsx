@@ -1,5 +1,5 @@
 import { Clock, Pencil, Trash2, Play, Radio } from 'lucide-react';
-import { getPairLabel, courtLabel, fmtHora } from '../../utils/helpers';
+import { getPairLabel, canchaTexto, fmtHora } from '../../utils/helpers';
 import { diaCorto } from '../../utils/fechas';
 import { grupoNombre } from '../../utils/copa';
 import { TeamName } from './MatchCard';
@@ -21,7 +21,7 @@ export default function ScheduledCard({
     return team.map((id) => players.find((p) => p.id === id)?.name ?? '?').join(' & ');
   }
 
-  const cancha = courtLabel(tournament, match.court);
+  const cancha = canchaTexto(tournament, match.court);
   // Copa con grupos: el grupo del cruce, que es el de cualquiera de las dos parejas.
   const zona = tournament.format === 'copa'
     ? pairs?.find((p) => [p.p1, p.p2].includes(match.team1?.[0]))?.zona ?? null
@@ -64,7 +64,7 @@ export default function ScheduledCard({
         )}
         {cancha != null && (
           <span className="text-[12px] text-secondary">
-            Cancha {cancha}
+            {cancha}
           </span>
         )}
         {zona != null && <span className="text-[12px] text-secondary">{grupoNombre(zona)}</span>}

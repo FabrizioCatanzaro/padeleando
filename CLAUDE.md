@@ -384,6 +384,7 @@ Do not claim an improvement without measuring it — reading the code is not eno
 - **Don't calculate standings server-side** — standings are always derived client-side.
 - **Don't allow or model draws** — padel has no draws; a match with `score1 === score2` is invalid data, not a result to display.
 - **Don't count matches without expanding the bracket** — americano and copa knockout matches (and `bracket_plata`) are not rows in `matches`. See [Stats](#stats).
+- **Don't write "Cancha {n}" by hand** — club courts are often named "Cancha 2". Use `canchaTexto` (text), `canchaCorta` (chip) or `canchaNumero` (small box) from `helpers.js`.
 - **Don't write "zona" in the UI** — the copa's groups are "grupos" for the user; `zona` is only the API's name.
 - **Don't group historical player stats by name** — group by identity (`linked_username` ?? normalized name); a player's `players.id` changes every jornada.
 - **Don't show a "CAMPEONES" banner in americano tournaments** — champion is determined by the bracket final, not standings.

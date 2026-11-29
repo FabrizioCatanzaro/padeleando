@@ -8,7 +8,7 @@
  */
 import { useState, useEffect, useRef, useSyncExternalStore, lazy, Suspense } from "react";
 import { useNavigate } from "react-router-dom";
-import { calcStandings, courtLabel, getPairLabel, isDraftTournament, fmtHora, tournamentDisplayStatus, TOURNAMENT_STATUS_META,
+import { calcStandings, canchaTexto, getPairLabel, isDraftTournament, fmtHora, tournamentDisplayStatus, TOURNAMENT_STATUS_META,
   getAllMatches, playedMatches, calcPartnerships, tiedLabel, fmtMMSS, fmtDuracion, TIED_NAMES_PAIRS,
   setWinner, visibleSetsCount, countPlayed, PHASE_LABEL, BRACKET_PHASES, topStandingRows } from "../../utils/helpers";
 
@@ -794,7 +794,7 @@ function ProximoTeam({ players, avatarSize }) {
 }
 
 function ProximoMatch({ match, tournament, isAmericano, avatarSize }) {
-  const court = courtLabel(tournament, match.court);
+  const court = canchaTexto(tournament, match.court);
   const phase = isAmericano && match.phase ? (PHASE_LABEL[match.phase] ?? match.phase.toUpperCase()) : null;
   const team1 = splitNames(match.team1Label).map((n) => resolveCourtPlayer(n, tournament));
   const team2 = splitNames(match.team2Label).map((n) => resolveCourtPlayer(n, tournament));
@@ -805,7 +805,7 @@ function ProximoMatch({ match, tournament, isAmericano, avatarSize }) {
       {(phase || court != null) && (
         <div className="flex items-center gap-1.5 lg:gap-2 mb-2 lg:mb-3">
           {phase && <span className={chipCls}>{phase}</span>}
-          {court != null && <span className={chipCls}>CANCHA {court}</span>}
+          {court != null && <span className={chipCls}>{court.toUpperCase()}</span>}
         </div>
       )}
       <div className="flex flex-col gap-1.5 lg:gap-2">
@@ -891,7 +891,7 @@ function LiveCourt({ match, tournament, isAmericano, avatarSize = 22 }) {
   const team2 = splitNames(match.team2Label).map((n) => resolveCourtPlayer(n, tournament));
   const pos1 = TEAM1_POS[Math.min(team1.length, 2)] ?? TEAM1_POS[2];
   const pos2 = TEAM2_POS[Math.min(team2.length, 2)] ?? TEAM2_POS[2];
-  const court = courtLabel(tournament, match.court);
+  const court = canchaTexto(tournament, match.court);
   const phase = isAmericano && match.phase ? (PHASE_LABEL[match.phase] ?? match.phase.toUpperCase()) : null;
   const chipCls = "bg-base/85 border border-brand/40 backdrop-blur-sm rounded-full px-2.5 lg:px-3.5 py-0.5 lg:py-1 font-mono text-[10px] sm:text-[11px] lg:text-[16px] text-brand tracking-wide shadow-lg";
 
@@ -903,7 +903,7 @@ function LiveCourt({ match, tournament, isAmericano, avatarSize = 22 }) {
       {(phase || court != null) && (
         <div className="absolute left-1/2 top-[9%] -translate-x-1/2 -translate-y-1/2 flex items-center gap-1.5 lg:gap-2 whitespace-nowrap z-10">
           {phase && <span className={chipCls}>{phase}</span>}
-          {court != null && <span className={chipCls}>CANCHA {court}</span>}
+          {court != null && <span className={chipCls}>{court.toUpperCase()}</span>}
         </div>
       )}
 
@@ -964,7 +964,7 @@ function bracketRecentItems(tournament) {
       out.push({
         key: `bracket-${m.id}`,
         type: "recent",
-        court: courtLabel(tournament, m.court),
+        court: canchaTexto(tournament, m.court),
         phase,
         team1: m.pair1_name,
         team2: m.pair2_name,
@@ -992,7 +992,7 @@ export function LiveTicker({ tournament, isAmericano }) {
       key: `live-${i}`,
       type: "live",
       phase: isAmericano ? m.phase : null,
-      court: courtLabel(tournament, m.court),
+      court: canchaTexto(tournament, m.court),
       team1: m.team1Label,
       team2: m.team2Label,
       marcador: marcadorCorto(m),
@@ -1007,7 +1007,7 @@ export function LiveTicker({ tournament, isAmericano }) {
       return {
         key: `recent-${m.id ?? i}`,
         type: "recent",
-        court: courtLabel(tournament, m.court),
+        court: canchaTexto(tournament, m.court),
         phase: m.phase ?? (isAmericano ? "previa" : null),
         team1: teamLabel(m.team1, tournament),
         team2: teamLabel(m.team2, tournament),
@@ -1121,7 +1121,7 @@ function TickerItem({ item }) {
           {item.court != null && (
             <>
               {isLive && <span className={sep}>·</span>}
-              <span className={meta}>CANCHA {item.court}</span>
+              <span className={meta}>{item.court.toUpperCase()}</span>
             </>
           )}
           {phaseLabel && (
@@ -1170,7 +1170,7 @@ export function LiveClock({ startedAt, pausedAt = null, pausedMs = 0 }) {
 }
 
 export function SpectatorLiveCard({ match, tournament, isAmericano }) {
-  const court = courtLabel(tournament, match.court);
+  const court = canchaTexto(tournament, match.court);
   const phaseLabel = isAmericano && match.phase ? (PHASE_LABEL[match.phase] ?? match.phase.toUpperCase()) : null;
   const live = match.startedAt != null;
   const t1 = splitNames(match.team1Label);
@@ -1187,7 +1187,7 @@ export function SpectatorLiveCard({ match, tournament, isAmericano }) {
             <span className="text-muted shrink-0">PRÓXIMO</span>
           )}
           {phaseLabel && <span className="text-brand/40 truncate">· {phaseLabel}</span>}
-          {court != null && <span className="text-brand/40 shrink-0">· CANCHA {court}</span>}
+          {court != null && <span className="text-brand/40 shrink-0">· {court.toUpperCase()}</span>}
         </div>
         {live && <LiveClock startedAt={match.startedAt} pausedAt={match.pausedAt} pausedMs={match.pausedMs} />}
       </div>
