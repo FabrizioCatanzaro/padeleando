@@ -67,7 +67,7 @@ function Fila({ label, team, entry, canEdit, grande, onGame }) {
 }
 
 // Partido en juego: marcador por set, reloj con pausa y, para quien gestiona, los controles.
-export default function LiveMatchCard({ entry, tournament, canEdit, onOps, onFinish, onCancel, titulo = null, grande = false }) {
+export default function LiveMatchCard({ entry, tournament, canEdit, onOps, onFinish, onCancel, titulo = null, grande = false, numero }) {
   const [guardando, setGuardando] = useState(false);
   const [confirmar, setConfirmar] = useState(false);
   const cancha = courtLabel(tournament, entry.court);
@@ -84,7 +84,7 @@ export default function LiveMatchCard({ entry, tournament, canEdit, onOps, onFin
 
   return (
     <article className="flex bg-surface border border-danger/35 rounded-2xl overflow-hidden shadow-[0_0_0_4px_color-mix(in_srgb,var(--color-danger)_5%,transparent)]">
-      <MatchNumber numero={numeroDeVivo(tournament, entry.id)} tono="vivo" />
+      <MatchNumber numero={numero !== undefined ? numero : numeroDeVivo(tournament, entry.id)} tono="vivo" />
       <div className="flex-1 min-w-0 px-3.5 py-3 flex flex-col gap-2.5">
         <div className="flex items-center gap-x-2 gap-y-1 flex-wrap text-[12px] text-secondary min-h-[22px]">
           {titulo && <span className="font-semibold text-brand">{titulo}</span>}

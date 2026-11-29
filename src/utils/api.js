@@ -353,6 +353,7 @@ export const api = {
   // Resumen del usuario logueado (routes/me.js del back): números del perfil y contadores.
   me: {
     summary: () => req('GET', '/me/summary'),
+    live:    () => req('GET', '/me/live'),
     tournaments: () => req('GET', '/me/tournaments'),
     organize:    () => req('GET', '/me/organize'),
     agenda:  (from, to) => req('GET', `/me/agenda${from ? `?from=${from}${to ? `&to=${to}` : ''}` : ''}`),

@@ -8,7 +8,7 @@ PADELEANDO is a full-stack web app for managing padel tennis tournaments. It sup
 
 ## Current Status (updated 2026-11-28)
 
-- **In progress: Vista del torneo** — branch `feat/torneo-vista` (both repos). Stages 1 to 4 of 7 done: live match on the server, the match number on every card, live scoring inside the tournament and the new header (see [Número de partido](#número-de-partido) and [En vivo](#en-vivo)). Plan: Project doc `claude/torneo-vista-plan.md`. Mockups: https://claude.ai/artifact/PV5BG3fPkNN1TXBDZyN9We
+- **In progress: Vista del torneo** — branch `feat/torneo-vista` (both repos). Stages 1 to 5 of 7 done: live match on the server, the match number on every card, live scoring inside the tournament, the new header and the live bar (see [Número de partido](#número-de-partido) and [En vivo](#en-vivo)). Plan: Project doc `claude/torneo-vista-plan.md`. Mockups: https://claude.ai/artifact/PV5BG3fPkNN1TXBDZyN9We
 - **In progress: Perfil de club** — branch `feat/club-perfil` (both repos), the six stages committed, pending the real test. Resumen · Reservar · Fotos · Gestión, `/club/:id/torneos`, `/club/:id/editar`, gallery, follow, floor color per court and opening hours past midnight (see [Perfil de club](#perfil-de-club)). Mockup: https://claude.ai/artifact/M7X6TF6Pdi8pCbkXiYND9m
 - **In progress: Cards de torneo** — branch `feat/cards-torneo` (both repos). One card system for every tournament list plus a Calendario tab (see [Cards de torneo](#cards-de-torneo)). Mockup: https://claude.ai/artifact/BtVLoLqXkyWLei3ogEyLYT
 - **In progress: Home público** — branch `feat/home-publico` (both repos). New landing for visitors at `/` (see [Portada del visitante](#portada-del-visitante)). Mockup: https://claude.ai/artifact/NQ7phGaJwe1fwSHBSA4FTY
@@ -198,6 +198,7 @@ Rules that keep the three from drifting:
 - Starting: "Empezar" on a fixture match or on a draft (or its timer) calls `handleLiveStart`; in the bracket, "Empezar partido" on the match card. "Cargar resultado" still opens a draft for a match that was not followed live.
 - Whoever manages also refreshes every 30 s while there are live matches: another organizer or the live bar may change them.
 - Every clock reads `pausedAt`/`pausedMs`. Never compute elapsed time from `startedAt` alone.
+- **Live bar** (`Shell/LiveDock.jsx`, mounted by `LiveDockGate` in the Layout only when `useSummary().live > 0` and the route shows the bottom nav; lazy). It reads `GET /me/live` every 15 s while visible and edits with the same endpoints as the tournament, through `LiveMatchCard` (`grande`, with `numero` = `played` + order by start). From 1024 px a floating bar with one chip per match and a panel above; below, a pill over the bottom nav that opens a sheet. It hides the tournament whose page is open (`/cat/:g/torneo/:id`, `/view/:id`) and adds its own spacer at the end of the page. "Empezar" starts the next fixture match the API sends in `next`.
 
 ### Número de partido
 
