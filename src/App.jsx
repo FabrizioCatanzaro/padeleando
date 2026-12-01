@@ -7,6 +7,7 @@ import Header       from './components/shared/Header'
 import Footer       from './components/shared/Footer'
 import Sidebar      from './components/Shell/Sidebar'
 import BottomNav    from './components/Shell/BottomNav'
+import LiveDockGate from './components/Shell/LiveDockGate'
 import { showsBottomNav } from './components/Shell/navConfig'
 import InstallPrompt from './components/shared/InstallPrompt'
 import Loader       from './components/Loader/Loader'
@@ -99,6 +100,9 @@ function Layout() {
       </div>
 
       <Footer />
+
+      {/* Va después del pie: su espaciador deja el pie visible sobre la barra. */}
+      {isLoggedIn && <LiveDockGate />}
 
       {isLoggedIn && <BottomNav />}
 

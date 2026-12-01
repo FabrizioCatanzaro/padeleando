@@ -26,9 +26,10 @@ export default function Main() {
     handleAddPlayer, handleEditPlayer, handleDeletePlayer,
     handleAddPair, handleEditPair, handleDeletePair, handleWithdrawPair,
     handleResetScores, handleDeleteTournament,
-    getShareLink, handleToggleStatus, handleUpdateName, handleUpdateClubEvent, handleUpdateSignup, handleUpdateDatos, handleSetLiveMatch,
+    getShareLink, handleToggleStatus, handleUpdateName, handleUpdateClubEvent, handleUpdateSignup, handleUpdateDatos,
     handleGenerateSchedule, handleGenerateBracket, handleUpdateBracketMatch, handleClearBracketMatch, handleSetBracket, handleDeleteBracket,
     handleUpdateMode, handleUpdateLiga, handleGeneratePlayoffs, handleUploadFlyer, handleDeleteFlyer, refresh,
+    handleLiveStart, handleLiveOps, handleLiveCancel, handleLiveFinish,
     handleSorteoGrupos, handleSaveGrupos, handleUndoGrupos, handleUpdateCopa, handleSavePrizes, handlePrizeWinner, handleUpdatePlayerDatos,
     handleProgramarCruce, handlePropuestaCopa, handleArmarCopa,
   } = useTournament(groupId, tournamentId);
@@ -38,7 +39,8 @@ export default function Main() {
   // se refrescan cada 30 s, y no mientras la pestaña está oculta.
   const REFRESCO_MS = 30_000;
   const [tick, setTick] = useState(0);
-  const mirando = !loading && !!tournament && !isOwner;
+  const conVivos = Array.isArray(tournament?.live_match) && tournament.live_match.length > 0 && tournament?.status !== 'finished';
+  const mirando = !loading && !!tournament && (!isOwner || conVivos);
   useEffect(() => {
     if (!mirando) return undefined;
     let id = null;
@@ -85,7 +87,7 @@ export default function Main() {
     onResetScores: handleResetScores, onDeleteTournament: handleDeleteTournament,
     onToggleStatus: handleToggleStatus, onUpdateName: handleUpdateName,
     onUpdateClubEvent: handleUpdateClubEvent, onUpdateSignup: handleUpdateSignup, onUpdateDatos: handleUpdateDatos,
-    onSetLiveMatch: handleSetLiveMatch,
+    vivo: { onStart: handleLiveStart, onOps: handleLiveOps, onCancel: handleLiveCancel, onFinish: handleLiveFinish },
     onGenerateSchedule: handleGenerateSchedule, onGenerateBracket: handleGenerateBracket,
     onUpdateBracketMatch: handleUpdateBracketMatch, onClearBracketMatch: handleClearBracketMatch,
     onSetBracket: handleSetBracket, onDeleteBracket: handleDeleteBracket,

@@ -22,7 +22,8 @@ export default function RegistrationCard({ tournament, groupName = null, signup:
   const { showToast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
-  const [data, setData] = useState(null);
+  // El torneo trae un adelanto de lo que dirá /registrations/mine: así la tarjeta no salta al llegar.
+  const [data, setData] = useState(() => (tournament.viewer ? { ...tournament.viewer } : null));
   const [flowOpen, setFlowOpen] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [error, setError] = useState(null);

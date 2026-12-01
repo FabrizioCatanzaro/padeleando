@@ -8,7 +8,7 @@
  */
 import { useState, useEffect, useRef, useSyncExternalStore, lazy, Suspense } from "react";
 import { useNavigate } from "react-router-dom";
-import { calcStandings, courtLabel, getPairLabel, isDraftTournament, fmtHora, tournamentDisplayStatus, TOURNAMENT_STATUS_META,
+import { calcStandings, canchaTexto, getPairLabel, isDraftTournament, fmtHora, tournamentDisplayStatus, TOURNAMENT_STATUS_META,
   getAllMatches, playedMatches, calcPartnerships, tiedLabel, fmtMMSS, fmtDuracion, TIED_NAMES_PAIRS,
   setWinner, visibleSetsCount, countPlayed, PHASE_LABEL, BRACKET_PHASES, topStandingRows } from "../../utils/helpers";
 
@@ -19,6 +19,8 @@ import Standings from "../Standings/Standings";
 // 111 KB de Recharts a toda visita del modo espectador.
 const Stats = lazy(() => import("../Stats/Stats"));
 import MatchCard from "../Matches/MatchCard";
+import LiveMatchCard from "../Live/LiveMatchCard";
+import { porNumeroDesc } from "../../utils/matchNumbers";
 import Bracket from "../Americano/Bracket";
 import PhotoGallery from "../Photos/PhotoGallery";
 import PlayerAvatar, { PairAvatar } from "../shared/PlayerAvatar";
@@ -792,7 +794,7 @@ function ProximoTeam({ players, avatarSize }) {
 }
 
 function ProximoMatch({ match, tournament, isAmericano, avatarSize }) {
-  const court = courtLabel(tournament, match.court);
+  const court = canchaTexto(tournament, match.court);
   const phase = isAmericano && match.phase ? (PHASE_LABEL[match.phase] ?? match.phase.toUpperCase()) : null;
   const team1 = splitNames(match.team1Label).map((n) => resolveCourtPlayer(n, tournament));
   const team2 = splitNames(match.team2Label).map((n) => resolveCourtPlayer(n, tournament));
@@ -803,7 +805,7 @@ function ProximoMatch({ match, tournament, isAmericano, avatarSize }) {
       {(phase || court != null) && (
         <div className="flex items-center gap-1.5 lg:gap-2 mb-2 lg:mb-3">
           {phase && <span className={chipCls}>{phase}</span>}
-          {court != null && <span className={chipCls}>CANCHA {court}</span>}
+          {court != null && <span className={chipCls}>{court.toUpperCase()}</span>}
         </div>
       )}
       <div className="flex flex-col gap-1.5 lg:gap-2">
@@ -853,14 +855,21 @@ function CourtName({ pos, player, side, avatarSize = 22 }) {
   );
 }
 
+// Games por set, para la cancha del Modo TV y la cinta; null antes del primer game.
+function marcadorCorto(match) {
+  const s = match.sets?.[match.sets.length - 1];
+  if (!s || match.startedAt == null || (s.s1 === 0 && s.s2 === 0 && match.sets.length === 1)) return null;
+  return match.sets.map((x) => `${x.s1}-${x.s2}`).join(' ');
+}
+
 // Cronómetro que tickea desde el timestamp de inicio del partido.
-function CourtTimer({ startedAt }) {
+function CourtTimer({ startedAt, pausedAt = null, pausedMs = 0 }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, []);
-  const secs = Math.max(0, Math.floor((now - startedAt) / 1000));
+  const secs = Math.max(0, Math.floor(((pausedAt ?? now) - startedAt - (pausedMs ?? 0)) / 1000));
   const mm = String(Math.floor(secs / 60)).padStart(2, "0");
   const ss = String(secs % 60).padStart(2, "0");
   return (
@@ -882,7 +891,7 @@ function LiveCourt({ match, tournament, isAmericano, avatarSize = 22 }) {
   const team2 = splitNames(match.team2Label).map((n) => resolveCourtPlayer(n, tournament));
   const pos1 = TEAM1_POS[Math.min(team1.length, 2)] ?? TEAM1_POS[2];
   const pos2 = TEAM2_POS[Math.min(team2.length, 2)] ?? TEAM2_POS[2];
-  const court = courtLabel(tournament, match.court);
+  const court = canchaTexto(tournament, match.court);
   const phase = isAmericano && match.phase ? (PHASE_LABEL[match.phase] ?? match.phase.toUpperCase()) : null;
   const chipCls = "bg-base/85 border border-brand/40 backdrop-blur-sm rounded-full px-2.5 lg:px-3.5 py-0.5 lg:py-1 font-mono text-[10px] sm:text-[11px] lg:text-[16px] text-brand tracking-wide shadow-lg";
 
@@ -894,7 +903,7 @@ function LiveCourt({ match, tournament, isAmericano, avatarSize = 22 }) {
       {(phase || court != null) && (
         <div className="absolute left-1/2 top-[9%] -translate-x-1/2 -translate-y-1/2 flex items-center gap-1.5 lg:gap-2 whitespace-nowrap z-10">
           {phase && <span className={chipCls}>{phase}</span>}
-          {court != null && <span className={chipCls}>CANCHA {court}</span>}
+          {court != null && <span className={chipCls}>{court.toUpperCase()}</span>}
         </div>
       )}
 
@@ -909,14 +918,14 @@ function LiveCourt({ match, tournament, isAmericano, avatarSize = 22 }) {
       {/* VS sobre la red */}
       <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
         <div className="w-9 h-9 sm:w-11 sm:h-11 lg:w-14 lg:h-14 rounded-full bg-base/85 border border-brand/40 backdrop-blur-sm flex items-center justify-center">
-          <span className="font-condensed font-bold text-brand text-[12px] sm:text-[14px] lg:text-[18px]">VS</span>
+          <span className="font-condensed font-bold text-brand text-[12px] sm:text-[14px] lg:text-[18px] tabular-nums">{marcadorCorto(match) ?? 'VS'}</span>
         </div>
       </div>
 
       {/* Cronómetro — franja inferior de la imagen */}
       {match.startedAt != null && (
         <div className="absolute left-1/2 top-[91%] -translate-x-1/2 -translate-y-1/2 z-10">
-          <CourtTimer startedAt={match.startedAt} />
+          <CourtTimer startedAt={match.startedAt} pausedAt={match.pausedAt} pausedMs={match.pausedMs} />
         </div>
       )}
     </div>
@@ -955,7 +964,7 @@ function bracketRecentItems(tournament) {
       out.push({
         key: `bracket-${m.id}`,
         type: "recent",
-        court: courtLabel(tournament, m.court),
+        court: canchaTexto(tournament, m.court),
         phase,
         team1: m.pair1_name,
         team2: m.pair2_name,
@@ -983,9 +992,10 @@ export function LiveTicker({ tournament, isAmericano }) {
       key: `live-${i}`,
       type: "live",
       phase: isAmericano ? m.phase : null,
-      court: courtLabel(tournament, m.court),
+      court: canchaTexto(tournament, m.court),
       team1: m.team1Label,
       team2: m.team2Label,
+      marcador: marcadorCorto(m),
     }));
 
   const previaItems = tournament.matches
@@ -997,7 +1007,7 @@ export function LiveTicker({ tournament, isAmericano }) {
       return {
         key: `recent-${m.id ?? i}`,
         type: "recent",
-        court: courtLabel(tournament, m.court),
+        court: canchaTexto(tournament, m.court),
         phase: m.phase ?? (isAmericano ? "previa" : null),
         team1: teamLabel(m.team1, tournament),
         team2: teamLabel(m.team2, tournament),
@@ -1111,7 +1121,7 @@ function TickerItem({ item }) {
           {item.court != null && (
             <>
               {isLive && <span className={sep}>·</span>}
-              <span className={meta}>CANCHA {item.court}</span>
+              <span className={meta}>{item.court.toUpperCase()}</span>
             </>
           )}
           {phaseLabel && (
@@ -1127,7 +1137,9 @@ function TickerItem({ item }) {
       {isLive ? (
         <div className="flex items-center gap-2">
           <span className="font-condensed font-bold text-[14px] text-white">{item.team1}</span>
-          <span className="font-mono text-[10px] text-muted">vs</span>
+          {item.marcador
+            ? <span className="font-condensed font-bold text-[14px] text-brand tabular-nums">{item.marcador}</span>
+            : <span className="font-mono text-[10px] text-muted">vs</span>}
           <span className="font-condensed font-bold text-[14px] text-white">{item.team2}</span>
         </div>
       ) : (
@@ -1145,20 +1157,20 @@ function TickerItem({ item }) {
 // Se inyecta arriba de la Previa (fase de grupos) y del Cuadro, filtrando por fase.
 
 // Cronómetro compacto que tickea desde el inicio del partido.
-export function LiveClock({ startedAt }) {
+export function LiveClock({ startedAt, pausedAt = null, pausedMs = 0 }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, []);
-  const secs = Math.max(0, Math.floor((now - startedAt) / 1000));
+  const secs = Math.max(0, Math.floor(((pausedAt ?? now) - startedAt - (pausedMs ?? 0)) / 1000));
   const mm = String(Math.floor(secs / 60)).padStart(2, "0");
   const ss = String(secs % 60).padStart(2, "0");
   return <span className="font-mono text-[11px] text-brand tabular-nums shrink-0">{mm}:{ss}</span>;
 }
 
 export function SpectatorLiveCard({ match, tournament, isAmericano }) {
-  const court = courtLabel(tournament, match.court);
+  const court = canchaTexto(tournament, match.court);
   const phaseLabel = isAmericano && match.phase ? (PHASE_LABEL[match.phase] ?? match.phase.toUpperCase()) : null;
   const live = match.startedAt != null;
   const t1 = splitNames(match.team1Label);
@@ -1175,9 +1187,9 @@ export function SpectatorLiveCard({ match, tournament, isAmericano }) {
             <span className="text-muted shrink-0">PRÓXIMO</span>
           )}
           {phaseLabel && <span className="text-brand/40 truncate">· {phaseLabel}</span>}
-          {court != null && <span className="text-brand/40 shrink-0">· CANCHA {court}</span>}
+          {court != null && <span className="text-brand/40 shrink-0">· {court.toUpperCase()}</span>}
         </div>
-        {live && <LiveClock startedAt={match.startedAt} />}
+        {live && <LiveClock startedAt={match.startedAt} pausedAt={match.pausedAt} pausedMs={match.pausedMs} />}
       </div>
       <div className="flex items-center gap-3">
         <div className="flex-1 min-w-0 font-condensed font-bold text-[14px] text-white leading-tight text-left">
@@ -1212,7 +1224,12 @@ export function SpectatorLive({ tournament, isAmericano, scope }) {
       </div>
       <div className="flex flex-col gap-2.5">
         {sorted.map((m, i) => (
-          <SpectatorLiveCard key={i} match={m} tournament={tournament} isAmericano={isAmericano} />
+          m.id ? (
+            <LiveMatchCard key={m.id} entry={m} tournament={tournament} canEdit={false}
+              titulo={isAmericano && m.phase && m.phase !== 'previa' ? (PHASE_LABEL[m.phase] ?? null) : null} />
+          ) : (
+            <SpectatorLiveCard key={i} match={m} tournament={tournament} isAmericano={isAmericano} />
+          )
         ))}
       </div>
     </div>
@@ -1223,10 +1240,10 @@ export function ReadonlyMatches({ tournament, groupName }) {
   const { user } = useAuth() ?? {};
   const [shareFixture, setShareFixture] = useState(false);
   const [soloMios, setSoloMios] = useState(false);
-  // Más nuevo primero, igual que en la vista del organizador.
+  // Del último jugado al primero, igual que en la vista del organizador.
   const played = tournament.matches
     .filter((m) => m.score1 !== "" && m.score2 !== "")
-    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    .sort(porNumeroDesc(tournament));
   // "Mis partidos": sólo si el usuario juega el torneo (auditoría UI).
   const mios = myPlayerIds(tournament, user?.username);
   const misPartidos = played.filter((m) => isMyMatch(m, mios));

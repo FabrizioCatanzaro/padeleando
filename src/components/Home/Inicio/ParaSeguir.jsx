@@ -1,33 +1,7 @@
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useState } from 'react'
 import { api } from '../../../utils/api'
+import { Link } from 'react-router-dom'
 import PlayerAvatar from '../../shared/PlayerAvatar'
-
-const MAX = 3
-
-function companionReason(c) {
-  if (c.juntos > 0) return `Jugaron ${c.juntos} ${c.juntos === 1 ? 'partido' : 'partidos'} juntos`
-  return `Rival en ${c.rival} ${c.rival === 1 ? 'partido' : 'partidos'}`
-}
-
-// Primero con quien jugaste, después sugeridos de tus torneos y por último organizadores activos.
-function buildToFollow(data, limit = MAX) {
-  const out = []
-  const seen = new Set()
-  const add = (p, reason) => {
-    if (!p.username || seen.has(p.username) || out.length >= limit) return
-    seen.add(p.username)
-    out.push({ username: p.username, name: p.name, avatar_url: p.avatar_url, reason })
-  }
-  for (const c of data.companions ?? []) if (!c.is_following) add(c, companionReason(c))
-  for (const s of data.suggested ?? []) {
-    add(s, [s.category, s.club_name ? `juega en ${s.club_name}` : `${s.shared} ${s.shared === 1 ? 'torneo' : 'torneos'} en común`].filter(Boolean).join(' · '))
-  }
-  for (const o of data.organizers ?? []) {
-    if (!o.is_following) add(o, o.clubs?.[0] ? `Organiza en ${o.clubs[0]}` : `Organiza ${o.group_name}`)
-  }
-  return out
-}
 
 function FollowPill({ username }) {
   const [state, setState] = useState('idle')
@@ -44,17 +18,7 @@ function FollowPill({ username }) {
   )
 }
 
-export default function ParaSeguir() {
-  const [people, setPeople] = useState(null)
-
-  useEffect(() => {
-    let cancelled = false
-    api.padeleros.players()
-      .then((d) => { if (!cancelled) setPeople(buildToFollow(d)) })
-      .catch(() => { if (!cancelled) setPeople([]) })
-    return () => { cancelled = true }
-  }, [])
-
+export default function ParaSeguir({ people }) {
   if (!people?.length) return null
 
   return (

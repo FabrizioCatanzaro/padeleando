@@ -203,7 +203,9 @@ export const api = {
     resetScores: (id)   => req('DELETE', `/tournaments/${id}/matches`),
     uploadFlyer: (id, file) => reqMultipart('POST', `/tournaments/${id}/flyer`, imageForm(file)),
     deleteFlyer: (id)   => req('DELETE', `/tournaments/${id}/flyer`),
-    setLive:      (id,d)       => req('PATCH',  `/tournaments/${id}/live`, { live_match: d }),
+    liveStart:    (id, body)   => req('POST',   `/tournaments/${id}/live`, body),
+    liveOps:      (id, eId, ops) => req('PATCH', `/tournaments/${id}/live/${eId}`, { ops }),
+    liveCancel:   (id, eId)    => req('DELETE', `/tournaments/${id}/live/${eId}`),
     schedule:     (id)         => req('POST',   `/tournaments/${id}/schedule`),
     bracket:      (id)         => req('POST',   `/tournaments/${id}/bracket`),
     playoffs:     (id)         => req('POST',   `/tournaments/${id}/playoffs`),
@@ -351,6 +353,7 @@ export const api = {
   // Resumen del usuario logueado (routes/me.js del back): números del perfil y contadores.
   me: {
     summary: () => req('GET', '/me/summary'),
+    live:    () => req('GET', '/me/live'),
     tournaments: () => req('GET', '/me/tournaments'),
     organize:    () => req('GET', '/me/organize'),
     agenda:  (from, to) => req('GET', `/me/agenda${from ? `?from=${from}${to ? `&to=${to}` : ''}` : ''}`),

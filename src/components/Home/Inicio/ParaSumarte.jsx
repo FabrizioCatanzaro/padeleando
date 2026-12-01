@@ -1,15 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Loader2, Swords, Ticket } from 'lucide-react'
-import { api } from '../../../utils/api'
-import { useGeolocation } from '../../../hooks/useGeolocation'
 import FriendlyOpenCard from '../../Friendly/FriendlyOpenCard'
 import TournamentTile from '../../shared/tournament/TournamentTile'
 import { SignupFooter } from '../../shared/tournament/TileFooters'
 import { cardModel } from '../../../utils/tournamentCard'
+import { RADIUS_KM } from './useInicio'
 
 const MAX = 6
-const RADIUS_KM = 15
 
 function Tab({ on, onClick, icon, label, n }) {
   const Icon = icon
@@ -23,22 +21,9 @@ function Tab({ on, onClick, icon, label, n }) {
 }
 
 // Amistosos con lugar libre (cerca si hay permiso de ubicación) y torneos con inscripción abierta.
-export default function ParaSumarte({ signup = [] }) {
-  const [geo] = useGeolocation()
-  const [result, setResult] = useState({ key: null, rows: null })
+export default function ParaSumarte({ signup = [], datos }) {
   const [tab, setTab] = useState(null)
-  const coords = geo.status === 'done' ? geo.coords : null
-  const key = coords ? `${coords.lat},${coords.lon}` : 'all'
-
-  useEffect(() => {
-    let cancelled = false
-    const [lat, lon] = key === 'all' ? [] : key.split(',')
-    api.friendlies.list({ lat, lon, radius_km: lat ? RADIUS_KM : null })
-      .then((rows) => { if (!cancelled) setResult({ key, rows: rows.filter((m) => !m.viewer?.team) }) })
-      .catch(() => { if (!cancelled) setResult({ key, rows: [] }) })
-    return () => { cancelled = true }
-  }, [key])
-
+  const { result } = datos
   const friendlies = result.rows
   const loading = friendlies === null
   const active = tab ?? (friendlies?.length === 0 && signup.length > 0 ? 'torneos' : 'partidos')

@@ -1,8 +1,12 @@
 import { useState, useEffect, lazy, Suspense } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  Check, Trophy, Settings, Flame, ChartNoAxesCombined, X, List, Split, Users, Eye, Ticket, LayoutGrid, Medal,
+  Check, Trophy, Settings, Flame, ChartNoAxesCombined, X, List, Split, Users, Eye, Ticket, LayoutGrid, Medal, Award, Info,
 } from "lucide-react";
+import InfoTab from "./InfoTab";
+import ResumenTab from "./ResumenTab";
+import CanchasAhora from "./CanchasAhora";
+import AntesDeArrancar from "./AntesDeArrancar";
 import {
   countPlayed, isDraftTournament, isLive, managementWarnings,
   tournamentDisplayStatus, TOURNAMENT_STATUS_META,
@@ -71,8 +75,10 @@ function miEstadoDe(e) {
 
 // CUADRO aparece cuando hay cuadro o la previa ya terminó (para generarlo):
 // antes era una solapa vacía en la barra de abajo (auditoría UI).
-function tabsDe({ esAmericano, esCopa, copaZonas, puedeGestionar, conCuadro, conPlata }) {
+function tabsDe({ esAmericano, esCopa, copaZonas, puedeGestionar, conCuadro, conPlata, terminado = false, arranco = false }) {
   const tabs = [];
+  if (terminado) tabs.push({ id: 'resumen', label: 'RESUMEN', corto: 'Resumen', icon: Award });
+  if (!puedeGestionar && !arranco && !terminado) tabs.push({ id: 'info', label: 'INFO', corto: 'Info', icon: Info });
   if (esCopa) {
     // Copa con grupos: grupos y fechas, y el cuadro al final. Copa de cuadro: solo el cuadro.
     if (copaZonas) {
@@ -99,6 +105,7 @@ function tabsDe({ esAmericano, esCopa, copaZonas, puedeGestionar, conCuadro, con
   tabs.push({ id: 'stats', label: 'ESTADÍSTICAS', corto: 'Stats', icon: ChartNoAxesCombined });
   if (puedeGestionar) tabs.push({ id: 'registrations', label: 'INSCRIPCIONES', corto: 'Inscriptos', icon: Ticket });
   if (puedeGestionar) tabs.push({ id: 'management', label: 'GESTIÓN', corto: 'Gestión', icon: Settings });
+  if (!puedeGestionar && (arranco || terminado)) tabs.push({ id: 'info', label: 'INFO', corto: 'Info', icon: Info });
   return tabs;
 }
 
@@ -134,6 +141,7 @@ export default function TournamentPage({
     try { return new URLSearchParams(window.location.search).get('tab'); } catch { return null; }
   });
   const [shareOpen, setShareOpen] = useState(false);
+  const [pedidoNuevo, setPedidoNuevo] = useState(null);
   const [qrOpen, setQrOpen] = useState(false);
   const [finishModal, setFinishModal] = useState(false);
   const [editingName, setEditingName] = useState(false);
@@ -142,7 +150,9 @@ export default function TournamentPage({
   const [tvPaused, setTvPaused] = useState(false);
   const [tvStep, setTvStep] = useState(0);
   // Estado de la inscripción del que mira: lo trae RegistrationCard.
-  const [miInscripcion, setMiInscripcion] = useState(null);
+  const [miInscripcion, setMiInscripcion] = useState(() => (tournament.viewer
+    ? { status: tournament.viewer.registration?.status ?? null, inTournament: !!tournament.viewer.in_tournament }
+    : null));
   const { user } = useAuth() ?? {};
   // Inscripciones pendientes: la marca de la solapa INSCRIPCIONES.
   const [pendientes, setPendientes] = useState(0);
@@ -159,9 +169,13 @@ export default function TournamentPage({
   const isPairs = esAmericano || esCopa || tournament.mode === 'pairs';
   // En la copa con grupos, PLAYOFFS aparece con los grupos armados: ahí se arman los cruces.
   const conCuadro = !!tournament.bracket || (esAmericano && isPreviaComplete(tournament)) || (copaZonas && gruposArmados(tournament));
-  const TABS = tabsDe({ esAmericano, esCopa, copaZonas, puedeGestionar, conCuadro, conPlata: !!tournament.bracket_plata });
+  const terminado = tournament.status === 'finished';
+  const arranco = countPlayed(tournament) > 0 || isLive(tournament) || !!tournament.bracket;
+  const TABS = tabsDe({ esAmericano, esCopa, copaZonas, puedeGestionar, conCuadro, conPlata: !!tournament.bracket_plata, terminado, arranco });
   // Una solapa que no existe para este usuario (por ejemplo, del link) cae en la de siempre.
-  const activeTab = (tab && TABS.some((t) => t.id === tab)) ? tab : (esAmericano ? 'matches' : TABS[0].id);
+  const porDefecto = terminado ? 'resumen' : (!puedeGestionar && !arranco) ? 'info' : (esAmericano ? 'matches' : TABS[0].id);
+  const activeTab = (tab && TABS.some((t) => t.id === tab)) ? tab : porDefecto;
+  if (pedidoNuevo && activeTab !== 'matches') setPedidoNuevo(null);
   const canEditMatches = puedeGestionar && tournament.status !== 'finished';
 
   const playedCount = countPlayed(tournament);
@@ -226,6 +240,13 @@ export default function TournamentPage({
   }
 
   const irATab = (id) => { setTvMode(false); setTab(id); };
+  // Canchas ahora en una cancha libre: abre un partido nuevo en esa cancha.
+  const cargarEnCancha = (court) => {
+    const n = Date.now();
+    setPedidoNuevo({ court, n });
+    irATab('matches');
+    setTimeout(() => document.getElementById(`borrador-c${n}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 120);
+  };
 
   return (
     <div className="bg-base text-content font-sans pb-15">
@@ -252,6 +273,11 @@ export default function TournamentPage({
         onTv={toggleTv}
         onSpectator={() => window.open(enlace, '_blank', 'noopener')}
         onManage={() => irATab('management')}
+        onTab={irATab}
+        pendientes={pendientes}
+        vivo={canEditMatches ? acciones?.vivo : null}
+        onInscribirme={() => document.getElementById('inscripcion')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+        onFotos={() => document.getElementById('fotos')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
       />
 
       {/* El nombre se edita en el lugar donde se lee. */}
@@ -296,7 +322,11 @@ export default function TournamentPage({
           trae su propio estado; sin inscripción abierta no muestra nada. */}
       {esCopa && <PremiosCard tournament={tournament} />}
 
-      {puedeGestionar ? null : <RegistrationCard tournament={tournament} groupName={groupName} signup={signup} onEstado={setMiInscripcion} />}
+      {puedeGestionar ? null : (
+        <div id="inscripcion" className="scroll-mt-4">
+          <RegistrationCard tournament={tournament} groupName={groupName} signup={signup} onEstado={setMiInscripcion} />
+        </div>
+      )}
       {espectador?.joinBanner}
       {espectador && enJuegoAhora && <LiveTicker tournament={tournament} isAmericano={esAmericano} />}
 
@@ -324,7 +354,39 @@ export default function TournamentPage({
       </div>
 
       <div className="p-6">
-        <AdRail>
+        {puedeGestionar && !arranco && !terminado && (
+          <AntesDeArrancar pasos={[
+            { id: 'creado', titulo: 'Torneo creado', detalle: [esAmericano ? 'Americano' : esCopa ? 'Copa' : 'Liga', tournament.club_name].filter(Boolean).join(' · '), hecho: true },
+            {
+              id: 'insc', titulo: signup.open ? 'Inscripción abierta' : 'Inscripción',
+              detalle: pendientes > 0 ? `${pendientes} para aprobar` : signup.open ? 'Recibiendo inscripciones' : 'Cerrada: cargás vos el plantel',
+              hecho: pendientes === 0,
+              accion: { label: pendientes > 0 ? 'Revisar' : 'Configurar', fn: () => irATab(pendientes > 0 ? 'registrations' : 'management') },
+            },
+            {
+              id: 'plantel', titulo: porParejas || isPairs ? 'Parejas' : 'Jugadores',
+              detalle: draftText ?? `${isPairs ? tournament.pairs.length : activos} ${isPairs ? 'cargadas' : 'cargados'}`,
+              hecho: !isDraft, accion: { label: 'Cargar', fn: () => irATab('management') },
+            },
+            {
+              id: 'fixture', titulo: esAmericano ? 'Previa armada' : copaZonas ? 'Grupos armados' : 'Fixture',
+              detalle: scheduled.length > 0 ? `${scheduled.length} ${scheduled.length === 1 ? 'partido programado' : 'partidos programados'}` : 'Todavía sin partidos programados',
+              hecho: scheduled.length > 0 || (tournament.fechas ?? []).length > 0 || (copaZonas && gruposArmados(tournament)),
+              accion: { label: 'Armar', fn: () => irATab(copaZonas ? 'standings' : esCopa ? 'bracket' : 'matches') },
+            },
+          ]} />
+        )}
+        <AdRail extra={canEditMatches && arranco && !terminado ? <CanchasAhora tournament={tournament} vivo={acciones?.vivo} onCargar={esTemporada(tournament) ? null : cargarEnCancha} /> : null}>
+          {activeTab === 'resumen' && (
+            <ResumenTab tournament={tournament} onTab={irATab}
+              onFotos={() => document.getElementById('fotos')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />
+          )}
+
+          {activeTab === 'info' && (
+            <InfoTab tournament={tournament} signup={signup} owner={owner}
+              onInscribirme={() => document.getElementById('inscripcion')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />
+          )}
+
           {activeTab === 'standings' && (copaZonas ? (
             <Suspense fallback={<div style={{ minHeight: 400 }} />}>
               <CopaGrupos
@@ -355,7 +417,8 @@ export default function TournamentPage({
                   onAddMatch={acciones.onAddMatch}
                   onEditMatch={acciones.onEditMatch}
                   onDeleteMatch={acciones.onDeleteMatch}
-                  onSetLiveMatch={acciones.onSetLiveMatch}
+                  vivo={acciones.vivo}
+                  pedidoNuevo={pedidoNuevo}
                   onAddScheduled={acciones.onAddScheduled}
                   onEditScheduled={acciones.onEditScheduled}
                   onDeleteScheduled={acciones.onDeleteScheduled}
@@ -371,7 +434,8 @@ export default function TournamentPage({
                   onAddMatch={acciones.onAddMatch}
                   onEditMatch={acciones.onEditMatch}
                   onDeleteMatch={acciones.onDeleteMatch}
-                  onSetLiveMatch={acciones.onSetLiveMatch}
+                  vivo={acciones.vivo}
+                  pedidoNuevo={pedidoNuevo}
                   onAddScheduled={acciones.onAddScheduled}
                   onEditScheduled={acciones.onEditScheduled}
                   onDeleteScheduled={acciones.onDeleteScheduled}
@@ -412,7 +476,7 @@ export default function TournamentPage({
                 onClearMatch={acciones?.onClearBracketMatch}
                 onSetBracket={acciones?.onSetBracket}
                 onDeleteBracket={acciones?.onDeleteBracket}
-                onSetLiveMatch={acciones?.onSetLiveMatch}
+                vivo={acciones?.vivo}
                 onProgramar={esCopa ? acciones?.onProgramarCruce : undefined}
               />
             </>
@@ -426,7 +490,7 @@ export default function TournamentPage({
               onUpdateMatch={acciones?.onUpdateBracketMatch}
               onClearMatch={acciones?.onClearBracketMatch}
               onSetBracket={acciones?.onSetBracket}
-              onSetLiveMatch={acciones?.onSetLiveMatch}
+              vivo={acciones?.vivo}
               onProgramar={acciones?.onProgramarCruce}
             />
           )}
@@ -476,12 +540,16 @@ export default function TournamentPage({
 
           {/* Fotos cuando el torneo arrancó: antes de que haya jugadores el botón
               competía con la acción principal (auditoría UI). */}
-          {(tournament.status === 'finished' || playedCount > 0 || isLive(tournament)) && <PhotoGallery
-            tournamentId={tournament.id}
-            isOwner={puedeGestionar}
-            isPremium={groupOwnerIsPremium}
-            canUpload={puedeGestionar}
-          />}
+          {(tournament.status === 'finished' || playedCount > 0 || isLive(tournament)) && (
+            <div id="fotos" className="scroll-mt-4">
+              <PhotoGallery
+                tournamentId={tournament.id}
+                isOwner={puedeGestionar}
+                isPremium={groupOwnerIsPremium}
+                canUpload={puedeGestionar}
+              />
+            </div>
+          )}
           {(tournament.status === 'finished' || playedCount > 0 || isLive(tournament)) && (
             <InstagramPosts tournamentId={tournament.id} isOwner={puedeGestionar} isPremium={groupOwnerIsPremium} />
           )}

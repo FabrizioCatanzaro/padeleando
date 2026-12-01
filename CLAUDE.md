@@ -8,6 +8,7 @@ PADELEANDO is a full-stack web app for managing padel tennis tournaments. It sup
 
 ## Current Status (updated 2026-11-28)
 
+- **In progress: Vista del torneo** — branch `feat/torneo-vista` (both repos). The seven stages done: live match on the server, the match number on every card, live scoring inside the tournament, the new header, the live bar, the Info/Resumen tabs, and the real test with performance (CLS 0 on the tournament, the public view and Inicio) (see [Número de partido](#número-de-partido) and [En vivo](#en-vivo)). Plan: Project doc `claude/torneo-vista-plan.md`. Mockups: https://claude.ai/artifact/PV5BG3fPkNN1TXBDZyN9We
 - **In progress: Perfil de club** — branch `feat/club-perfil` (both repos), the six stages committed, pending the real test. Resumen · Reservar · Fotos · Gestión, `/club/:id/torneos`, `/club/:id/editar`, gallery, follow, floor color per court and opening hours past midnight (see [Perfil de club](#perfil-de-club)). Mockup: https://claude.ai/artifact/M7X6TF6Pdi8pCbkXiYND9m
 - **In progress: Cards de torneo** — branch `feat/cards-torneo` (both repos). One card system for every tournament list plus a Calendario tab (see [Cards de torneo](#cards-de-torneo)). Mockup: https://claude.ai/artifact/BtVLoLqXkyWLei3ogEyLYT
 - **In progress: Home público** — branch `feat/home-publico` (both repos). New landing for visitors at `/` (see [Portada del visitante](#portada-del-visitante)). Mockup: https://claude.ai/artifact/NQ7phGaJwe1fwSHBSA4FTY
@@ -183,6 +184,34 @@ Rules that keep the three from drifting:
 
 **The profile's advanced stats are gated server-side.** `GET /groups/user/:username` returns them only to the owner, or to anyone if a premium user opted in via `users.advanced_stats_public` (default `false`). The queries that only feed that block are skipped entirely when it won't render. The frontend's `canSeeAdvanced` mirrors the same rule for the UI and the profile snapshot, but it is cosmetic — the payload is the source of truth, so don't put those fields back into the public response.
 
+### Encabezado del torneo
+
+- `Main/TournamentHero.jsx`: the gallery cover (`cover_url`, Cloudinary 1600×900) or `/formatos/<format>-1200.webp` behind a scrim made from `--color-base`, so it works in both themes. Level tag, format pill, state pill, the name, date and club, organizer, rules and flyer.
+- The state card on the right depends on the state and on who looks: inscription (price, availability label, Inscribirme scrolls to `#inscripcion`), organizer before starting (loaded pairs against the capacity in the same unit, pending registrations, Gestionar), in progress (played of total, the next fixture match, "Empezar el próximo" through `acciones.vivo`), live (each match with number, court, games and clock) and finished (champions from `getTournamentWinners`, the final's score, "Ver las fotos" scrolls to `#fotos`). A tournament that didn't start and has no signup shows no card to the public.
+- Below, four data cells that also depend on the state. Total matches = played + fixture not live + live.
+- **Resumen** (`Tournament/ResumenTab.jsx`) is the first tab of a finished tournament: podium (champions; runners-up, third or semifinalists from the bracket; a liga links to its final table), highlights that only show with data (longest match with its number, matches won by one game, time on court with how many had a duration) and the final and semis with their number.
+- **Info** (`Tournament/InfoTab.jsx`) is for whoever doesn't manage: first tab before the tournament starts, last after. Format explained, category, price, courts, when and where, organizer, prizes and rules. The roster stays hidden until it starts, so it doesn't list pairs.
+- **Antes de arrancar** (`Tournament/AntesDeArrancar.jsx`): the organizer's steps before the first match (created, inscription, roster, fixture), each with its shortcut. Rows on mobile, cards from 640 px.
+- **Canchas ahora** (`Tournament/CanchasAhora.jsx`) goes in `AdRail`'s new `extra` (above the ad from 1280 px, above the content below): each court with its live match, or free with the next fixture match (assigned to it, or unassigned) and "Empezar" there. `Live/cuerpoVivo.js` builds the live body from a fixture match, shared with the header. A free court with nothing queued offers "Cargar" (not in a liga por fechas): `TournamentPage` sets `pedidoNuevo` `{ court, n }`, switches to Partidos, and `Matches`/`Previa` open a draft `c<n>` on that court.
+
+### En vivo
+
+- A match in play lives on the server (`tournament.live_match`, see the API's CLAUDE.md › En vivo). The browser keeps only drafts: the load forms of `Matches` and `Previa` (localStorage) before a match starts.
+- `useTournament` exposes `handleLiveStart`, `handleLiveOps` (optimistic: applies `utils/live.js#applyLiveOp`, the mirror of the API's `lib/live.js`, then takes the server's list), `handleLiveCancel` and `handleLiveFinish` (saves with `liveId`, the API removes the entry). `Main` passes them as `acciones.vivo`.
+- `components/Live/LiveMatchCard.jsx` is the one live card: number, phase, court, clock with pause, games per set and, with `canEdit`, the +/− buttons, pause, next set, finish and cancel. Liga and previa show it in "En juego" above the drafts; the bracket below the tree; the spectator in `SpectatorLive`.
+- Starting: "Empezar" on a fixture match or on a draft (or its timer) calls `handleLiveStart`; in the bracket, "Empezar partido" on the match card. "Cargar resultado" still opens a draft for a match that was not followed live.
+- Whoever manages also refreshes every 30 s while there are live matches: another organizer or the live bar may change them.
+- At 3 sets, every surface shows the games of each set, never the sets won alone: `setsVivo(entry)` (closed sets with their winner, the one in play last) and `SetsLinea` ("4–6 6–3", the set in play in white). The card labels its columns S1, S2… with the set in play in red.
+- Every clock reads `pausedAt`/`pausedMs`. Never compute elapsed time from `startedAt` alone.
+- **Live bar** (`Shell/LiveDock.jsx`, mounted by `LiveDockGate` in the Layout only when `useSummary().live > 0` and the route shows the bottom nav; lazy). It reads `GET /me/live` every 15 s while visible and edits with the same endpoints as the tournament, through `LiveMatchCard` (`grande`, with `numero` = `played` + order by start). From 1024 px a floating bar with one chip per match and a panel above; below, a pill over the bottom nav that opens a sheet. It hides the tournament whose page is open (`/cat/:g/torneo/:id`, `/view/:id`) and is mounted after the Footer and adds its own spacer, so the footer stays above the bar. "Empezar" starts the next fixture match the API sends in `next`.
+
+### Número de partido
+
+- Every match card shows its number in the order it was played: `utils/matchNumbers.js` (tests in `test/matchNumbers.test.js`). The number covers the `matches` table, both brackets and the live entries; a W.O. was not played and shows "W.O." instead.
+- The start time is `started_at` (matches and bracket nodes, set by the API from the live entry). Older matches fall back to `created_at` minus the duration; older bracket nodes without a time go after everything, by round.
+- A live match is numbered by its start, so it keeps its number when it ends.
+- `MatchCard` computes its own number (`numeroDeMatch`, cached per tournament object) and exports `MatchNumber`, the left column. `BracketPlayedCard` uses the same column; the bracket tree shows `#n` in its header. Lists sort with `porNumeroDesc`.
+
 ### Americano
 
 - 4 to 32 fixed pairs (`AMERICANO_MIN_PAIRS` / `AMERICANO_MAX_PAIRS` in `helpers.js`, mirror of the API's `lib/americano.js`). Below the minimum it is a draft.
@@ -334,6 +363,9 @@ A July 2026 audit took the four main routes from 36–78 to 85–95 on mobile Li
 - **Loading states shorter than the real content.** If the placeholder leaves the footer inside the viewport, the real content evicts it and that alone can cost 0.7 CLS. Pages whose content always exceeds the viewport should reserve `min-h-screen` (or `<Loader minHeight="100vh" />`).
 - **Images.** Always set `width`/`height`. Cloudinary images go through URL transformations (`f_auto,q_auto,w_N,c_limit`) — untransformed banners were 97% of the mobile page weight.
 
+- **Inicio paints in one go** (`Home/Inicio/useInicio.js`): the skeleton stays until `/api/home` (the live band), Para sumarte (which waits up to 1.5 s for the location when permission is granted, so the general list doesn't turn into the nearby one) and, from 1280 px, Para seguir and the nearby clubs arrived. Each used to arrive on its own and push the page: 0.15 CLS on mobile.
+- **The registration card starts from `tournament.viewer`** (see the API's CLAUDE.md › HTTP behavior), and so does the header's registration chip. Don't drop it: the card used to paint open and then collapse or vanish when `/registrations/mine` arrived.
+
 ### Verifying
 
 Do not claim an improvement without measuring it — reading the code is not enough, and several "obvious" hypotheses in the audit turned out to be false when executed.
@@ -356,6 +388,7 @@ Do not claim an improvement without measuring it — reading the code is not eno
 - **Don't calculate standings server-side** — standings are always derived client-side.
 - **Don't allow or model draws** — padel has no draws; a match with `score1 === score2` is invalid data, not a result to display.
 - **Don't count matches without expanding the bracket** — americano and copa knockout matches (and `bracket_plata`) are not rows in `matches`. See [Stats](#stats).
+- **Don't write "Cancha {n}" by hand** — club courts are often named "Cancha 2". Use `canchaTexto` (text), `canchaCorta` (chip) or `canchaNumero` (small box) from `helpers.js`.
 - **Don't write "zona" in the UI** — the copa's groups are "grupos" for the user; `zona` is only the API's name.
 - **Don't group historical player stats by name** — group by identity (`linked_username` ?? normalized name); a player's `players.id` changes every jornada.
 - **Don't show a "CAMPEONES" banner in americano tournaments** — champion is determined by the bracket final, not standings.

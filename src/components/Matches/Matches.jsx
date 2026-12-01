@@ -1,7 +1,10 @@
 /* eslint-disable react-hooks/exhaustive-deps */
-import { useState, useEffect, useRef } from "react";
-import { expandPair, emptyForm, localDateStr, getPairLabel, visibleSetsCount, scoreFromSets, groupMatchesByDate } from "../../utils/helpers";
+import { useState, useEffect } from "react";
+import { expandPair, emptyForm, localDateStr, getPairLabel, visibleSetsCount, scoreFromSets, groupMatchesByDate, courtIdDe } from "../../utils/helpers";
+import LiveMatchCard from "../Live/LiveMatchCard";
+import { liveEntries } from "../../utils/live";
 import MatchCard from "./MatchCard";
+import { porNumeroDesc } from "../../utils/matchNumbers";
 import MatchForm from "./MatchForm";
 import ScheduledCard from "./ScheduledCard";
 import ScheduleForm from "./ScheduleForm";
@@ -19,9 +22,9 @@ const genId       = () => Math.random().toString(36).slice(2, 7);
 
 export default function Matches({
   tournament, isOwner, categoryName, myPlayerIds = [],
-  onAddMatch, onEditMatch, onDeleteMatch, onSetLiveMatch,
+  onAddMatch, onEditMatch, onDeleteMatch, vivo = null,
   onAddScheduled, onEditScheduled, onDeleteScheduled,
-  onPreviewFecha, onSaveFecha, onDeleteFecha,
+  onPreviewFecha, onSaveFecha, onDeleteFecha, pedidoNuevo = null,
 }) {
   const isPairs = tournament.mode === "pairs";
   const canEdit = isOwner && tournament.status !== 'finished';
@@ -42,6 +45,9 @@ export default function Matches({
   }, [temporada, fechas, fechaSel]);
 
   // Array de partidos en progreso: [{ id, form, timer }, ...]
+  const vivos = liveEntries(tournament).filter((e) => e.source !== 'bracket');
+
+  // Borradores de carga, solo en este navegador: el partido en juego vive en el servidor.
   const [liveMatches, setLiveMatches] = useState(() => {
     try {
       const raw = localStorage.getItem(getLiveKey(tournament.id));
@@ -52,6 +58,14 @@ export default function Matches({
       return parsed;
     } catch { return []; }
   });
+
+  // Canchas ahora pide un borrador nuevo con la cancha elegida.
+  const [pedidoVisto, setPedidoVisto] = useState(null);
+  if (canEdit && pedidoNuevo && pedidoNuevo.n !== pedidoVisto) {
+    setPedidoVisto(pedidoNuevo.n);
+    const id = `c${pedidoNuevo.n}`;
+    setLiveMatches((prev) => (prev.some((m) => m.id === id) ? prev : [...prev, { id, form: { ...emptyForm(), court: pedidoNuevo.court }, timer: EMPTY_TIMER }]));
+  }
 
   // Partido en edición (separado de los live)
   const [editId,        setEditId]        = useState(null);
@@ -100,34 +114,15 @@ export default function Matches({
     return !!(form.team1?.[0] && form.team1?.[1] && form.team2?.[0] && form.team2?.[1]);
   }
 
-  function buildLivePayload(matches) {
-    return matches
-      .filter((m) => teamsComplete(m.form))
-      .map((m) => ({ ...resolveTeamLabels(m.form), startedAt: m.timer.startedAt }));
-  }
-
-  // Sincroniza sólo si el payload cambió (evita PATCH redundantes / por-segundo).
-  // Inicializamos el ref con el payload actual para no sincronizar en el montaje.
-  const lastSyncedRef = useRef(undefined);
-  if (lastSyncedRef.current === undefined) {
-    lastSyncedRef.current = JSON.stringify(buildLivePayload(liveMatches));
-  }
-  function syncLive(matches) {
-    const payload = buildLivePayload(matches);
-    const serialized = JSON.stringify(payload);
-    if (serialized === lastSyncedRef.current) return Promise.resolve();
-    lastSyncedRef.current = serialized;
-    return Promise.resolve(onSetLiveMatch?.(payload.length > 0 ? payload : null));
-  }
-
-  useEffect(() => {
-    syncLive(liveMatches);
-  }, [liveMatches]);
-
-  function handleTimerChange(liveId, newTimerState) {
-    setLiveMatches((prev) =>
-      prev.map((m) => (m.id === liveId ? { ...m, timer: newTimerState } : m))
-    );
+  // Lo que el servidor necesita para empezar el partido en vivo.
+  function cuerpoVivo(form) {
+    const { team1Label, team2Label, team1Ids, team2Ids, court } = resolveTeamLabels(form);
+    return {
+      team1Ids, team2Ids, team1Label, team2Label, court,
+      courtId: courtIdDe(tournament, court) ?? null,
+      scheduledId: form.scheduledId ?? null,
+      setsFormat: form.sets_format === 3 ? 3 : 1,
+    };
   }
 
   function handleFormChange(liveId, updater) {
@@ -144,40 +139,12 @@ export default function Matches({
     setLiveMatches((prev) => [...prev, { id: genId(), form: emptyForm(), timer: EMPTY_TIMER }]);
   }
 
-  /**
-   * Empezar un partido que nadie programó: lo anota en el fixture y arranca el
-   * cronómetro. Anotarlo es lo que hace que sobreviva a cerrar la tarjeta —el
-   * `live_match` de hoy se arma desde los formularios abiertos, así que al
-   * cerrarlos el reloj del espectador se quedaba sin dueño.
-   */
+  // Empezar: el partido pasa a vivir en el servidor y el borrador se cierra.
   async function empezarAhora(liveId) {
     const lm = liveMatches.find((m) => m.id === liveId);
-    if (!lm) return;
-    // Ya arrancó o ya está anotado: no se anota de nuevo.
-    if (lm.timer?.startedAt != null || lm.form?.scheduledId) return;
-    const { form } = lm;
-    const team1 = isPairs ? expandPair(form.team1Pair, tournament.pairs) : form.team1;
-    const team2 = isPairs ? expandPair(form.team2Pair, tournament.pairs) : form.team2;
-    if (!team1?.[0] || !team1?.[1] || !team2?.[0] || !team2?.[1]) return;
-
-    let scheduledId = null;
-    try {
-      scheduledId = (await onAddScheduled?.({
-        team1, team2, court: form.court ?? null, scheduled_at: null,
-      }))?.id ?? null;
-    } catch {
-      // Si no se pudo anotar, igual arranca: el cronómetro es lo urgente y el
-      // partido se puede cargar lo mismo.
-    }
-    setLiveMatches((prev) => prev.map((m) => (m.id === liveId ? {
-      ...m,
-      form: {
-        ...m.form,
-        scheduledId: scheduledId ?? m.form.scheduledId ?? null,
-        scheduledCreado: !!scheduledId,
-      },
-      timer: { startedAt: Date.now(), stoppedAt: null },
-    } : m)));
+    if (!lm || !teamsComplete(lm.form) || !vivo) return;
+    const entry = await vivo.onStart(cuerpoVivo(lm.form));
+    if (entry) setLiveMatches((prev) => prev.filter((m) => m.id !== liveId));
   }
 
 
@@ -197,7 +164,6 @@ export default function Matches({
     await onAddScheduled?.({ team1, team2, court: form.court ?? null, scheduled_at: null });
     const remaining = liveMatches.filter((m) => m.id !== liveId);
     setLiveMatches(remaining);
-    syncLive(remaining);
   }
 
   /**
@@ -208,7 +174,7 @@ export default function Matches({
   function abrirProgramado(sm, arrancar) {
     // Si ya está abierto, no se duplica: dos toques seguidos —o un toque sobre
     // una tarjeta que quedó vieja en pantalla— abrían otra tarjeta cada vez.
-    if (liveMatches.some((m) => m.form?.scheduledId === sm.id)) return;
+    if (liveMatches.some((m) => m.form?.scheduledId === sm.id) || vivos.some((e) => e.scheduledId === sm.id)) return;
     const base = emptyForm();
     const form = { ...base, court: sm.court ?? null, scheduledId: sm.id };
     if (isPairs) {
@@ -221,17 +187,14 @@ export default function Matches({
       form.team1 = [...sm.team1];
       form.team2 = [...sm.team2];
     }
-    setLiveMatches((prev) => [...prev, {
-      id: genId(), form,
-      timer: arrancar ? { startedAt: Date.now(), stoppedAt: null } : EMPTY_TIMER,
-    }]);
+    if (arrancar) { vivo?.onStart(cuerpoVivo(form)); return; }
+    setLiveMatches((prev) => [...prev, { id: genId(), form, timer: EMPTY_TIMER }]);
   }
 
   function handleCancelMatch(liveId) {
     const cancelado = liveMatches.find((m) => m.id === liveId);
     const remaining = liveMatches.filter((m) => m.id !== liveId);
     setLiveMatches(remaining);
-    syncLive(remaining);
     // "Empezar ahora" anota el partido en el fixture para que sobreviva a cerrar
     // la tarjeta. Si el que cierra es quien lo anotó, se deshace: cancelar tiene
     // que dejar las cosas como estaban.
@@ -269,11 +232,7 @@ export default function Matches({
 
     const nv = form.sets_format ? visibleSetsCount(form.sets_format, form.sets) : 0;
 
-    // Si el cronómetro está corriendo, detenerlo y calcular la duración
-    let duration = form.duration_seconds;
-    if (liveMatch.timer.startedAt !== null && liveMatch.timer.stoppedAt === null) {
-      duration = Math.floor((Date.now() - liveMatch.timer.startedAt) / 1000);
-    }
+    const duration = form.duration_seconds ?? null;
 
     const matchData = {
       team1, team2, score1: s1, score2: s2,
@@ -293,13 +252,6 @@ export default function Matches({
       localStorage.setItem(getLiveKey(tournament.id), JSON.stringify(remaining));
     }
     setLiveMatches(remaining);
-
-    // Sincronizar live_match en el servidor ANTES del reload para que el
-    // tournament recargado no traiga el partido en curso viejo. Fijamos el ref
-    // para que el efecto no vuelva a sincronizar el mismo payload.
-    const payload = buildLivePayload(remaining);
-    lastSyncedRef.current = JSON.stringify(payload);
-    await onSetLiveMatch?.(payload.length > 0 ? payload : null);
 
     await onAddMatch(matchData);
   }
@@ -370,12 +322,12 @@ export default function Matches({
 
   const sorted = [...tournament.matches]
     .filter((m) => !temporada || m.round === fechaSel)
-    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    .sort(porNumeroDesc(tournament));
   // Los ids del fixture que ahora mismo están abiertos en un formulario. Un
   // partido no puede estar a la vez "por jugar" y "cargándose": mientras tenga
   // su tarjeta de carga abierta, sale de PRÓXIMOS.
   const idsAbiertos = new Set(
-    liveMatches.map((lm) => lm.form?.scheduledId).filter(Boolean),
+    [...liveMatches.map((lm) => lm.form?.scheduledId), ...vivos.map((e) => e.scheduledId)].filter(Boolean),
   );
   const ordenFecha = (x) => `${x.scheduled_date ?? '9999'} ${x.scheduled_at ?? '99'}`;
   const programados = (tournament.scheduled_matches ?? [])
@@ -514,21 +466,39 @@ export default function Matches({
         </div>
       )}
 
-      {/* Formularios de partidos en progreso */}
+      {vivos.length > 0 && (
+        <section className="mb-5" aria-label="Partidos en juego">
+          <div className="flex items-center gap-2.5 mb-2.5">
+            <span className="w-2 h-2 rounded-full bg-danger animate-pulse shrink-0" aria-hidden="true" />
+            <span className="text-[13px] font-bold text-white shrink-0">En juego</span>
+            <span className="flex-1 h-px bg-border" />
+            <span className="text-[12px] text-secondary shrink-0">{vivos.length}</span>
+          </div>
+          <div className="flex flex-col gap-2.5">
+            {vivos.map((e) => (
+              <LiveMatchCard key={e.id} entry={e} tournament={tournament} canEdit={canEdit && !!vivo}
+                onOps={vivo?.onOps} onFinish={vivo?.onFinish} onCancel={(x) => vivo?.onCancel(x.id)} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Borradores de carga */}
       {canEdit && liveMatches.map((liveMatch) => (
+        <div key={liveMatch.id} id={`borrador-${liveMatch.id}`} className="scroll-mt-24">
         <MatchForm
-          key={liveMatch.id}
           form={liveMatch.form}
           setForm={(updater) => handleFormChange(liveMatch.id, updater)}
           tournament={tournament}
           onSave={() => handleSaveMatch(liveMatch.id)}
           onCancel={() => handleCancelMatch(liveMatch.id)}
           isEditing={false}
-          timerState={liveMatch.timer}
-          onTimerChange={(newTimer) => handleTimerChange(liveMatch.id, newTimer)}
+          timerState={EMPTY_TIMER}
+          onTimerChange={(t) => { if (t?.startedAt) empezarAhora(liveMatch.id); }}
           onEmpezar={() => empezarAhora(liveMatch.id)}
           onProgramar={() => programarDesdeForm(liveMatch.id)}
         />
+        </div>
       ))}
 
       {/* El formulario de programar: equipos, cancha y hora, sin resultado. */}
