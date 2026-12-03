@@ -1,7 +1,7 @@
 import { useState, useCallback } from "react";
-import { Trophy, Pencil, Trash2, Info, CalendarClock } from "lucide-react";
+import { Trophy, Pencil, Trash2, Info, CalendarClock, Clock, List, Network } from "lucide-react";
 import { PairAvatar } from "../shared/PlayerAvatar";
-import { canchaTexto, AMERICANO_MIN_PAIRS, MAX_PREVIA_MATCHES, previaPendingPairs, isPreviaComplete, setWinner, visibleSetsCount, scoreFromSets, bracketNodes, courtName, courtIdDe, tournamentCourts, fmtHora } from "../../utils/helpers";
+import { canchaTexto, AMERICANO_MIN_PAIRS, MAX_PREVIA_MATCHES, previaPendingPairs, isPreviaComplete, setWinner, visibleSetsCount, scoreFromSets, bracketNodes, courtName, courtIdDe, tournamentCourts, fmtHora, fmt } from "../../utils/helpers";
 import MatchForm from "../Matches/MatchForm";
 import Modal from "../shared/Modal";
 import ShareStoryButton from "../Snapshot/ShareStoryButton";
@@ -15,6 +15,14 @@ import { liveEntries } from "../../utils/live";
 import useDragScroll from "../../hooks/useDragScroll";
 
 const PHASE_TITLE = { dieciseisavos: "16AVOS DE FINAL", octavos: "OCTAVOS", cuartos: "CUARTOS DE FINAL", semis: "SEMIFINALES", final: "FINAL", tercer: "TERCER PUESTO" };
+const VISTA_KEY = 'padeleando:cuadro-vista-movil';
+// Rejilla de puntos: el árbol deja de flotar sobre negro y se lee como una superficie.
+const FONDO_CUADRO = {
+  backgroundColor: 'color-mix(in srgb, var(--color-surface) 45%, var(--color-base))',
+  backgroundImage: 'radial-gradient(color-mix(in srgb, var(--color-border-strong) 75%, transparent) 1px, transparent 1.4px)',
+  backgroundSize: '18px 18px',
+  backgroundAttachment: 'local',
+};
 const SLOT_LABEL  = { dieciseisavos: "16avos", octavos: "Octavos", cuartos: "Cuartos", semis: "Semi", final: "la Final", tercer: "el tercer puesto" };
 
 // Asigna una pareja a un slot del draft. Si esa pareja ya jugaba en otro cruce,
@@ -100,6 +108,29 @@ function countDependentResults(bracket, matchId) {
 
 // ── Tarjeta de partido del bracket (sólo display + toggle EN VIVO) ─────────────
 
+const dos = (n) => String(n).padStart(2, '0');
+const duracionTexto = (s) => (s != null ? `${dos(Math.floor(s / 60))}:${dos(s % 60)} min` : null);
+
+// Día en que se jugó un cruce: el arranque en vivo o, si no, el día programado.
+function diaDeCruce(m) {
+  if (m.started_at) {
+    const d = new Date(m.started_at);
+    if (!Number.isNaN(d.getTime())) return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`;
+  }
+  return m.programado?.date ?? null;
+}
+
+// La fecha sólo suma cuando el cuadro se jugó en más de un día.
+function cuadroEnVariosDias(tournament) {
+  const dias = new Set(
+    [...bracketNodes(tournament.bracket), ...bracketNodes(tournament.bracket_plata)]
+      .filter((m) => m.winner_id != null)
+      .map(diaDeCruce)
+      .filter(Boolean),
+  );
+  return dias.size > 1;
+}
+
 function BracketMatchCard({
   match, phase, isOwner, standings, tournament,
   editMode, draftMatch, allPairs, onPairChange, pairLocations,
@@ -114,6 +145,8 @@ function BracketMatchCard({
   const isTBD1   = !match.pair1_name;
   const isTBD2   = !match.pair2_name;
   const isPlayed = match.winner_id !== null;
+  const diaJugado = isPlayed && cuadroEnVariosDias(tournament) ? diaDeCruce(match) : null;
+  const durJugado = isPlayed ? duracionTexto(match.duration_seconds) : null;
 
   const seed1 = standings?.find(s => s.pair_id === match.pair1_id)?.seed ?? null;
   const seed2 = standings?.find(s => s.pair_id === match.pair2_id)?.seed ?? null;
@@ -221,6 +254,14 @@ function BracketMatchCard({
           cells={celdas(2)}
         />
       </div>
+
+      {(diaJugado || durJugado) && (
+        <div className="flex items-center gap-x-2 gap-y-0.5 flex-wrap mt-2 text-[11.5px] text-secondary">
+          {diaJugado && <span>{fmt(diaJugado)}</span>}
+          {diaJugado && durJugado && <span aria-hidden="true">·</span>}
+          {durJugado && <span className="inline-flex items-center gap-1"><Clock size={11} className="shrink-0" aria-hidden="true" />{durJugado}</span>}
+        </div>
+      )}
 
       {/* Anunciar el cruce: sólo si las dos parejas ya están confirmadas. */}
       {isOwner && !isPlayed && !isTBD1 && !isTBD2 && !anunciado && (
@@ -352,9 +393,16 @@ function aplicarAlScore(bracketMatch, score, updater) {
 }
 
 // ── Card de partido jugado del bracket ────────────────────────────────────────
-function BracketPlayedCard({ match, tournament, isOwner, onEdit, onClear, phase, cup }) {
+function BracketPlayedCard({ match, tournament, isOwner, onEdit, onClear, phase, cup, conFecha = false }) {
   const win1  = match.winner_id === match.pair1_id;
   const court = canchaTexto(tournament, match.court);
+  const dia   = conFecha ? diaDeCruce(match) : null;
+  const dur   = duracionTexto(match.duration_seconds);
+  const meta = [
+    court != null && court !== '-' && <span key="c" className="font-semibold text-soft">{court}</span>,
+    dia && <span key="d">{fmt(dia)}</span>,
+    dur && <span key="t" className="inline-flex items-center gap-1"><Clock size={12} className="shrink-0" aria-hidden="true" />{dur}</span>,
+  ].filter(Boolean);
 
   // Mismas celdas que la tarjeta de liga: una por set jugado, o una sola con el
   // resultado cuando el partido no se cargó por sets.
@@ -374,13 +422,13 @@ function BracketPlayedCard({ match, tournament, isOwner, onEdit, onClear, phase,
     <article className="flex bg-surface border border-border-mid rounded-2xl overflow-hidden">
       <MatchNumber numero={numeroDeCuadro(tournament, match.id, cup)} walkover={!!match.walkover} />
       <div className="flex-1 min-w-0 px-3.5 py-3">
-      <div className="flex items-center gap-2 mb-2.5 flex-wrap min-h-[22px]">
-        <span className="text-[12px] font-semibold text-brand">
+      <div className="flex items-center gap-x-2 gap-y-1 mb-2.5 flex-wrap min-h-[22px] text-[12px] text-secondary">
+        <span className="font-semibold text-brand">
           {sentence(phase ? (PHASE_TITLE[phase] ?? phase) : 'Cuadro')}
         </span>
-        {court != null && court !== '-' && (
-          <span className="text-[12px] text-secondary">· {court}</span>
-        )}
+        {meta.map((el) => (
+          <span key={el.key} className="inline-flex items-center gap-2"><span aria-hidden="true">·</span>{el}</span>
+        ))}
         <span className="flex-1" />
         {isOwner && (
           <span className="inline-flex gap-1 shrink-0">
@@ -427,6 +475,13 @@ export default function Bracket({ tournament, isOwner, onGenerateBracket, onUpda
   const [editMode,     setEditMode]     = useState(false);
   // Celular: una ronda por vez (auditoría UI). null = la ronda que se está jugando.
   const [faseMovil,    setFaseMovil]    = useState(null);
+  const [vistaMovil,   setVistaMovilState] = useState(() => {
+    try { return localStorage.getItem(VISTA_KEY) === 'cuadro' ? 'cuadro' : 'lista'; } catch { return 'lista'; }
+  });
+  const setVistaMovil = (v) => {
+    setVistaMovilState(v);
+    try { localStorage.setItem(VISTA_KEY, v); } catch { /* sin almacenamiento */ }
+  };
   const [draftBracket, setDraftBracket] = useState(null);
   const [savingLayout, setSavingLayout] = useState(false);
   const [editMatchId,  setEditMatchId]  = useState(null);
@@ -655,6 +710,7 @@ export default function Bracket({ tournament, isOwner, onGenerateBracket, onUpda
   }));
 
   // Partidos jugados del bracket (para mostrar como cards)
+  const variosDias = cuadroEnVariosDias(tournament);
   const playedBracketMatches = [
     ...phases.flatMap(p => p.items.filter(it => it.type === "match").map(it => ({ ...it.data, phase: p.key }))),
     ...(bracket.tercer ? [{ ...bracket.tercer, phase: 'tercer' }] : []),
@@ -758,10 +814,27 @@ export default function Bracket({ tournament, isOwner, onGenerateBracket, onUpda
           ser scroll-container, el sticky se pinnea respecto de la página. */}
       {/* Celular: selector de ronda y una columna a lo ancho. El árbol entero
           obligaba a scrollear en dos ejes y la ronda siguiente quedaba cortada. */}
+      {!editMode && (
+        <div role="group" aria-label="Cómo ver el cuadro" className="sm:hidden flex p-1 gap-1 mb-3 rounded-lg border border-border-mid bg-surface">
+          {[['lista', 'Lista', <List key="i" size={14} aria-hidden="true" />], ['cuadro', 'Cuadro completo', <Network key="i" size={14} aria-hidden="true" />]].map(([v, texto, icono]) => (
+            <button
+              key={v} type="button" aria-pressed={vistaMovil === v} onClick={() => setVistaMovil(v)}
+              className={`flex-1 inline-flex items-center justify-center gap-1.5 min-h-9 rounded-md border-0 font-sans text-[13px] cursor-pointer transition-colors ${
+                vistaMovil === v ? 'bg-brand text-base font-bold' : 'bg-transparent text-soft hover:text-white'
+              }`}
+            >
+              {icono}
+              {texto}
+            </button>
+          ))}
+        </div>
+      )}
+
       {!editMode && (() => {
         const enJuego = phases.find((ph) => ph.items.some((it) => it.type === 'match'
           && it.data.winner_id == null && it.data.pair1_name && it.data.pair2_name));
         const sel = phases.find((ph) => ph.key === faseMovil) ?? enJuego ?? phases[phases.length - 1];
+        if (vistaMovil !== 'lista') return null;
         return (
           <div className="sm:hidden">
             <div role="tablist" aria-label="Rondas del cuadro" className="flex gap-2 overflow-x-auto pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -827,7 +900,7 @@ export default function Bracket({ tournament, isOwner, onGenerateBracket, onUpda
       })()}
 
       {/* Con 16avos son cinco columnas: en desktop no entran y la caja scrollea a lo ancho. */}
-      <div ref={dragRef} className={`${editMode ? '' : 'hidden sm:block'} overflow-auto max-h-[75vh] lg:max-h-none ${phases.length > 4 ? 'lg:overflow-x-auto lg:overflow-y-visible' : 'lg:overflow-visible xl:overflow-x-auto xl:overflow-y-visible'}`}>
+      <div ref={dragRef} style={FONDO_CUADRO} className={`${editMode || vistaMovil === 'cuadro' ? '' : 'hidden sm:block'} rounded-xl border border-border p-3 sm:p-4 overflow-auto max-h-[75vh] lg:max-h-none ${phases.length > 4 ? 'lg:overflow-x-auto lg:overflow-y-visible' : 'lg:overflow-visible xl:overflow-x-auto xl:overflow-y-visible'}`}>
         <div
           className="flex gap-10 pb-4 items-stretch"
           style={{ minHeight: `${Math.max(...phases.map(p => p.items.length)) * (esCopa ? 180 : 140)}px` }}
@@ -886,8 +959,10 @@ export default function Bracket({ tournament, isOwner, onGenerateBracket, onUpda
 
             return (
               <div key={phase.key} className={`flex flex-col flex-1 ${editMode ? "min-w-60 max-w-72 lg:max-w-none" : "min-w-60 max-w-68 lg:max-w-none"}`}>
-                <div className="sticky top-0 z-10 bg-base text-[12px] font-semibold text-brand text-center pt-1 pb-3">
-                  {sentence(phase.label)}
+                <div className="sticky top-0 z-10 text-center pt-1 pb-3">
+                  <span className="inline-block px-3 py-1 rounded-full bg-base border border-border-mid text-[12px] font-semibold text-brand">
+                    {sentence(phase.label)}
+                  </span>
                 </div>
                 {shouldPair ? (
                   <div className="flex flex-col flex-1 justify-around">
@@ -979,7 +1054,7 @@ export default function Bracket({ tournament, isOwner, onGenerateBracket, onUpda
                   onCancel={() => setEditMatchId(null)}
                 />
               ) : (
-                <BracketPlayedCard key={m.id} match={m} tournament={tournament} cup={cup} isOwner={isOwner} onEdit={() => handleOpenEdit(m)} onClear={() => setClearTarget(m)} phase={m.phase} />
+                <BracketPlayedCard key={m.id} match={m} tournament={tournament} cup={cup} isOwner={isOwner} onEdit={() => handleOpenEdit(m)} onClear={() => setClearTarget(m)} phase={m.phase} conFecha={variosDias} />
               );
             })}
           </div>
