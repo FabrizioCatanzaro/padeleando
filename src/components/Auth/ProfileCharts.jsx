@@ -1,5 +1,5 @@
 // Gráficos livianos del perfil, dibujados con SVG y divs: no cargan Recharts.
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 /**
  * Zona con tooltip. Cualquier elemento adentro con `data-tip` muestra su texto
@@ -9,6 +9,14 @@ import { useRef, useState } from 'react';
 export function TipZone({ children, className = '' }) {
   const ref = useRef(null);
   const [tip, setTip] = useState(null);
+  // Al scrollear la página el mouse puede quedar fuera sin que salte
+  // mouseleave: el globo se cierra con el primer scroll.
+  useEffect(() => {
+    if (!tip) return undefined;
+    const hide = () => setTip(null);
+    window.addEventListener('scroll', hide, { passive: true, once: true });
+    return () => window.removeEventListener('scroll', hide);
+  }, [tip]);
   const show = (e) => {
     const el = e.target.closest?.('[data-tip]');
     const zone = ref.current;

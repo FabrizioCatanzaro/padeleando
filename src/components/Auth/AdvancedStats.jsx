@@ -209,7 +209,7 @@ function Formats({ formats }) {
               <span className="block h-full bg-win" style={{ width: `${winPct(r)}%` }} />
             </span>
           )}
-          <span className="text-[11.5px] text-muted">{r.partidos} partidos · {r.victorias} ganados</span>
+          <span className="text-[11.5px] text-muted">{r.partidos} {r.partidos === 1 ? 'partido' : 'partidos'} · {r.victorias} {r.victorias === 1 ? 'ganado' : 'ganados'}</span>
         </div>
       ))}
     </TipZone>
