@@ -14,7 +14,7 @@ import Modal from '../shared/Modal';
 import statsPreview from '../../assets/advanced-stats-preview.svg';
 import Loader from '../Loader/Loader';
 import LazyNotFound from '../NotFound/LazyNotFound';
-import MatchRow from './MatchRow';
+import { MatchList } from './MatchRow';
 import { profileMatchHref } from '../../utils/friendlies';
 import ProfileMatches from './ProfileMatches';
 import ProfileHero, { PlanBand } from './ProfileHero';
@@ -680,15 +680,7 @@ export default function ProfileView() {
                 </button>
               ) : null
             }>ÚLTIMOS PARTIDOS</SectionRule>
-            <div className="border border-border-mid rounded-xl overflow-hidden">
-              {recent_matches.slice(0, 5).map((m) => (
-                <MatchRow
-                  key={m.id}
-                  m={m}
-                  onOpen={() => navigate(profileMatchHref(m))}
-                />
-              ))}
-            </div>
+            <MatchList matches={recent_matches.slice(0, 5)} onOpen={(m) => navigate(profileMatchHref(m))} />
           </>
           )}
 

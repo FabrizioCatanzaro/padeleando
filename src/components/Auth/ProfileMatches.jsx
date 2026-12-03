@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { LayoutGrid } from 'lucide-react';
-import MatchRow from './MatchRow';
+import { MatchList } from './MatchRow';
 import { profileMatchHref } from '../../utils/friendlies';
 import SortMenu from '../shared/SortMenu';
 
@@ -181,11 +181,7 @@ export default function ProfileMatches({ matches = [], stats }) {
                   <h3 className="m-0 font-condensed font-bold text-[11.5px] tracking-[0.14em] text-muted">{monthLabel(g.key)}</h3>
                   <span className="text-[11.5px] text-muted tabular-nums">{w}-{l}</span>
                 </div>
-                <div className="border border-border-mid rounded-xl overflow-hidden">
-                  {g.items.map((m) => (
-                    <MatchRow key={m.id} m={m} onOpen={() => navigate(profileMatchHref(m))} />
-                  ))}
-                </div>
+                <MatchList matches={g.items} onOpen={(m) => navigate(profileMatchHref(m))} />
               </section>
             );
           })}

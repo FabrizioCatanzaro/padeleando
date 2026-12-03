@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ChevronRight, MapPin } from 'lucide-react'
+import { ChevronRight, MapPin, Trophy } from 'lucide-react'
 import SectionRule from '../shared/SectionRule'
 import ClubLogo from '../shared/ClubLogo'
 import { DISPONIBILIDAD, fmtCierre } from '../Registration/format'
@@ -9,6 +9,14 @@ import { dateBlock, shortDay } from '../Landing/landingFormat'
 import { FORMAT_NAME, STATUS_META, formatList, sinceText } from './organizerFormat'
 
 const PAGE = 10
+
+// "Campeones: Gabi Pérez y Jorge Díaz"; en una liga puede haber más de dos empatados.
+function championsText(list) {
+  const names = list.map((c) => c.name).filter(Boolean)
+  if (names.length === 0) return ''
+  const joined = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`
+  return `${names.length === 1 ? 'Campeón' : 'Campeones'}: ${joined}`
+}
 
 // Azulejo con punto de color en el rótulo y barra al pie: llena sólo con una
 // proporción real, si no un tramo fijo de 30 px.
@@ -138,6 +146,12 @@ export default function ProfileOrganizer({ organizer: o, isOwnProfile }) {
                     <span className="block text-[12px] text-secondary mt-1 truncate">
                       {[shortDay(t.date), FORMAT_NAME[t.format], t.club_name ?? t.group_name].filter(Boolean).join(' · ')}
                     </span>
+                    {t.champions?.length > 0 && (
+                      <span className="flex items-center gap-1 text-[12px] text-premium mt-1 min-w-0">
+                        <Trophy size={12} className="shrink-0" aria-hidden="true" />
+                        <span className="truncate">{championsText(t.champions)}</span>
+                      </span>
+                    )}
                     {t.role === 'coorg' && <span className="block text-[11.5px] text-muted mt-0.5">Como coorganizador</span>}
                   </span>
                   <span className={`shrink-0 text-[11px] font-bold tracking-[0.08em] ${st.color}`}>{st.label}</span>
