@@ -47,8 +47,8 @@ function DonutCard({ title, won, lost, text, link, linkLabel, empty }) {
         <div className="flex items-center gap-4">
           <Donut won={won} lost={lost} size={104} />
           <div className="min-w-0 flex flex-col gap-2">
-            <span className="flex items-center gap-2 text-[12.5px] text-content"><span className="w-2 h-2 rounded-sm bg-green shrink-0" />{plural(won, 'ganado', 'ganados')}</span>
-            <span className="flex items-center gap-2 text-[12.5px] text-content"><span className="w-2 h-2 rounded-sm bg-danger/80 shrink-0" />{plural(lost, 'perdido', 'perdidos')}</span>
+            <span className="flex items-center gap-2 text-[12.5px] text-content"><span className="w-2 h-2 rounded-sm bg-win shrink-0" />{plural(won, 'ganado', 'ganados')}</span>
+            <span className="flex items-center gap-2 text-[12.5px] text-content"><span className="w-2 h-2 rounded-sm bg-loss shrink-0" />{plural(lost, 'perdido', 'perdidos')}</span>
             {text && <span className="text-[12px] text-secondary">{text}</span>}
           </div>
         </div>
@@ -184,7 +184,7 @@ export default function ProfileStats({
                       <span className="font-condensed font-bold text-[13.5px] text-white truncate">{c.name}</span>
                       {cp != null && <span className="shrink-0 font-condensed font-bold text-[13.5px] text-white tabular-nums">{cp}%</span>}
                     </span>
-                    {cp != null && <Bar pct={cp} tone="var(--color-chart-1)" />}
+                    {cp != null && <Bar pct={cp} tone="var(--color-win)" />}
                     <span className="text-[11.5px] text-muted truncate">
                       {plural(c.partidos, 'partido', 'partidos')}{cp != null ? ` · ${plural(c.victorias, 'ganado', 'ganados')}` : ''}
                     </span>
@@ -217,7 +217,7 @@ export default function ProfileStats({
                     <span className="block font-condensed font-bold text-[13.5px] text-white truncate">{p.name}</span>
                     <span className="block text-[11.5px] text-muted mt-0.5 truncate">{p.username ? `@${p.username}` : 'Sin cuenta en la app'}</span>
                   </span>
-                  <span className="w-24 hidden min-[380px]:block"><Bar pct={share} tone="var(--color-chart-2)" /></span>
+                  <span className="w-24 hidden min-[380px]:block"><Bar pct={share} tone="var(--color-secondary)" /></span>
                   <span className="w-8 text-right font-condensed font-bold text-[14px] text-white tabular-nums">{p.partidos_juntos}</span>
                 </Tag>
               );

@@ -19,11 +19,11 @@ export function Donut({ won, lost, size = 112, label }) {
     <svg width={size} height={size} viewBox="0 0 100 100" role="img" aria-label={label ?? `${won} ganados y ${lost} perdidos`} className="shrink-0">
       <circle cx="50" cy="50" r={r} fill="none" stroke="var(--color-border-mid)" strokeWidth="12" />
       {lost > 0 && (
-        <circle cx="50" cy="50" r={r} fill="none" stroke="var(--color-danger)" strokeOpacity="0.8" strokeWidth="12"
+        <circle cx="50" cy="50" r={r} fill="none" stroke="var(--color-loss)" strokeWidth="12"
           strokeDasharray={`${Math.max(0, c - wonLen - gap)} ${c}`} strokeDashoffset={-(wonLen + gap / 2)} transform="rotate(-90 50 50)" />
       )}
       {won > 0 && (
-        <circle cx="50" cy="50" r={r} fill="none" stroke="var(--color-green)" strokeWidth="12"
+        <circle cx="50" cy="50" r={r} fill="none" stroke="var(--color-win)" strokeWidth="12"
           strokeDasharray={`${Math.max(0, wonLen - gap)} ${c}`} transform="rotate(-90 50 50)" />
       )}
       <text x="50" y="49" textAnchor="middle" fill="var(--color-white)" fontFamily="Unbounded, sans-serif" fontWeight="800" fontSize="17">{pct}%</text>
@@ -73,14 +73,14 @@ export function SeasonChart({ monthlyStats = [], months = 12, height = 72 }) {
               <span className="text-[11px] text-dim h-4 tabular-nums">{m.partidos >= 5 ? `${Math.round((m.victorias / m.partidos) * 100)}%` : ''}</span>
               <div className="w-full flex items-end justify-center px-0.5" style={{ height }}>
                 {m.victorias > 0 && (
-                  <span className={`w-full max-w-7 rounded-t-[3px] ${isBest ? 'bg-brand' : 'bg-chart-1'}`}
+                  <span className={`w-full max-w-7 rounded-t-[3px] ${isBest ? 'bg-brand' : 'bg-win'}`}
                     style={{ height: Math.max(2, Math.round((m.victorias / scale) * height)) }} />
                 )}
               </div>
               <span className="w-full h-px bg-border-strong" />
               <div className="w-full flex items-start justify-center px-0.5" style={{ height: lossH + 2 }}>
                 {m.derrotas > 0 && (
-                  <span className="w-full max-w-7 rounded-b-[3px] bg-danger/45"
+                  <span className="w-full max-w-7 rounded-b-[3px] bg-loss"
                     style={{ height: Math.max(2, Math.round((m.derrotas / scale) * height)) }} />
                 )}
               </div>
@@ -90,8 +90,8 @@ export function SeasonChart({ monthlyStats = [], months = 12, height = 72 }) {
         })}
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-secondary">
-        <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm bg-chart-1" />Ganados</span>
-        <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm bg-danger/45" />Perdidos</span>
+        <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm bg-win" />Ganados</span>
+        <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm bg-loss" />Perdidos</span>
         {best && <span className="ml-auto">Mejor mes: <b className="text-white">{best.long}</b>, {best.victorias} de {best.partidos}</span>}
       </div>
     </div>

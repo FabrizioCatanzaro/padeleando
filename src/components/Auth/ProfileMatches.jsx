@@ -63,8 +63,8 @@ function Balance({ stats }) {
         </div>
       </div>
       <div className="flex h-1.5 rounded-full overflow-hidden gap-0.5 mt-3" aria-hidden="true">
-        <span className="bg-green" style={{ width: `${pct}%` }} />
-        <span className="bg-danger flex-1" />
+        <span className="bg-win" style={{ width: `${pct}%` }} />
+        <span className="bg-loss flex-1" />
       </div>
       {extras.length > 0 && (
         <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 mt-2.5 text-[12px] text-secondary">

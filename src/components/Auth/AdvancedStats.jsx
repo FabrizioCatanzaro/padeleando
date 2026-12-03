@@ -29,8 +29,8 @@ function Pair({ label, a, b, la, lb, note }) {
         {note && <span className="text-secondary text-right">{note}</span>}
       </div>
       <div className="flex h-2 rounded-full overflow-hidden gap-0.5" aria-hidden="true">
-        <span className="bg-green" style={{ width: `${pa}%` }} />
-        <span className="bg-danger/75 flex-1" />
+        <span className="bg-win" style={{ width: `${pa}%` }} />
+        <span className="bg-loss flex-1" />
       </div>
       <div className="flex justify-between text-[12px] text-secondary tabular-nums">
         <span><b className="text-white">{a}</b> {la}</span>
@@ -64,7 +64,7 @@ function Weekdays({ weekdayStats }) {
         <div key={r.dow} className="grid grid-cols-[34px_1fr_84px] items-center gap-2 text-[12.5px]">
           <span className={r.partidos ? 'text-white' : 'text-dim'}>{r.label}</span>
           <span className="h-2.5 rounded bg-surface-alt overflow-hidden" aria-hidden="true">
-            {r.partidos > 0 && <span className="block h-full rounded bg-chart-2" style={{ width: `${Math.max(2, (r.partidos / max) * 100)}%` }} />}
+            {r.partidos > 0 && <span className="block h-full rounded bg-secondary" style={{ width: `${Math.max(2, (r.partidos / max) * 100)}%` }} />}
           </span>
           <span className="text-right text-secondary tabular-nums">
             {r.partidos === 0 ? '—' : r.partidos >= MIN_PCT
@@ -145,18 +145,18 @@ export default function AdvancedStats({ stats, dailyActivity, weekdayStats, rece
     <div className="mb-6">
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         {lastPct != null && (
-          <Kpi value={`${lastPct}%`} label={`Últimos ${last.length}`} tone={diffPts >= 0 ? 'var(--color-green)' : 'var(--color-danger)'}
+          <Kpi value={`${lastPct}%`} label={`Últimos ${last.length}`} tone={diffPts >= 0 ? 'var(--color-win)' : 'var(--color-loss)'}
             sub={diffPts === 0 ? `igual que su ${pct}%` : `${Math.abs(diffPts)} puntos ${diffPts > 0 ? 'arriba' : 'abajo'} de su ${pct}%`} />
         )}
         {partidos > 0 && (
           <Kpi value={`${gf - gc >= 0 ? '+' : ''}${((gf - gc) / partidos).toLocaleString('es-AR', { maximumFractionDigits: 2 })}`}
-            label="Games por partido" sub="diferencia promedio" tone="var(--color-green)" />
+            label="Games por partido" sub="diferencia promedio" tone="var(--color-win)" />
         )}
         {timed > 0 && (
           <Kpi value={fmtDuracion(stats.segundos_jugados ?? 0)} label="En cancha" tone="var(--color-content)"
             sub={`${fmtDuracion((stats.segundos_jugados ?? 0) / timed)} por partido · ${timed} con tiempo`} />
         )}
-        <Kpi value={activeMonths} label="Meses activos" sub="últimos 12 meses" tone="var(--color-chart-2)" />
+        <Kpi value={activeMonths} label="Meses activos" sub="últimos 12 meses" tone="var(--color-secondary)" />
       </div>
 
       <SectionRule>CÓMO GANA</SectionRule>

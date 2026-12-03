@@ -2,9 +2,9 @@ import { useNavigate } from 'react-router-dom'
 import PlayerAvatar from '../shared/PlayerAvatar'
 
 const CHIP = {
-  win:  { letter: 'V', cls: 'text-green border-green/35 bg-green/10', word: 'ganado' },
+  win:  { letter: 'V', cls: 'text-white border-win/60 bg-win/30', word: 'ganado' },
   draw: { letter: 'E', cls: 'text-brand border-brand/35 bg-brand/10', word: 'empatado' },
-  loss: { letter: 'D', cls: 'text-danger border-danger/30 bg-danger/10', word: 'perdido' },
+  loss: { letter: 'D', cls: 'text-white border-loss/60 bg-loss/30', word: 'perdido' },
 }
 
 // Los últimos diez resultados, el más nuevo a la izquierda.

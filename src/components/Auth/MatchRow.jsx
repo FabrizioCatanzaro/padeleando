@@ -8,8 +8,9 @@ const ROUND_LABEL = {
 
 // El resultado se lee por la barra vertical y el color del marcador. Un empate
 // va con la marca, que en el sistema significa "atención", no "bien" ni "mal".
-const BAR   = { win: 'bg-green', draw: 'bg-brand', loss: 'bg-danger' };
-const SCORE = { win: 'text-green', draw: 'text-brand', loss: 'text-danger' };
+const BAR   = { win: 'bg-win', draw: 'bg-brand', loss: 'bg-loss' };
+// El marcador va en tinta de texto: el color del resultado lo lleva la barra.
+const SCORE = { win: 'text-white', draw: 'text-white', loss: 'text-content' };
 const WORD  = { win: 'Ganado', draw: 'Empatado', loss: 'Perdido' };
 
 const firstName = (n) => n?.split(' ')[0] ?? '?';
