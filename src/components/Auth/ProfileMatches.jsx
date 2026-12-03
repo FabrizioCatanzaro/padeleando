@@ -4,7 +4,6 @@ import { LayoutGrid } from 'lucide-react';
 import MatchRow from './MatchRow';
 import { profileMatchHref } from '../../utils/friendlies';
 import SortMenu from '../shared/SortMenu';
-import StatTile, { StatTiles } from '../shared/StatTile';
 
 const PAGE = 15;
 
@@ -20,6 +19,61 @@ const SORTS = [
 ];
 
 const day = (m) => String(m.played_at ?? '').slice(0, 10);
+
+const MONTH = new Intl.DateTimeFormat('es-AR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const monthLabel = (key) => (key ? MONTH.format(new Date(`${key}-15T12:00:00Z`)).toUpperCase() : 'SIN FECHA');
+
+// Agrupa la lista ya ordenada por mes, conservando el orden.
+function byMonth(list) {
+  const out = [];
+  for (const m of list) {
+    const key = day(m).slice(0, 7);
+    const last = out[out.length - 1];
+    if (last && last.key === key) last.items.push(m);
+    else out.push({ key, items: [m] });
+  }
+  return out;
+}
+
+// Balance de toda la carrera: sale de `stats`, no de la lista, que trae sólo
+// los últimos partidos. La barra partida es una proporción real.
+function Balance({ stats }) {
+  const played = stats?.partidos ?? 0;
+  if (!played) return null;
+  const wins = stats.victorias ?? 0;
+  const losses = Math.max(played - wins, 0);
+  const pct = Math.round((wins / played) * 100);
+  const extras = [
+    stats.racha > 0 && `Racha actual: ${stats.racha}`,
+    Number.isFinite(stats.racha_max) && stats.racha_max > 0 && `Mejor racha: ${stats.racha_max}`,
+    Number.isFinite(stats.ajustados) && stats.ajustados > 0 && `Parejos (1 game): ${stats.ajustados_ganados}-${stats.ajustados - stats.ajustados_ganados}`,
+  ].filter(Boolean);
+  return (
+    <section aria-label="Balance" className="rounded-2xl border border-border-mid bg-surface p-4 mb-4">
+      <div className="flex items-end justify-between gap-3">
+        <div>
+          <div className="text-[12px] text-secondary">Balance</div>
+          <div className="font-condensed font-extrabold text-[26px] leading-none text-white mt-1.5 tabular-nums">
+            {wins}<span className="text-muted font-medium"> – </span>{losses}
+          </div>
+        </div>
+        <div className="text-right">
+          <div className="font-condensed font-extrabold text-[20px] leading-none text-brand tabular-nums">{pct}%</div>
+          <div className="text-[12px] text-secondary mt-1">victorias</div>
+        </div>
+      </div>
+      <div className="flex h-1.5 rounded-full overflow-hidden gap-0.5 mt-3" aria-hidden="true">
+        <span className="bg-green" style={{ width: `${pct}%` }} />
+        <span className="bg-danger flex-1" />
+      </div>
+      {extras.length > 0 && (
+        <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 mt-2.5 text-[12px] text-secondary">
+          {extras.map((e) => <span key={e}>{e}</span>)}
+        </div>
+      )}
+    </section>
+  );
+}
 
 // Historial completo. Los contadores de los chips salen de la lista entera, no
 // de la filtrada: si dijeran lo mismo que el filtro activo no servirían para
@@ -66,16 +120,9 @@ export default function ProfileMatches({ matches = [], stats }) {
     );
   }
 
-  const pct = stats?.partidos > 0 ? Math.round((stats.victorias / stats.partidos) * 100) : 0;
-  // games_favor y games_contra son campos premium: el servidor no los manda si
-  // las avanzadas no corresponden. Sin ellos el tercer azulejo dice otra cosa
-  // antes que un número inventado.
-  const gf = stats?.games_favor, gc = stats?.games_contra;
-  const hasGames = Number.isFinite(gf) && Number.isFinite(gc);
-  const diff = hasGames ? gf - gc : 0;
-
   return (
     <>
+      <Balance stats={stats} />
       <div className="flex flex-wrap items-center gap-2 mb-3">
         {FILTERS.map((f) => (
           <button
@@ -113,38 +160,35 @@ export default function ProfileMatches({ matches = [], stats }) {
         />
       </div>
 
-      <StatTiles className="mb-3.5">
-        <StatTile value={list.length} label="Partidos" sub="en este filtro" />
-        <StatTile value={`${pct}%`} label="Victorias" sub="sobre el total" tone={stats?.partidos > 0 ? 'brand' : 'off'} />
-        {hasGames ? (
-          <StatTile
-            value={diff >= 0 ? `+${diff}` : String(diff)}
-            label="Diferencia de games"
-            sub={`${gf} a favor · ${gc} en contra`}
-            tone={diff >= 0 ? 'green' : 'danger'}
-          />
-        ) : (
-          <StatTile
-            value={`${counts.win}-${counts.loss}`}
-            label="Ganados / perdidos"
-            sub="en este historial"
-          />
-        )}
-      </StatTiles>
+      <p className="m-0 mb-3 text-[12px] text-muted">
+        {matches.length < (stats?.partidos ?? 0)
+          ? `Los últimos ${matches.length} de ${stats.partidos} partidos`
+          : `${matches.length} ${matches.length === 1 ? 'partido' : 'partidos'}`}
+      </p>
 
       {list.length === 0 ? (
         <div className="border border-dashed border-border-strong rounded-xl p-8 text-center">
           <p className="text-muted text-sm font-sans m-0">Ningún partido coincide con este filtro.</p>
         </div>
       ) : (
-        <div className="border border-border-mid rounded-xl overflow-hidden">
-          {list.slice(0, shown).map((m) => (
-            <MatchRow
-              key={m.id}
-              m={m}
-              onOpen={() => navigate(profileMatchHref(m))}
-            />
-          ))}
+        <div className="flex flex-col gap-4">
+          {byMonth(list.slice(0, shown)).map((g) => {
+            const w = g.items.filter((m) => m.result === 'win').length;
+            const l = g.items.filter((m) => m.result === 'loss').length;
+            return (
+              <section key={g.key || 'none'} aria-label={monthLabel(g.key)}>
+                <div className="flex items-baseline justify-between mb-2">
+                  <h3 className="m-0 font-condensed font-bold text-[11.5px] tracking-[0.14em] text-muted">{monthLabel(g.key)}</h3>
+                  <span className="text-[11.5px] text-muted tabular-nums">{w}-{l}</span>
+                </div>
+                <div className="border border-border-mid rounded-xl overflow-hidden">
+                  {g.items.map((m) => (
+                    <MatchRow key={m.id} m={m} onOpen={() => navigate(profileMatchHref(m))} />
+                  ))}
+                </div>
+              </section>
+            );
+          })}
         </div>
       )}
 
