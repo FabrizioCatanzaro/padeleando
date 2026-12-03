@@ -79,12 +79,4 @@ export function FieldError({ children }) {
   return <p role="alert" className="m-0 mt-1.5 text-xs text-danger">{children}</p>
 }
 
-export function Switch({ checked, onChange, disabled, label }) {
-  return (
-    <button type="button" role="switch" aria-checked={checked} aria-label={label} disabled={disabled}
-      onClick={() => onChange(!checked)}
-      className={`relative w-11 h-6.5 shrink-0 rounded-full border-0 cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${checked ? 'bg-brand' : 'bg-border-strong'}`}>
-      <span className={`absolute top-[3px] left-[3px] w-5 h-5 rounded-full transition-transform ${checked ? 'translate-x-[18px] bg-base' : 'bg-muted'}`} />
-    </button>
-  )
-}
+export { default as Switch } from '../shared/Switch'

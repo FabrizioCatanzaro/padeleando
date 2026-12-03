@@ -6,8 +6,9 @@ PADELEANDO is a full-stack web app for managing padel tennis tournaments. It sup
 
 ---
 
-## Current Status (updated 2026-11-28)
+## Current Status (updated 2026-12-03)
 
+- **In progress: Editar categoría** — branch `feat/categoria-editar` (front only, no API change). The category edit moved to its own page, `/cat/:id/editar`, and every on/off setting uses one switch (see [Editar categoría](#editar-categoría)).
 - **In progress: Vista del torneo** — branch `feat/torneo-vista` (both repos). The seven stages done: live match on the server, the match number on every card, live scoring inside the tournament, the new header, the live bar, the Info/Resumen tabs, and the real test with performance (CLS 0 on the tournament, the public view and Inicio) (see [Número de partido](#número-de-partido) and [En vivo](#en-vivo)). Plan: Project doc `claude/torneo-vista-plan.md`. Mockups: https://claude.ai/artifact/PV5BG3fPkNN1TXBDZyN9We
 - **In progress: Perfil de club** — branch `feat/club-perfil` (both repos), the six stages committed, pending the real test. Resumen · Reservar · Fotos · Gestión, `/club/:id/torneos`, `/club/:id/editar`, gallery, follow, floor color per court and opening hours past midnight (see [Perfil de club](#perfil-de-club)). Mockup: https://claude.ai/artifact/M7X6TF6Pdi8pCbkXiYND9m
 - **In progress: Cards de torneo** — branch `feat/cards-torneo` (both repos). One card system for every tournament list plus a Calendario tab (see [Cards de torneo](#cards-de-torneo)). Mockup: https://claude.ai/artifact/BtVLoLqXkyWLei3ogEyLYT
@@ -19,7 +20,7 @@ PADELEANDO is a full-stack web app for managing padel tennis tournaments. It sup
 - **The friendly schema is in production since that deploy**: `db:init` creates `friendly_matches`, `friendly_match_players` and `friendly_match_proposals`, widens `notifications_type_check` and adds `uq_friendly_reminder`. It was tested on a Neon branch that has been deleted.
 - **Sprint before: Copa** — merged to `main` (front PR #44, API PR #37). It shipped the Copa format (groups + playoffs, or direct bracket, copa de plata, prizes, per-player WhatsApp/availability), the redesigned tournament setup (`Setup.jsx`: format cards with photos, config/info sub-steps, segmented `StepBar`, one-row pair loader, summary aside), WhatsApp for the multi-day liga, and the mail domain change to `soporte@padeleando.ar` (Resend now sends from `padeleando.ar`). Design doc: https://claude.ai/artifact/X8KtqZZQamuNXRxhBDqftw
 - **Production DB already has the Copa schema** (`copa_config`, `bracket_plata`, `pairs.zona`, `tournament_players` data columns, `court_id`, `tournament_prizes`). `db:init` re-applies it as a no-op.
-- **Local dev points at the production database** (`padeliando-api/.env`, backed up in `produccion.env`). For risky work, create a Neon branch of `production` (project `weathered-morning-55905272`), point `.env` at it, and delete the branch when done. Test data is named `TEST …` and deleted at the end.
+- **Local dev points at the production database** (`padeleando-api/.env`, backed up in `produccion.env`). For risky work, create a Neon branch of `production` (project `weathered-morning-55905272`), point `.env` at it, and delete the branch when done. Test data is named `TEST …` and deleted at the end.
 - **Git flow:** feature branch from `staging` → commits authored by Fabrizio Catanzaro → `merge --ff-only` into `staging` → Fabrizio pushes and opens the PR `staging` → `main`. Never commit `.claude/` or `.mcp.json`.
 - **Open items:**
   - Navegación follow-ups: Feed and Ranking in Padeleros (shown as "Próximamente"); unconfirmed club bookings in Inicio › Pendientes once bookings ship; a player directory with a category filter in Padeleros › Jugadores.
@@ -35,8 +36,8 @@ PADELEANDO is a full-stack web app for managing padel tennis tournaments. It sup
 
 | Repo | Path | Purpose |
 |------|------|---------|
-| Frontend | `c:\Users\Fabry\Programacion\padeliando` | React + Vite SPA |
-| Backend API | `c:\Users\Fabry\Programacion\padeliando-api` | Express REST API |
+| Frontend | `c:\Users\Fabry\Programacion\padeleando` | React + Vite SPA |
+| Backend API | `c:\Users\Fabry\Programacion\padeleando-api` | Express REST API |
 
 Both repos are independent — they are **not** a monorepo.
 
@@ -63,7 +64,7 @@ Both repos are independent — they are **not** a monorepo.
 
 ## Dev Commands
 
-### Frontend (`padeliando/`)
+### Frontend (`padeleando/`)
 ```bash
 npm run dev       # Start Vite dev server (http://localhost:5173)
 npm run build     # Production build → dist/
@@ -71,7 +72,7 @@ npm run preview   # Preview production build
 npm run lint      # Run ESLint
 ```
 
-### Backend (`padeliando-api/`)
+### Backend (`padeleando-api/`)
 ```bash
 npm run dev       # Start Express server with nodemon (http://localhost:3001)
 npm start         # Start without hot reload
@@ -223,7 +224,9 @@ Rules that keep the three from drifting:
 - Two variants in `copa_config.mode`: `zonas` (groups by fechas, then playoffs) and `cuadro` (direct elimination). Always fixed pairs, up to 32.
 - **The API calls the groups `zonas`; the UI always says "grupos".** `pairs.zona` is 1-8; `grupoNombre(n)` renders "Grupo A".
 - Group tables use `copaStandings` (points → wins → set diff → game diff → games for → pair id), not `calcStandings`. `src/utils/copa.js` mirrors `src/lib/copa.js` in the API.
-- Playoffs: `ArmarCuadro` asks `POST /tournaments/:id/copa/cuadro` for a proposal (seeds, `pendientes`, `sin_grupo`), lets the organizer reorder, and confirms with `PUT`. `crucesPrimeraRonda(n)` must match the API's `primeraRonda`. Once armed, the group phase is frozen (409).
+- Playoffs: `ArmarCuadro` asks `POST /tournaments/:id/copa/cuadro` for a proposal (seeds, `pendientes`, `sin_grupo`), lets the organizer reorder, and confirms with `PUT`. The organizer reorders by dragging the grip (pointer events on `window`, auto-scroll near the edges) or with the arrow keys on it. The order is kept in localStorage (`padeleando:cuadro:<id>`) and reapplied while the proposal has the same pairs, because the API draws a new order on every POST: leaving the tab no longer re-draws. "Sortear de nuevo" / "Recalcular" and arming the bracket clear it. `crucesPrimeraRonda(n)` must match the API's `primeraRonda`. Once armed, the group phase is frozen (409).
+- The bracket tree sits on a dotted surface (`FONDO_CUADRO`, `background-attachment: local`); phase titles are chips so they don't band over the dots. On mobile a Lista / Cuadro completo toggle (remembered in `padeleando:cuadro-vista-movil`) switches between the round selector and the full tree, scrollable in both axes.
+- Played bracket matches show their duration, and their date when the bracket was played on more than one day: the day is `started_at`, or `programado.date` when the result was loaded by hand (`diaDeCruce`, `cuadroEnVariosDias`).
 - `Bracket` takes `cup="plata"` for the consolation draw; every bracket endpoint selects it with `?copa=plata`. Bracket matches carry day, time and court in `programado`.
 - Per-player availability and WhatsApp live in `tournament_players` (one row per tournament), not `players`. The API filters them by viewer: organizer sees all, a player in the tournament sees visible WhatsApps, nobody else sees any.
 - Quota: free owners get 1 copa per month per category, and it also counts toward the 2 monthly tournaments.
@@ -313,6 +316,20 @@ Rules that keep the three from drifting:
 - **No split:** the whole payment goes to the owner and Padeleando's commission is paid later, one settlement per tournament once its signup closes (see the API's CLAUDE.md). `ComisionesCard` in Organizar lists them (`api.payments.settlements`), pays with `settlementCheckout` and reads `?liquidacion=` on the way back. An overdue settlement blocks creating tournaments (403 `settlement_due`) and turning online payment on; running tournaments keep working. The calculator says the commission is paid afterwards.
 - Navigate with `window.location.assign(url)`: the React Compiler lint rejects assigning `window.location.href` inside a component.
 
+### Editar categoría
+
+- `/cat/:groupId/editar` (`Group/GroupEditView.jsx`) replaces the inline edit that lived in `GroupView`. Owner only (`is_owner`); anyone else is sent back to `/cat/:groupId`. It hides the bottom nav (`HIDE_BOTTOM_NAV`).
+- `?accion=editar` on `/cat/:groupId` redirects to it, and Torneos › Organizar links straight there.
+- Cards: Nombre e íconos (counters, emoji grid in the page, no modal, 2 max), Quién la ve (Pública / Privada as two radio options with what each changes), Club and Inscripción (`SignupEditor`, inherited by every tournament).
+- A live preview ("Así la ven los jugadores") mirrors `GroupHero`'s identity, pills and signup state with the unsaved changes: sticky on the right from 1024 px, on top below.
+- The save bar is sticky at the bottom: "Cambios sin guardar" compares the payload against the loaded one, Guardar stays disabled without changes, and leaving with changes triggers `beforeunload`. One `PUT /groups/:id`, then back to the category, which refetches.
+
+### Interruptores
+
+- **Every on/off setting is a switch, never a checkbox:** `shared/Switch.jsx`. `Switch` is the bare control (`role="switch"`, brand when on, focus ring, no motion with `prefers-reduced-motion`); `SwitchRow` is the whole clickable row with a title and a hint that change with the state.
+- `SignupEditor` uses `SwitchRow` for the signup state (Inscripción abierta / cerrada) and for Cobro por la app, so the category, `Setup` and Gestión show the same control. `ProfileEdit/fields.jsx` re-exports `Switch`.
+- Checkboxes stay for agreeing to something or picking items from a list.
+
 ### Theming
 - Theme variables live in `src/index.css` as CSS custom properties under `@theme`.
 - Dark mode is the **default**. Light mode adds the `.light` class to `<html>`.
@@ -388,6 +405,7 @@ Do not claim an improvement without measuring it — reading the code is not eno
 - **Don't calculate standings server-side** — standings are always derived client-side.
 - **Don't allow or model draws** — padel has no draws; a match with `score1 === score2` is invalid data, not a result to display.
 - **Don't count matches without expanding the bracket** — americano and copa knockout matches (and `bracket_plata`) are not rows in `matches`. See [Stats](#stats).
+- **Don't use a checkbox for an on/off setting** — use `Switch` / `SwitchRow` from `shared/Switch.jsx` so every toggle looks the same.
 - **Don't write "Cancha {n}" by hand** — club courts are often named "Cancha 2". Use `canchaTexto` (text), `canchaCorta` (chip) or `canchaNumero` (small box) from `helpers.js`.
 - **Don't write "zona" in the UI** — the copa's groups are "grupos" for the user; `zona` is only the API's name.
 - **Don't group historical player stats by name** — group by identity (`linked_username` ?? normalized name); a player's `players.id` changes every jornada.
@@ -413,7 +431,7 @@ Do not claim an improvement without measuring it — reading the code is not eno
 
 ## Database Migrations
 
-Migration files are in `padeliando-api/src/` (flat, alongside routes). Run them manually against Neon when needed. The base schema (all tables + idempotent ALTERs) is in `padeliando-api/src/schema.sql`.
+Migration files are in `padeleando-api/src/` (flat, alongside routes). Run them manually against Neon when needed. The base schema (all tables + idempotent ALTERs) is in `padeleando-api/src/schema.sql`.
 
 ---
 

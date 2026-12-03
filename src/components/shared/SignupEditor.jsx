@@ -5,6 +5,7 @@ import { CONTACT_META, CONTACT_TYPES, formatPrice } from '../../utils/signup';
 import { levelLabel } from '../../utils/category';
 import LevelPicker from './LevelPicker';
 import RulesEditor from './RulesEditor';
+import { SwitchRow } from './Switch';
 import { ayudaReglamento } from '../../utils/rules';
 
 const INPUT = 'h-10 bg-surface border border-border-mid text-white px-3 font-sans text-[14px] rounded-lg outline-none focus:border-brand';
@@ -87,16 +88,11 @@ function CobroOnline({ value, set, cobro, price, unit }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <label className="flex items-center justify-between gap-3 rounded-lg border border-border-mid px-3 py-2.5 cursor-pointer">
-        <span className="flex flex-col gap-0.5 min-w-0">
-          <span className="text-[14px] font-semibold text-white">{value.online ? 'Se cobra por la app' : 'No se cobra por la app'}</span>
-          <span className="text-[12px] text-secondary leading-snug">
-            {value.online ? 'El jugador paga al anotarse con Mercado Pago.' : 'El pago se coordina con vos, por fuera de la app.'}
-          </span>
-        </span>
-        <input type="checkbox" role="switch" checked={!!value.online} onChange={(e) => set({ online: e.target.checked })}
-          aria-label="Cobrar por la app" className="w-5 h-5 shrink-0 accent-brand cursor-pointer" />
-      </label>
+      <SwitchRow
+        checked={!!value.online} onChange={(online) => set({ online })}
+        title={value.online ? 'Se cobra por la app' : 'No se cobra por la app'}
+        hint={value.online ? 'El jugador paga al anotarse con Mercado Pago.' : 'El pago se coordina con vos, por fuera de la app.'}
+      />
 
       {value.online && (
         <>
@@ -169,18 +165,11 @@ export default function SignupEditor({ value, onChange, inherited = null, profil
   return (
     <div className="flex flex-col">
       <Bloque titulo="Estado">
-        <label className="flex items-center justify-between gap-3 rounded-lg border border-border-mid px-3 py-2.5 cursor-pointer">
-          <span className="flex flex-col gap-0.5 min-w-0">
-            <span className="text-[14px] font-semibold text-white">{value.open ? 'Inscripción abierta' : 'Inscripción cerrada'}</span>
-            <span className="text-[12px] text-secondary leading-snug">
-              {value.open ? 'Los jugadores se anotan desde la app y vos aprobás cada inscripción.' : 'Nadie puede anotarse desde la app.'}
-            </span>
-          </span>
-          <input
-            type="checkbox" role="switch" checked={!!value.open} onChange={(e) => set({ open: e.target.checked })}
-            aria-label="Abrir inscripción" className="w-5 h-5 shrink-0 accent-brand cursor-pointer"
-          />
-        </label>
+        <SwitchRow
+          checked={!!value.open} onChange={(open) => set({ open })}
+          title={value.open ? 'Inscripción abierta' : 'Inscripción cerrada'}
+          hint={value.open ? 'Los jugadores se anotan desde la app y vos aprobás cada inscripción.' : 'Nadie puede anotarse desde la app.'}
+        />
       </Bloque>
 
       <Bloque titulo="Categoría" ayuda="La inscripción marca a quien excede el nivel. Vos decidís si lo aceptás.">

@@ -23,6 +23,7 @@ import AuthView     from './components/Auth/AuthView'
 // compilaba el panel de admin y las pantallas de suscripción.
 const GroupView    = lazy(() => import('./components/Group/GroupView'))
 const ProfileView  = lazy(() => import('./components/Auth/ProfileView'))
+const ProfileHistoryView = lazy(() => import('./components/Auth/ProfileHistoryView'))
 const ProfileEditView = lazy(() => import('./components/ProfileEdit/ProfileEditView'))
 const ResetPassword = lazy(() => import('./components/Auth/ResetPassword'))
 const VerifyEmail   = lazy(() => import('./components/Auth/VerifyEmail'))
@@ -36,6 +37,7 @@ const AdminClubRequests   = lazy(() => import('./components/Admin/AdminClubReque
 const AdminClubClaims     = lazy(() => import('./components/Admin/AdminClubClaims'))
 const ClubProfileView     = lazy(() => import('./components/Club/ClubProfileView'))
 const ClubEditView        = lazy(() => import('./components/Club/ClubEdit/ClubEditView'))
+const GroupEditView       = lazy(() => import('./components/Group/GroupEditView'))
 const ClubTournamentsView = lazy(() => import('./components/Club/ClubTournamentsView'))
 const Setup        = lazy(() => import('./components/Setup/Setup'))
 const MainView     = lazy(() => import('./components/Main/Main'))
@@ -144,6 +146,10 @@ export default function App() {
         <Route path="/reset-password/:token"                     element={<Titled title="Restablecer contraseña"><ResetPassword /></Titled>} />
         <Route path="/verify-email/:token"                       element={<Titled title="Verificar email"><VerifyEmail /></Titled>} />
         <Route path="/u/:username"                               element={<ProfileView />} />
+        <Route path="/u/:username/partidos"                      element={<ProfileHistoryView mode="partidos" />} />
+        <Route path="/u/:username/finales"                       element={<ProfileHistoryView mode="finales" />} />
+        <Route path="/u/:username/con/:key"                      element={<ProfileHistoryView mode="con" />} />
+        <Route path="/u/:username/contra/:key"                   element={<ProfileHistoryView mode="contra" />} />
         <Route path="/perfil/editar"                            element={<PrivateRoute><Titled title="Editar perfil"><ProfileEditView /></Titled></PrivateRoute>} />
         <Route path="/nivel"                                     element={<PrivateRoute><Titled title="Tu nivel"><LevelQuizView /></Titled></PrivateRoute>} />
         <Route path="/partidos"                                  element={<FriendliesView tab="abiertos" />} />
@@ -167,6 +173,7 @@ export default function App() {
         <Route path="/view/:id"                                  element={<ReadonlyView />} />
         <Route path="/readonly/:id"                              element={<RedirectToView />} />
         <Route path="/cat/:groupId"                           element={<GroupView />} />
+        <Route path="/cat/:groupId/editar"                    element={<PrivateRoute><GroupEditView /></PrivateRoute>} />
         <Route path="/cat/:groupId/torneo/new"            element={<PrivateRoute><Titled title="Nuevo torneo"><Setup /></Titled></PrivateRoute>} />
         <Route path="/cat/:groupId/torneo/:tournamentId"  element={<MainView />} />
         <Route path="/invitacion/:token"                         element={<Titled title="Invitación"><InviteAccept /></Titled>} />

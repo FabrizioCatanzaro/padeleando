@@ -1,33 +1,125 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { ChevronUp, ChevronDown, RefreshCw, TriangleAlert } from "lucide-react";
+import { GripVertical, RefreshCw, TriangleAlert } from "lucide-react";
 import Btn from "../shared/Btn";
 import { grupoNombre, crucesPrimeraRonda } from "../../utils/copa";
 
 const origen = (s) => (s.zona == null ? null : s.via === 'extra' ? `Mejor ${s.pos}° · ${grupoNombre(s.zona)}` : `${s.pos}° ${grupoNombre(s.zona)}`);
 
+const BORDE = 80;
+const BORDE_ABAJO = 150;
+
+// Lista ordenable: se arrastra desde la manija (mouse o dedo) o se mueve con las flechas del teclado.
 function Siembra({ titulo, lista, onMover }) {
   const porSeed = (n) => lista[n - 1];
+  const listRef = useRef(null);
+  const dragRef = useRef(null);
+  const [drag, setDrag] = useState(null);
+
+  const largo = lista.length;
+  const vivoRef = useRef({ largo, onMover });
+  useEffect(() => { vivoRef.current = { largo, onMover }; });
+
+  function recalcular(y) {
+    const d = dragRef.current;
+    if (!d) return;
+    d.y = y;
+    let dy = y - d.startY;
+    let i = d.i;
+    const { largo: n, onMover: mover } = vivoRef.current;
+    while (dy > d.paso / 2 && i < n - 1) { mover(i, i + 1); i++; dy -= d.paso; d.startY += d.paso; }
+    while (dy < -d.paso / 2 && i > 0) { mover(i, i - 1); i--; dy += d.paso; d.startY -= d.paso; }
+    d.i = i;
+    setDrag({ i, dy });
+  }
+
+  function tick() {
+    const d = dragRef.current;
+    if (!d) return;
+    const v = d.y < BORDE ? -10 : d.y > window.innerHeight - BORDE_ABAJO ? 10 : 0;
+    if (v !== 0) {
+      const antes = window.scrollY;
+      window.scrollBy(0, v);
+      const movido = window.scrollY - antes;
+      if (movido !== 0) { d.startY -= movido; recalcular(d.y); }
+    }
+    d.raf = requestAnimationFrame(tick);
+  }
+
+  function empezar(e, i) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.preventDefault();
+    const filas = listRef.current.children;
+    const paso = filas.length > 1 ? filas[1].getBoundingClientRect().top - filas[0].getBoundingClientRect().top : filas[0].offsetHeight;
+    // Escucha en window: al reordenar, la fila cambia de lugar en el DOM y perdería la captura del puntero.
+    const mover = (ev) => { if (ev.pointerId === e.pointerId) recalcular(ev.clientY); };
+    const soltar = (ev) => { if (ev.pointerId === e.pointerId) terminar(); };
+    window.addEventListener('pointermove', mover);
+    window.addEventListener('pointerup', soltar);
+    window.addEventListener('pointercancel', soltar);
+    const quitar = () => {
+      window.removeEventListener('pointermove', mover);
+      window.removeEventListener('pointerup', soltar);
+      window.removeEventListener('pointercancel', soltar);
+    };
+    dragRef.current = { i, startY: e.clientY, y: e.clientY, paso, raf: requestAnimationFrame(tick), quitar };
+    setDrag({ i, dy: 0 });
+  }
+
+  function terminar() {
+    const d = dragRef.current;
+    if (d) { cancelAnimationFrame(d.raf); d.quitar(); }
+    dragRef.current = null;
+    setDrag(null);
+  }
+
+  useEffect(() => () => { const d = dragRef.current; if (d) { cancelAnimationFrame(d.raf); d.quitar(); } }, []);
+
+  function teclado(e, i) {
+    const d = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
+    if (d === 0 || i + d < 0 || i + d >= largo) return;
+    e.preventDefault();
+    onMover(i, i + d);
+    const boton = e.currentTarget;
+    requestAnimationFrame(() => listRef.current?.children[i + d]?.querySelector('button')?.focus() ?? boton.focus());
+  }
+
   return (
     <section className="mb-6">
-      <h3 className="m-0 mb-2 text-[13px] font-semibold text-white">{titulo} <span className="text-secondary font-normal">· {lista.length} parejas</span></h3>
-      <ol className="m-0 p-0 list-none flex flex-col gap-1.5">
-        {lista.map((s, i) => (
-          <li key={s.pair_id} className="flex items-center gap-2 pl-3 pr-1 min-h-11 bg-surface border border-border-mid rounded-md">
-            <span className="w-6 shrink-0 text-[12px] font-mono text-brand">{i + 1}</span>
-            <span className="flex-1 min-w-0">
-              <span className="block truncate text-[14px] text-white">{s.pair_name}</span>
-              {origen(s) && <span className="block text-[12px] text-secondary">{origen(s)}</span>}
-            </span>
-            <button type="button" aria-label={`Subir a ${s.pair_name}`} disabled={i === 0} onClick={() => onMover(i, -1)}
-              className="inline-flex items-center justify-center w-9 h-9 bg-transparent border-0 text-muted hover:text-white cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"><ChevronUp size={17} /></button>
-            <button type="button" aria-label={`Bajar a ${s.pair_name}`} disabled={i === lista.length - 1} onClick={() => onMover(i, 1)}
-              className="inline-flex items-center justify-center w-9 h-9 bg-transparent border-0 text-muted hover:text-white cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"><ChevronDown size={17} /></button>
-          </li>
-        ))}
+      <h3 className="m-0 mb-2 text-[13px] font-semibold text-white">{titulo} <span className="text-secondary font-normal">· {largo} parejas</span></h3>
+      <ol ref={listRef} className="m-0 p-0 list-none flex flex-col gap-1.5">
+        {lista.map((s, i) => {
+          const arrastrando = drag?.i === i;
+          return (
+            <li
+              key={s.pair_id}
+              style={arrastrando ? { transform: `translateY(${drag.dy}px)` } : undefined}
+              className={`relative flex items-center gap-2 pr-3 min-h-11 bg-surface border rounded-md select-none ${
+                arrastrando ? 'z-10 border-brand shadow-[0_8px_24px_rgba(0,0,0,0.45)]' : 'border-border-mid'
+              }`}
+            >
+              <button
+                type="button"
+                aria-label={`Mover a ${s.pair_name}, puesto ${i + 1}. Arrastrá o usá las flechas.`}
+                onPointerDown={(e) => empezar(e, i)}
+                onKeyDown={(e) => teclado(e, i)}
+                className={`self-stretch inline-flex items-center justify-center w-10 shrink-0 bg-transparent border-0 rounded-l-md touch-none outline-none focus-visible:ring-2 focus-visible:ring-brand/60 ${
+                  arrastrando ? 'text-brand cursor-grabbing' : 'text-muted hover:text-white cursor-grab'
+                }`}
+              >
+                <GripVertical size={17} aria-hidden="true" />
+              </button>
+              <span className="w-6 shrink-0 text-[12px] font-mono text-brand">{i + 1}</span>
+              <span className="flex-1 min-w-0">
+                <span className="block truncate text-[14px] text-white">{s.pair_name}</span>
+                {origen(s) && <span className="block text-[12px] text-secondary">{origen(s)}</span>}
+              </span>
+            </li>
+          );
+        })}
       </ol>
       <h4 className="m-0 mt-4 mb-2 text-[12px] font-semibold text-brand">Primera ronda</h4>
       <ul className="m-0 p-0 list-none grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-        {crucesPrimeraRonda(lista.length).map(([a, b]) => {
+        {crucesPrimeraRonda(largo).map(([a, b]) => {
           const mismo = b != null && porSeed(a).zona != null && porSeed(a).zona === porSeed(b).zona;
           return (
             <li key={a} className="px-3 py-2 rounded-md bg-surface-alt text-[13px] text-content">
@@ -44,6 +136,33 @@ function Siembra({ titulo, lista, onMover }) {
   );
 }
 
+// El orden que deja el organizador se guarda en el navegador: el sorteo del servidor cambia en cada pedido.
+const claveOrden = (id) => `padeleando:cuadro:${id}`;
+const ids = (l) => (l ?? []).map((s) => s.pair_id);
+const mismoGrupo = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
+
+function leerOrden(id) {
+  try { return JSON.parse(localStorage.getItem(claveOrden(id))); } catch { return null; }
+}
+function guardarOrden(id, prop) {
+  try { localStorage.setItem(claveOrden(id), JSON.stringify({ oro: ids(prop.oro), plata: prop.plata ? ids(prop.plata) : null })); } catch { /* sin almacenamiento */ }
+}
+function borrarOrden(id) {
+  try { localStorage.removeItem(claveOrden(id)); } catch { /* sin almacenamiento */ }
+}
+
+function reordenar(lista, orden) {
+  if (!lista || !orden || !mismoGrupo(ids(lista), orden)) return lista;
+  return orden.map((pid) => lista.find((s) => s.pair_id === pid));
+}
+
+function conOrdenGuardado(id, data) {
+  if (!data || data.error) return data;
+  const g = leerOrden(id);
+  if (!g) return data;
+  return { ...data, oro: reordenar(data.oro, g.oro), plata: data.plata ? reordenar(data.plata, g.plata) : data.plata };
+}
+
 // Arma los playoffs (copa con grupos) o el cuadro (copa de cuadro): propuesta, orden y confirmación.
 export default function ArmarCuadro({ tournament, isOwner, onPropuesta, onArmar }) {
   const zonas = tournament.copa_config?.mode === 'zonas';
@@ -56,19 +175,23 @@ export default function ArmarCuadro({ tournament, isOwner, onPropuesta, onArmar 
   // Las acciones llegan nuevas en cada render: se leen de una ref para no repetir el pedido.
   const propuestaRef = useRef(onPropuesta);
   useEffect(() => { propuestaRef.current = onPropuesta; });
+  const tid = tournament.id;
   const cargar = useCallback(async () => {
     setCargando(true);
+    borrarOrden(tid);
     const data = await propuestaRef.current();
     setProp(data);
     setCargando(false);
-  }, []);
+  }, [tid]);
 
   useEffect(() => {
     if (!isOwner || sinParejas) return;
     let vivo = true;
-    propuestaRef.current().then((data) => { if (vivo) { setProp(data); setCargando(false); } });
+    propuestaRef.current().then((data) => { if (vivo) { setProp(conOrdenGuardado(tid, data)); setCargando(false); } });
     return () => { vivo = false; };
-  }, [isOwner, sinParejas]);
+  }, [isOwner, sinParejas, tid]);
+
+  useEffect(() => { if (prop && !prop.error) guardarOrden(tid, prop); }, [prop, tid]);
 
   if (isOwner && sinParejas) {
     return (
@@ -95,9 +218,10 @@ export default function ArmarCuadro({ tournament, isOwner, onPropuesta, onArmar 
     );
   }
 
-  const mover = (clave) => (i, d) => setProp((p) => {
+  const mover = (clave) => (desde, hasta) => setProp((p) => {
     const lista = [...p[clave]];
-    [lista[i], lista[i + d]] = [lista[i + d], lista[i]];
+    const [s] = lista.splice(desde, 1);
+    lista.splice(hasta, 0, s);
     return { ...p, [clave]: lista };
   });
   const bloqueo = prop.sin_grupo > 0
@@ -108,7 +232,8 @@ export default function ArmarCuadro({ tournament, isOwner, onPropuesta, onArmar 
 
   async function armar() {
     setArmando(true);
-    await onArmar(prop.oro.map((s) => s.pair_id), prop.plata?.map((s) => s.pair_id));
+    const ok = await onArmar(prop.oro.map((s) => s.pair_id), prop.plata?.map((s) => s.pair_id));
+    if (ok !== false) borrarOrden(tid);
     setArmando(false);
   }
 
@@ -118,7 +243,7 @@ export default function ArmarCuadro({ tournament, isOwner, onPropuesta, onArmar 
         <div>
           <h2 className="m-0 font-condensed font-semibold text-[15px] text-white">{zonas ? 'Armar playoffs' : 'Armar cuadro'}</h2>
           <p className="m-0 mt-1 text-[13px] text-secondary">
-            {zonas ? 'Siembra por posición en el grupo. Ordená con las flechas antes de confirmar.' : 'Orden sorteado. Subí a los cabezas de serie con las flechas: el 1 y el 2 solo se cruzan en la final.'}
+            {zonas ? 'Siembra por posición en el grupo. Arrastrá las parejas para cambiar el orden antes de confirmar.' : 'Orden sorteado. Arrastrá a los cabezas de serie arriba: el 1 y el 2 solo se cruzan en la final.'}
           </p>
         </div>
         <Btn size="sm" icon={RefreshCw} onClick={cargar}>{zonas ? 'Recalcular' : 'Sortear de nuevo'}</Btn>

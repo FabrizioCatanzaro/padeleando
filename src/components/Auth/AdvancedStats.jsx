@@ -1,400 +1,358 @@
-// Bloque de estadísticas avanzadas del perfil. Vive aparte porque es lo único
-// que usa Recharts (111 KB en red) y sólo se muestra si mirás tu propio perfil,
-// siendo premium y con partidos jugados. Importado de forma estática arrastraba
-// esa librería a toda visita de perfil, incluida la de un anónimo que nunca la
-// ve. ProfileView lo carga con React.lazy.
-import { bestMonthOf } from '../../utils/helpers';
-import StatTile, { StatTiles } from '../shared/StatTile';
-import {
-  ResponsiveContainer, BarChart, Bar, LineChart, Line,
-  XAxis, YAxis, Tooltip, CartesianGrid, Legend,
-} from 'recharts';
+// Estadísticas avanzadas (Jugador+). La temporada de 12 meses vive en la parte
+// gratis de la pestaña, que la muestra completa cuando corresponde: acá queda
+// el detalle de cómo, cuándo y con qué ritmo juega. Ya no usa Recharts.
+import { Link } from 'react-router-dom';
+import { ChevronRight, Handshake, Swords, Target } from 'lucide-react';
+import SectionRule from '../shared/SectionRule';
+import { FORMAT_NAME } from './organizerFormat';
+import { TipZone } from './ProfileCharts';
 
-function ChartTooltip({ active, payload, label }) {
-  if (!active || !payload?.length) return null;
+const MIN_PCT = 5;      // partidos mínimos para mostrar un %
+const MIN_SETS = 5;     // partidos al mejor de tres para mostrar sets y remontadas
+
+function Kpi({ value, label, sub, tone }) {
   return (
-    <div className="bg-surface border border-border-strong rounded px-3 py-2 text-xs font-mono">
-      <div className="text-muted mb-1">{label}</div>
-      {payload.map((p) => (
-        <div key={p.dataKey} style={{ color: p.color }}>{p.name}: {p.value}{p.unit ?? ''}</div>
-      ))}
+    <div className="bg-surface-alt rounded-xl px-3.5 py-3 flex flex-col gap-1.5 min-w-0">
+      <span className="flex items-center gap-1.5 text-[11px] text-secondary">
+        <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: tone }} />{label}
+      </span>
+      <span className="font-condensed font-extrabold text-[21px] leading-none text-white tabular-nums">{value}</span>
+      {sub && <span className="text-[11.5px] text-muted">{sub}</span>}
     </div>
   );
 }
 
-// ── Heatmap de actividad ──────────────────────────────────────────────────────
-// Rampa secuencial: un solo matiz, luminosidad monótona. Antes eran cuatro
-// alfas del amarillo de marca sobre negro, que en tema claro se veían como
-// nada. Ahora son escalones opacos con su propio valor en cada tema.
-const HEATMAP_COLORS = [
-  'var(--color-heat-0)',   // 0 — sin actividad
-  'var(--color-heat-1)',   // 1
-  'var(--color-heat-2)',   // 2
-  'var(--color-heat-3)',   // 3
-  'var(--color-heat-4)',   // 4+
-];
-
-function heatColor(n) {
-  if (n <= 0) return HEATMAP_COLORS[0];
-  if (n === 1) return HEATMAP_COLORS[1];
-  if (n === 2) return HEATMAP_COLORS[2];
-  if (n === 3) return HEATMAP_COLORS[3];
-  return HEATMAP_COLORS[4];
-}
-
-function ActivityHeatmap({ dailyActivity }) {
-  const activityMap = Object.fromEntries((dailyActivity ?? []).map(d => [d.day, d.partidos]));
-  // Sin actividad era una grilla de 119 casilleros apagados: ocupaba el mismo
-  // espacio que el gráfico lleno y no decía nada.
-  if (!dailyActivity?.length) return null;
-
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-
-  // Arrancar desde el lunes de hace 52 semanas
-  const start = new Date(today);
-  start.setDate(start.getDate() - 364);
-  const dow = start.getDay();
-  start.setDate(start.getDate() - (dow === 0 ? 6 : dow - 1));
-
-  const weeks = [];
-  const cur = new Date(start);
-  while (cur <= today) {
-    const week = [];
-    for (let d = 0; d < 7; d++) {
-      const dateStr = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}-${String(cur.getDate()).padStart(2, '0')}`;
-      const isFuture = cur > today;
-      week.push({
-        date: dateStr,
-        n: isFuture ? -1 : (activityMap[dateStr] ?? 0),
-        label: isFuture ? '' : cur.toLocaleDateString('es-AR', { weekday: 'short', day: '2-digit', month: 'short' }),
-      });
-      cur.setDate(cur.getDate() + 1);
-    }
-    weeks.push(week);
-  }
-
-  // Etiquetas de mes (primer semana visible de cada mes)
-  const monthLabels = [];
-  weeks.forEach((week, wi) => {
-    const d = new Date(week[0].date);
-    if (d.getDate() <= 7 && (!monthLabels.length || monthLabels[monthLabels.length - 1].wi !== wi - 1)) {
-      monthLabels.push({ wi, label: d.toLocaleDateString('es-AR', { month: 'short' }) });
-    }
-  });
-
-  const CELL = 11;
-  const GAP  = 2;
-  const STEP = CELL + GAP;
-  const DAY_LABELS = ['Lun', '', 'Mié', '', 'Vie', '', ''];
-
+// A favor contra en contra, en una barra partida que mide de verdad.
+function Pair({ label, a, b, la, lb, note }) {
+  const total = a + b;
+  const pa = total > 0 ? (a / total) * 100 : 0;
   return (
-    <div>
-      <div className="text-[10px] font-mono tracking-[2px] text-muted mb-3">ACTIVIDAD (ÚLTIMOS 12 MESES)</div>
-      <div className="overflow-x-auto pb-2">
-        <div style={{ display: 'inline-flex', flexDirection: 'column', minWidth: 'max-content' }}>
-          {/* Etiquetas de mes */}
-          <div style={{ display: 'flex', marginLeft: 28, marginBottom: 3 }}>
-            {weeks.map((_, wi) => {
-              const lbl = monthLabels.find(m => m.wi === wi);
-              return (
-                <div key={wi} style={{ width: STEP, flexShrink: 0, fontSize: 9, color: 'var(--color-muted)', fontFamily: 'monospace' }}>
-                  {lbl?.label ?? ''}
-                </div>
-              );
-            })}
-          </div>
-          {/* Filas (días) */}
-          {Array.from({ length: 7 }, (_, di) => (
-            <div key={di} style={{ display: 'flex', alignItems: 'center', gap: 0, marginBottom: GAP }}>
-              <div style={{ width: 26, fontSize: 8, color: 'var(--color-dim)', fontFamily: 'monospace', textAlign: 'right', paddingRight: 4, flexShrink: 0 }}>
-                {DAY_LABELS[di]}
-              </div>
-              {weeks.map((week, wi) => {
-                const cell = week[di];
-                if (!cell) return <div key={wi} style={{ width: CELL, height: CELL, marginRight: GAP }} />;
-                return (
-                  <div
-                    key={wi}
-                    title={cell.n > 0 ? `${cell.label}: ${cell.n} ${cell.n === 1 ? 'partido' : 'partidos'}` : cell.label || ''}
-                    style={{
-                      width: CELL, height: CELL,
-                      borderRadius: 2,
-                      background: cell.n < 0 ? 'transparent' : heatColor(cell.n),
-                      marginRight: GAP,
-                      flexShrink: 0,
-                    }}
-                  />
-                );
-              })}
-            </div>
-          ))}
-          {/* Leyenda */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 3, marginTop: 6, marginLeft: 28 }}>
-            <span style={{ fontSize: 9, color: 'var(--color-dim)', fontFamily: 'monospace', marginRight: 2 }}>Menos</span>
-            {HEATMAP_COLORS.map((bg, i) => (
-              <div key={i} style={{ width: CELL, height: CELL, borderRadius: 2, background: bg, flexShrink: 0 }} />
-            ))}
-            <span style={{ fontSize: 9, color: 'var(--color-dim)', fontFamily: 'monospace', marginLeft: 2 }}>Más</span>
-          </div>
-        </div>
+    <div className="flex flex-col gap-1.5">
+      <div className="flex justify-between gap-3 text-[13px]">
+        <span className="text-white font-semibold">{label}</span>
+        {note && <span className="text-secondary text-right">{note}</span>}
       </div>
-    </div>
-  );
-}
-
-// La semana arranca el lunes; el backend usa el DOW de Postgres (0 = domingo).
-const WEEK = [
-  { dow: 1, label: 'Lun', full: 'Lunes' },     { dow: 2, label: 'Mar', full: 'Martes' },
-  { dow: 3, label: 'Mié', full: 'Miércoles' }, { dow: 4, label: 'Jue', full: 'Jueves' },
-  { dow: 5, label: 'Vie', full: 'Viernes' },   { dow: 6, label: 'Sáb', full: 'Sábado' },
-  { dow: 0, label: 'Dom', full: 'Domingo' },
-];
-
-function WeekdayStats({ weekdayStats }) {
-  const byDow = Object.fromEntries((weekdayStats ?? []).map((w) => [w.dow, w]));
-  const rows = WEEK.map(({ dow, label, full }) => {
-    const row = byDow[dow];
-    const partidos = row?.partidos ?? 0;
-    const victorias = row?.victorias ?? 0;
-    return { label, full, partidos, victorias, winRate: partidos > 0 ? Math.round((victorias / partidos) * 100) : 0 };
-  });
-  const total = rows.reduce((acc, r) => acc + r.partidos, 0);
-  if (total === 0) return null;
-
-  const favorito = rows.reduce((best, r) =>
-    r.partidos > best.partidos || (r.partidos === best.partidos && r.winRate > best.winRate) ? r : best, rows[0]);
-
-  // Con uno o dos días activos el gráfico serían cinco barras en cero.
-  const activeDays = rows.filter((r) => r.partidos > 0).length;
-
-  return (
-    <div className="mb-6">
-      <div className="text-[10px] font-mono tracking-[2px] text-muted mb-3">POR DÍA DE LA SEMANA</div>
-      {favorito.partidos > 0 && (
-        <div className="bg-base rounded-lg px-4 py-3 border border-border-strong mb-3">
-          <div className="font-condensed font-black text-[22px] text-white leading-none">{favorito.full}</div>
-          <div className="text-[10px] font-mono mt-1.5 tracking-widest" style={{ color: 'var(--color-dim)' }}>TU DÍA</div>
-          <div className="text-[10px] font-mono mt-0.5" style={{ color: 'var(--color-muted)' }}>
-            {favorito.partidos} {favorito.partidos === 1 ? 'partido' : 'partidos'} · {favorito.winRate}% de victorias
-          </div>
-          <div className="h-0.5 rounded-full mt-2 bg-cyan opacity-40" />
+      <TipZone>
+        <div className="flex h-2.5 rounded-full overflow-hidden gap-0.5 group/bars">
+          <span data-tip={`${a} ${la} · ${Math.round(pa)}%`} className={`bg-win ${'transition-opacity group-hover/bars:opacity-50 hover:!opacity-100 cursor-default'}`} style={{ width: `${pa}%` }} />
+          <span data-tip={`${b} ${lb} · ${total > 0 ? 100 - Math.round(pa) : 0}%`} className={`bg-loss flex-1 ${'transition-opacity group-hover/bars:opacity-50 hover:!opacity-100 cursor-default'}`} />
         </div>
-      )}
-      {activeDays >= 3 && (
-        <ResponsiveContainer width="100%" height={130}>
-          <BarChart data={rows} margin={{ top: 0, right: 0, left: -28, bottom: 0 }} barSize={14}>
-            <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
-            <XAxis dataKey="label" tick={{ fill: 'var(--color-dim)', fontSize: 9, fontFamily: 'monospace' }} axisLine={false} tickLine={false} />
-            <YAxis tick={{ fill: 'var(--color-dim)', fontSize: 9 }} axisLine={false} tickLine={false} allowDecimals={false} />
-            <Tooltip content={<ChartTooltip />} cursor={{ fill: 'color-mix(in srgb, var(--color-content) 6%, transparent)' }} />
-            <Legend wrapperStyle={{ fontSize: 9, fontFamily: 'monospace', color: 'var(--color-muted)', paddingTop: 4 }} />
-            <Bar dataKey="partidos" name="Partidos" fill="var(--color-chart-2)" radius={[3, 3, 0, 0]} />
-            <Bar dataKey="victorias" name="Victorias" fill="var(--color-chart-1)" radius={[3, 3, 0, 0]} />
-          </BarChart>
-        </ResponsiveContainer>
-      )}
-      {activeDays === 2 && (
-        <div className="text-[10px] font-mono text-dim">
-          {rows.filter((r) => r.partidos > 0).map((r) => `${r.full}: ${r.partidos} (${r.winRate}%)`).join(' · ')}
-        </div>
-      )}
+      </TipZone>
+      <div className="flex justify-between text-[12px] text-secondary tabular-nums">
+        <span><b className="text-white">{a}</b> {la}</span>
+        <span>{lb} <b className="text-white">{b}</b></span>
+      </div>
     </div>
   );
 }
 
 function fmtDuracion(segundos) {
   const min = Math.round(segundos / 60);
-  if (min < 60) return `${min} m`;
+  if (min < 60) return `${min} min`;
   return `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} m`;
 }
 
-// ── Estadísticas avanzadas (premium) ─────────────────────────────────────────
-export default function AdvancedStats({ stats, monthlyStats, dailyActivity, weekdayStats }) {
-  // Los tres cortes (por día, por mes, actividad diaria) necesitan historial.
-  // Con pocos partidos llegan vacíos y antes se reservaba el espacio igual:
-  // tres gráficos en blanco. Un aviso corto explica mejor que un hueco.
-  const sinHistorial =
-    !weekdayStats?.length && !monthlyStats?.length && !dailyActivity?.length;
+// La semana arranca el lunes; el backend usa el DOW de Postgres (0 = domingo).
+const WEEK = [
+  { dow: 1, label: 'Lun', full: 'Lunes' }, { dow: 2, label: 'Mar', full: 'Martes' }, { dow: 3, label: 'Mié', full: 'Miércoles' },
+  { dow: 4, label: 'Jue', full: 'Jueves' }, { dow: 5, label: 'Vie', full: 'Viernes' }, { dow: 6, label: 'Sáb', full: 'Sábado' },
+  { dow: 0, label: 'Dom', full: 'Domingo' },
+];
 
-  if (sinHistorial) {
-    return (
-      <div className="border border-dashed border-border-strong rounded-lg p-8 text-center mb-6">
-        <div className="font-condensed font-bold text-[15px] text-white">
-          Todavía no hay suficientes partidos
+function Weekdays({ weekdayStats }) {
+  const byDow = Object.fromEntries((weekdayStats ?? []).map((w) => [w.dow, w]));
+  const rows = WEEK.map((d) => ({ ...d, partidos: byDow[d.dow]?.partidos ?? 0, victorias: byDow[d.dow]?.victorias ?? 0 }));
+  const max = Math.max(1, ...rows.map((r) => r.partidos));
+  if (rows.every((r) => r.partidos === 0)) return null;
+  return (
+    <TipZone className="flex flex-col gap-2">
+      <p className="m-0 text-[12.5px] text-secondary">Partidos y % de victorias por día. El % aparece desde {MIN_PCT} partidos.</p>
+      {rows.map((r) => (
+        <div key={r.dow} tabIndex={r.partidos ? 0 : undefined}
+          data-tip={r.partidos ? `${r.full}: ${r.partidos} ${r.partidos === 1 ? 'partido' : 'partidos'} · ${r.victorias} ${r.victorias === 1 ? 'ganado' : 'ganados'}` : undefined}
+          className="grid grid-cols-[34px_1fr_84px] items-center gap-2 text-[12.5px] rounded outline-none hover:bg-surface-alt focus-visible:bg-surface-alt cursor-default">
+          <span className={r.partidos ? 'text-white' : 'text-dim'}>{r.label}</span>
+          <span className="h-2.5 rounded bg-surface-alt overflow-hidden" aria-hidden="true">
+            {r.partidos > 0 && <span className="block h-full rounded bg-secondary" style={{ width: `${Math.max(2, (r.partidos / max) * 100)}%` }} />}
+          </span>
+          <span className="text-right text-secondary tabular-nums">
+            {r.partidos === 0 ? '—' : r.partidos >= MIN_PCT
+              ? <>{r.partidos} · <b className="text-white">{Math.round((r.victorias / r.partidos) * 100)}%</b></>
+              : r.partidos}
+          </span>
         </div>
-        <p className="text-[13px] text-muted font-sans leading-relaxed mt-2 mb-0 max-w-sm mx-auto">
-          Cuando juegues unos cuantos más vas a ver en qué días te va mejor,
-          tu mejor racha y cómo venís mes a mes.
-        </p>
-      </div>
-    );
+      ))}
+    </TipZone>
+  );
+}
+
+const RAMP = ['var(--color-heat-0)', 'var(--color-heat-1)', 'var(--color-heat-2)', 'var(--color-heat-3)', 'var(--color-heat-4)'];
+const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const DAYFMT = new Intl.DateTimeFormat('es-AR', { weekday: 'short', day: 'numeric', month: 'short' });
+const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+// Jornadas jugadas. La escala va hasta la jornada más larga del jugador: con
+// un tope fijo de 4, una liga de 8 a 11 partidos por noche pintaba todo igual.
+function Jornadas({ dailyActivity, weeks }) {
+  const map = Object.fromEntries((dailyActivity ?? []).map((d) => [d.day, d.partidos]));
+  const max = Math.max(1, ...Object.values(map));
+  const level = (n) => (n <= 0 ? 0 : Math.min(4, Math.ceil((n / max) * 4)));
+
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const start = new Date(today); start.setDate(start.getDate() - (weeks * 7 - 1));
+  const dow = start.getDay(); start.setDate(start.getDate() - (dow === 0 ? 6 : dow - 1));
+
+  const cols = [];
+  for (const d = new Date(start); d <= today; d.setDate(d.getDate() + 7)) {
+    const days = [];
+    for (let i = 0; i < 7; i++) {
+      const day = new Date(d); day.setDate(day.getDate() + i);
+      const key = ymd(day);
+      days.push({ key, future: day > today, n: map[key] ?? 0, label: DAYFMT.format(day) });
+    }
+    cols.push({ key: ymd(d), month: d.getDate() <= 7 ? MONTHS[d.getMonth()] : '', days });
   }
 
-  const gf   = stats.games_favor  ?? 0;
-  const gc   = stats.games_contra ?? 0;
-  const diff = gf - gc;
+  return (
+    <TipZone className="overflow-x-auto overflow-y-visible pt-9 -mt-9">
+      <div className="inline-flex flex-col gap-0.5 min-w-max">
+        <div className="flex gap-0.5">
+          {cols.map((c) => <span key={c.key} className="w-2.5 text-[11px] text-dim whitespace-nowrap overflow-visible">{c.month}</span>)}
+        </div>
+        <div className="flex gap-0.5" role="img" aria-label={`Partidos por día, últimas ${weeks} semanas`}>
+          {cols.map((c) => (
+            <span key={c.key} className="flex flex-col gap-0.5">
+              {c.days.map((d) => (
+                <span key={d.key} data-tip={d.future ? undefined : `${d.label}: ${d.n ? `${d.n} ${d.n === 1 ? 'partido' : 'partidos'}` : 'sin partidos'}`}
+                  className="w-2.5 h-2.5 rounded-[2px] hover:outline hover:outline-1 hover:outline-white" style={{ background: d.future ? 'transparent' : RAMP[level(d.n)] }} />
+              ))}
+            </span>
+          ))}
+        </div>
+      </div>
+    </TipZone>
+  );
+}
 
-  // Rellenar meses faltantes en los últimos 12
-  const filledMonths = (() => {
-    const map = Object.fromEntries((monthlyStats ?? []).map(m => [m.month, m]));
-    const result = [];
-    for (let i = 11; i >= 0; i--) {
-      const d = new Date();
-      d.setDate(1);
-      d.setMonth(d.getMonth() - i);
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      const label = d.toLocaleDateString('es-AR', { month: 'short', year: '2-digit' });
-      const row = map[key];
-      result.push({
-        month: label,
-        partidos:  row?.partidos  ?? 0,
-        victorias: row?.victorias ?? 0,
-        winRate:   row?.partidos > 0 ? Math.round((row.victorias / row.partidos) * 100) : 0,
-      });
-    }
-    return result;
-  })();
+const ROUND_NAME = { dieciseisavos: '16avos', octavos: 'Octavos', cuartos: 'Cuartos', semis: 'Semis', final: 'Finales' };
+const FORMAT_ALL = { ...FORMAT_NAME, amistoso: 'Amistosos' };
+const winPct = (r) => (r.partidos > 0 ? Math.round((r.victorias / r.partidos) * 100) : 0);
 
-  const timedMatches = stats.partidos_con_duracion ?? 0;
-  const setsTotal = (stats.sets?.sets_favor ?? 0) + (stats.sets?.sets_contra ?? 0);
-  const setsPct   = setsTotal > 0 ? Math.round((stats.sets.sets_favor / setsTotal) * 100) : 0;
-  const tightRate  = stats.ajustados > 0 ? Math.round((stats.ajustados_ganados / stats.ajustados) * 100) : 0;
+function PersonName({ p }) {
+  return p.username
+    ? <Link to={`/u/${p.username}`} className="text-white no-underline hover:text-brand truncate">{p.name}</Link>
+    : <span className="text-white truncate">{p.name}</span>;
+}
 
-  const activeMonths = filledMonths.filter(m => m.partidos > 0).length;
-  const avgPerMonth  = activeMonths > 0 ? (stats.partidos / activeMonths).toFixed(1) : '—';
+// % de victorias con cada compañero. La barra mide el % real.
+function Partners({ partners, third }) {
+  const best = [...partners].sort((a, b) => winPct(b) - winPct(a) || b.partidos - a.partidos)[0];
+  return (
+    <TipZone className="rounded-2xl border border-border-mid bg-surface p-4 flex flex-col gap-1">
+      <p className="m-0 mb-1 text-[12.5px] text-secondary">Victorias con cada compañero, desde 10 partidos juntos.</p>
+      {partners.map((p) => (
+        <div key={p.key} className="grid grid-cols-[minmax(0,90px)_1fr_40px_52px] items-center gap-2.5 py-2 border-b border-border last:border-0 text-[13px]">
+          <PersonName p={p} />
+          <span data-tip={`${p.victorias} ganados · ${p.partidos - p.victorias} perdidos`} className="h-2 rounded-full bg-border-mid overflow-hidden cursor-default">
+            <span className="block h-full bg-win" style={{ width: `${winPct(p)}%` }} />
+          </span>
+          <span className="text-right font-condensed font-bold text-white tabular-nums">{winPct(p)}%</span>
+          <span className="text-right text-[11.5px] text-muted tabular-nums">{p.partidos} PJ</span>
+        </div>
+      ))}
+      {best && (
+        <p className="m-0 mt-2 text-[12.5px] text-content">
+          {third ? 'Su' : 'Tu'} mejor dupla: <b className="text-white">{best.name}</b>, {best.victorias} de {best.partidos}.
+        </p>
+      )}
+    </TipZone>
+  );
+}
 
-  const bestMonth = bestMonthOf(monthlyStats);
+// Historial contra los rivales más enfrentados.
+function Rivals({ rivals, third }) {
+  return (
+    <div className="rounded-2xl border border-border-mid bg-surface p-4 flex flex-col">
+      <p className="m-0 mb-1 text-[12.5px] text-secondary">Los rivales que más {third ? 'enfrentó' : 'enfrentaste'}, desde 5 partidos.</p>
+      {rivals.map((r) => {
+        const pct = winPct(r);
+        const tag = pct >= 60 ? (third ? 'Le gana seguido' : 'Le ganás seguido') : pct <= 40 ? (third ? 'Le cuesta' : 'Te cuesta') : null;
+        return (
+          <div key={r.key} className="flex items-center gap-3 py-2.5 border-b border-border last:border-0">
+            <span className="min-w-0 flex-1 flex flex-col">
+              <span className="text-[13.5px] font-semibold truncate"><PersonName p={r} /></span>
+              <span className="text-[11.5px] text-muted mt-0.5">
+                {r.partidos} partidos en contra{tag ? <> · <span className="text-content font-semibold">{tag}</span></> : null}
+              </span>
+            </span>
+            <span className="shrink-0 font-condensed font-bold text-[15px] text-white tabular-nums">{r.victorias}-{r.partidos - r.victorias}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function Formats({ formats }) {
+  const rows = Object.entries(formats).map(([id, r]) => ({ id, ...r })).sort((a, b) => b.partidos - a.partidos);
+  return (
+    <TipZone className="rounded-2xl border border-border-mid bg-surface p-4 flex flex-col">
+      <p className="m-0 mb-1 text-[12.5px] text-secondary">% de victorias por formato. El % aparece desde {MIN_PCT} partidos.</p>
+      {rows.map((r) => (
+        <div key={r.id} className="flex flex-col gap-1.5 py-2.5 border-b border-border last:border-0">
+          <span className="flex justify-between text-[13px]">
+            <span className="text-white font-semibold">{FORMAT_ALL[r.id] ?? r.id}</span>
+            <span className="font-condensed font-bold text-white tabular-nums">{r.partidos >= MIN_PCT ? `${winPct(r)}%` : '—'}</span>
+          </span>
+          {r.partidos >= MIN_PCT && (
+            <span data-tip={`${r.victorias} ganados · ${r.partidos - r.victorias} perdidos`} className="h-2 rounded-full bg-border-mid overflow-hidden cursor-default">
+              <span className="block h-full bg-win" style={{ width: `${winPct(r)}%` }} />
+            </span>
+          )}
+          <span className="text-[11.5px] text-muted">{r.partidos} {r.partidos === 1 ? 'partido' : 'partidos'} · {r.victorias} {r.victorias === 1 ? 'ganado' : 'ganados'}</span>
+        </div>
+      ))}
+    </TipZone>
+  );
+}
+
+function Rounds({ rounds }) {
+  return (
+    <div className="rounded-2xl border border-border-mid bg-surface p-4 flex flex-col gap-3">
+      <p className="m-0 text-[12.5px] text-secondary">Partidos ganados en cada ronda del cuadro, contando las copas de plata.</p>
+      <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${rounds.length}, minmax(0, 1fr))` }}>
+        {rounds.map((r) => (
+          <div key={r.round} className="bg-surface-alt rounded-lg px-2 py-2.5 text-center">
+            <div className="text-[11px] text-secondary">{ROUND_NAME[r.round] ?? r.round}</div>
+            <div className="font-condensed font-extrabold text-[18px] text-white mt-1 tabular-nums">{r.victorias}/{r.partidos}</div>
+            <div className="text-[11px] text-muted mt-0.5">ganados</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// Cuadro destacado: una persona, la cifra que lo prueba y el link a sus partidos.
+function Highlight({ icon, title, person, stat, href }) {
+  if (!person) return null;
+  const Icon = icon;
+  return (
+    <section aria-label={title} className="rounded-2xl border border-border-mid bg-surface p-4 flex flex-col gap-2.5 min-w-0">
+      <span className="flex items-center gap-1.5 text-[12px] text-secondary">
+        <Icon size={14} className="shrink-0" aria-hidden="true" />{title}
+      </span>
+      <span className="font-condensed font-bold text-[17px] leading-tight text-white truncate">
+        {person.username
+          ? <Link to={`/u/${person.username}`} className="text-white no-underline hover:text-brand">{person.name}</Link>
+          : person.name}
+      </span>
+      <span className="text-[12.5px] text-content">{stat}</span>
+      <Link to={href} className="mt-auto inline-flex items-center gap-1 min-h-11 text-[13px] text-brand no-underline hover:brightness-110">
+        Ver los {person.partidos} partidos<ChevronRight size={14} aria-hidden="true" />
+      </Link>
+    </section>
+  );
+}
+
+export default function AdvancedStats({ stats, dailyActivity, weekdayStats, recentMatches = [], people = null, third = true, username }) {
+  const partidos = stats.partidos ?? 0;
+  const gf = stats.games_favor ?? 0;
+  const gc = stats.games_contra ?? 0;
+  const pct = partidos > 0 ? Math.round(((stats.victorias ?? 0) / partidos) * 100) : 0;
+
+  const last = recentMatches.slice(0, 20);
+  const lastPct = last.length >= 10 ? Math.round((last.filter((m) => m.result === 'win').length / last.length) * 100) : null;
+  const diffPts = lastPct != null ? lastPct - pct : null;
+  const timed = stats.partidos_con_duracion ?? 0;
+  const activeMonths = new Set((dailyActivity ?? []).map((d) => d.day.slice(0, 7))).size;
+
+  const sets = stats.sets;
+  const setsOk = sets?.disponible && sets.partidos >= MIN_SETS;
+  const blanqueos = (stats.blanqueos_dados ?? 0) + (stats.blanqueos_sufridos ?? 0);
+  const maxDay = Math.max(0, ...(dailyActivity ?? []).map((d) => d.partidos));
 
   return (
     <div className="mb-6">
-      {/* El título y el sello PREMIUM los pone la pestaña: acá adentro serían
-          un segundo encabezado pegado al primero. */}
-      <StatTiles>
-        <StatTile
-          value={stats.racha_max ?? 0}
-          label="Mejor racha"
-          sub={(stats.racha_max ?? 0) === 1 ? 'victoria al hilo' : 'victorias al hilo'}
-          tone={(stats.racha_max ?? 0) > 0 ? 'brand' : 'off'}
-        />
-        {bestMonth ? (
-          <StatTile
-            // En media columna no entra el año de cuatro cifras: ahí va
-            // abreviado ("Julio '26") y a partir de sm, completo.
-            value={(
-              <span className="text-[20px]">
-                {bestMonth.mes}{' '}
-                <span className="sm:hidden">&apos;{bestMonth.anio.slice(-2)}</span>
-                <span className="hidden sm:inline">{bestMonth.anio}</span>
-              </span>
-            )}
-            label="Mejor mes"
-            sub={`${bestMonth.partidos} PJ · ${bestMonth.victorias} V`}
-          />
-        ) : (
-          <StatTile value="—" label="Mejor mes" sub="falta un mes completo" tone="off" />
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        {lastPct != null && (
+          <Kpi value={`${lastPct}%`} label={`Últimos ${last.length}`} tone={diffPts >= 0 ? 'var(--color-win)' : 'var(--color-loss)'}
+            sub={diffPts === 0 ? `igual que su ${pct}%` : `${Math.abs(diffPts)} puntos ${diffPts > 0 ? 'arriba' : 'abajo'} de su ${pct}%`} />
         )}
-        <StatTile value={activeMonths} label="Meses activos" sub="últimos 12 meses" />
-        <StatTile value={avgPerMonth} label="Prom. partidos/mes" sub="en meses activos" />
-      </StatTiles>
-
-      {/* Gráfico de barras — partidos + victorias por mes */}
-      <div className="mt-3 bg-surface border border-border-mid rounded-xl p-4">
-        <div className="text-[10px] font-mono tracking-[2px] text-muted mb-3">PARTIDOS POR MES</div>
-        <ResponsiveContainer width="100%" height={140}>
-          <BarChart data={filledMonths} margin={{ top: 0, right: 0, left: -28, bottom: 0 }} barSize={10} barCategoryGap="30%">
-            <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
-            <XAxis dataKey="month" tick={{ fill: 'var(--color-dim)', fontSize: 9, fontFamily: 'monospace' }} axisLine={false} tickLine={false} />
-            <YAxis tick={{ fill: 'var(--color-dim)', fontSize: 9 }} axisLine={false} tickLine={false} allowDecimals={false} />
-            <Tooltip content={<ChartTooltip />} cursor={{ fill: 'color-mix(in srgb, var(--color-content) 6%, transparent)' }} />
-            <Legend wrapperStyle={{ fontSize: 9, fontFamily: 'monospace', color: 'var(--color-muted)', paddingTop: 4 }} />
-            <Bar dataKey="partidos" name="Partidos" fill="var(--color-chart-2)" radius={[3, 3, 0, 0]} />
-            <Bar dataKey="victorias" name="Victorias" fill="var(--color-chart-1)" radius={[3, 3, 0, 0]} />
-          </BarChart>
-        </ResponsiveContainer>
+        {partidos > 0 && (
+          <Kpi value={`${gf - gc >= 0 ? '+' : ''}${((gf - gc) / partidos).toLocaleString('es-AR', { maximumFractionDigits: 2 })}`}
+            label="Games por partido" sub="diferencia promedio" tone="var(--color-win)" />
+        )}
+        {timed > 0 && (
+          <Kpi value={fmtDuracion(stats.segundos_jugados ?? 0)} label="En cancha" tone="var(--color-content)"
+            sub={`${fmtDuracion((stats.segundos_jugados ?? 0) / timed)} por partido · ${timed} con tiempo`} />
+        )}
+        <Kpi value={activeMonths} label="Meses activos" sub="últimos 12 meses" tone="var(--color-secondary)" />
       </div>
 
-      {/* Gráfico de líneas — win rate por mes */}
-      <div className="mt-3 bg-surface border border-border-mid rounded-xl p-4">
-        <div className="text-[10px] font-mono tracking-[2px] text-muted mb-3">WIN RATE % POR MES</div>
-        <ResponsiveContainer width="100%" height={120}>
-          <LineChart data={filledMonths} margin={{ top: 4, right: 4, left: -28, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
-            <XAxis dataKey="month" tick={{ fill: 'var(--color-dim)', fontSize: 9, fontFamily: 'monospace' }} axisLine={false} tickLine={false} />
-            <YAxis domain={[0, 100]} tick={{ fill: 'var(--color-dim)', fontSize: 9 }} axisLine={false} tickLine={false} unit="%" />
-            <Tooltip content={<ChartTooltip />} cursor={{ stroke: 'color-mix(in srgb, var(--color-content) 15%, transparent)' }} />
-            <Line
-              type="monotone"
-              dataKey="winRate"
-              name="Win Rate"
-              unit="%"
-              stroke="var(--color-chart-1)"
-              strokeWidth={2}
-              dot={{ fill: 'var(--color-brand)', r: 3, strokeWidth: 0 }}
-              activeDot={{ r: 5, strokeWidth: 0 }}
-              connectNulls={false}
-            />
-          </LineChart>
-        </ResponsiveContainer>
-      </div>
+      {(people?.best_partner || people?.favorite_rival || people?.nemesis) && (
+        <div className="mt-2.5 grid gap-2 sm:grid-cols-3">
+          <Highlight icon={Handshake} title={third ? 'Su mejor compañero' : 'Tu mejor compañero'} person={people.best_partner}
+            stat={people.best_partner && `${people.best_partner.victorias} ganados de ${people.best_partner.partidos} juntos · ${winPct(people.best_partner)}%`}
+            href={people.best_partner ? `/u/${username}/con/${encodeURIComponent(people.best_partner.key)}` : ''} />
+          <Highlight icon={Target} title={third ? 'Su rival favorito' : 'Tu rival favorito'} person={people.favorite_rival}
+            stat={people.favorite_rival && `Le ${third ? 'ganó' : 'ganaste'} ${people.favorite_rival.victorias} de ${people.favorite_rival.partidos}`}
+            href={people.favorite_rival ? `/u/${username}/contra/${encodeURIComponent(people.favorite_rival.key)}` : ''} />
+          <Highlight icon={Swords} title={third ? 'Su némesis' : 'Tu némesis'} person={people.nemesis}
+            stat={people.nemesis && `${third ? 'Le ganó' : 'Te ganó'} ${people.nemesis.partidos - people.nemesis.victorias} de ${people.nemesis.partidos}`}
+            href={people.nemesis ? `/u/${username}/contra/${encodeURIComponent(people.nemesis.key)}` : ''} />
+        </div>
+      )}
 
-      {/* Rendimiento por día de la semana */}
-      <div className="mt-3">
-        <WeekdayStats weekdayStats={weekdayStats} />
-      </div>
-
-      {/* Heatmap de actividad */}
-      <ActivityHeatmap dailyActivity={dailyActivity} />
-
-      {/* El detalle fino va al final: son cifras para mirar de a una, no el
-          titular de la pestaña. */}
-      <StatTiles className="mt-3">
-        <StatTile value={gf} label="Games a favor" tone={gf > 0 ? 'green' : 'off'} />
-        <StatTile value={gc} label="Games en contra" tone={gc > 0 ? 'danger' : 'off'} />
-        <StatTile
-          value={`${diff > 0 ? '+' : ''}${diff}`}
-          label="Diferencia"
-          tone={diff > 0 ? 'green' : diff < 0 ? 'danger' : 'default'}
-        />
-        {stats.sets?.disponible && (
-          <StatTile
-            value={`${stats.sets.sets_favor}-${stats.sets.sets_contra}`}
-            label="Sets"
-            sub={`${setsPct}% ganados · ${stats.sets.partidos} partidos a tres`}
-          />
-        )}
-        {stats.sets?.disponible && (
-          <StatTile
-            value={stats.sets.remontadas}
-            label="Remontadas"
-            sub="iba perdiendo y ganó"
-            tone={stats.sets.remontadas > 0 ? 'brand' : 'off'}
-          />
-        )}
+      <SectionRule>CÓMO GANA</SectionRule>
+      <div className="rounded-2xl border border-border-mid bg-surface p-4 flex flex-col gap-4">
+        <Pair label="Games" a={gf} b={gc} la="a favor" lb="en contra"
+          note={gf + gc > 0 ? `${Math.round((gf / (gf + gc)) * 100)}% propios` : null} />
         {(stats.ajustados ?? 0) > 0 && (
-          <StatTile
-            value={`${stats.ajustados_ganados}/${stats.ajustados}`}
-            label="Partidos parejos"
-            sub={`${tightRate}% de los definidos por 1 game`}
-            tone={tightRate >= 60 ? 'green' : tightRate >= 40 ? 'brand' : 'danger'}
-          />
+          <Pair label="Partidos parejos" a={stats.ajustados_ganados} b={stats.ajustados - stats.ajustados_ganados}
+            la="ganados" lb="perdidos" note={`definidos por 1 game · ${stats.ajustados}`} />
         )}
-        {(stats.palizas_ganadas > 0 || stats.palizas_sufridas > 0) && (
-          <StatTile
-            value={`${stats.palizas_ganadas}-${stats.palizas_sufridas}`}
-            label="Palizas"
-            sub="dadas / sufridas · 6-0"
-            tone={stats.palizas_ganadas >= stats.palizas_sufridas ? 'green' : 'danger'}
-          />
+        {blanqueos > 0 && (
+          <Pair label="Blanqueos" a={stats.blanqueos_dados ?? 0} b={stats.blanqueos_sufridos ?? 0}
+            la="dados" lb="sufridos" note="el rival no hizo games" />
         )}
-        {timedMatches > 0 && (
-          <StatTile
-            value={<span className="text-[20px]">{fmtDuracion(stats.segundos_jugados ?? 0)}</span>}
-            label="En cancha"
-            sub={`${timedMatches} de ${stats.partidos} con tiempo · ${fmtDuracion(stats.segundos_jugados / timedMatches)} promedio`}
-          />
+        {setsOk ? (
+          <>
+            <Pair label="Sets" a={sets.sets_favor} b={sets.sets_contra} la="ganados" lb="perdidos"
+              note={`${sets.partidos} partidos al mejor de tres`} />
+            <p className="m-0 text-[12.5px] text-content">
+              <b className="text-white">{sets.remontadas}</b> {sets.remontadas === 1 ? 'remontada' : 'remontadas'}: perdió el primer set y ganó el partido.
+            </p>
+          </>
+        ) : sets?.partidos > 0 ? (
+          <p className="m-0 text-[12px] text-muted">Sets y remontadas aparecen desde {MIN_SETS} partidos al mejor de tres. Hoy hay {sets.partidos}.</p>
+        ) : null}
+      </div>
+
+      {people?.partners?.length > 0 && (<><SectionRule>CON QUIÉN</SectionRule><Partners partners={people.partners} third={third} /></>)}
+      {people?.rivals?.length > 0 && (<><SectionRule>CONTRA QUIÉN</SectionRule><Rivals rivals={people.rivals} third={third} /></>)}
+
+      <SectionRule>CUÁNDO</SectionRule>
+      <div className="rounded-2xl border border-border-mid bg-surface p-4 flex flex-col gap-4">
+        <Weekdays weekdayStats={weekdayStats} />
+        {dailyActivity?.length > 0 && (
+          <>
+            <span className="h-px bg-border" />
+            <div className="flex items-center justify-between gap-3 text-[12.5px] text-secondary">
+              <span>Jornadas jugadas</span>
+              <span className="flex items-center gap-1 text-[11px] text-dim">
+                1{RAMP.map((c) => <span key={c} className="w-2.5 h-2.5 rounded-[2px]" style={{ background: c }} />)}{maxDay}
+              </span>
+            </div>
+            <div className="sm:hidden"><Jornadas dailyActivity={dailyActivity} weeks={26} /></div>
+            <div className="hidden sm:block"><Jornadas dailyActivity={dailyActivity} weeks={52} /></div>
+            <p className="m-0 text-[11.5px] text-muted">La escala va hasta su jornada más larga ({maxDay} {maxDay === 1 ? 'partido' : 'partidos'}).</p>
+          </>
         )}
-      </StatTiles>
+      </div>
+
+      {people?.formats && Object.keys(people.formats).length > 1 && (<><SectionRule>EN QUÉ FORMATO</SectionRule><Formats formats={people.formats} /></>)}
+      {people?.rounds?.length > 0 && (<><SectionRule>EN EL CUADRO</SectionRule><Rounds rounds={people.rounds} /></>)}
     </div>
   );
 }

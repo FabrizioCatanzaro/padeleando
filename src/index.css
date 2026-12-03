@@ -68,6 +68,16 @@
   --color-chart-2: #6286d8;
   --color-chart-3: #c17429;
 
+  /* Resultado de un partido en gráficos y filas. Antes las derrotas iban en
+     el rojo de error (--color-danger): un jugador que mira su historial no
+     cometió un error, y tanto rojo desanima. Ganados en verde, perdidos en un
+     gris neutro: se distinguen por luminosidad (contraste 2,6:1 entre sí), así
+     que también funcionan con daltonismo. Decidido con Fabri el 2026-12-03.
+     Para volúmenes de una sola serie (partidos por día, partidos con cada
+     compañero) va --color-secondary, nunca uno de estos dos. */
+  --color-win: #3cb86a;
+  --color-loss: #5c5c5c;
+
   /* Rampa del mapa de calor: un solo matiz, luminosidad monótona. */
   --color-heat-0: #141414;
   --color-heat-1: #6c6d2b;
@@ -101,6 +111,8 @@ html.light {
   --color-chart-1: #868604;
   --color-chart-2: #5a7dce;
   --color-chart-3: #b76b1c;
+  --color-win: #15803d;
+  --color-loss: #a3aab6;
   --color-heat-0: #eef0f5;
   --color-heat-1: #b5b761;
   --color-heat-2: #9fa03c;
