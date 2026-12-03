@@ -580,6 +580,8 @@ export default function ProfileView() {
                   dailyActivity={view.daily_activity ?? []}
                   weekdayStats={view.weekday_stats ?? []}
                   recentMatches={recent_matches ?? []}
+                  people={view.people ?? data.people ?? null}
+                  third={!isOwnProfile}
                 />
               </Suspense>
             </>

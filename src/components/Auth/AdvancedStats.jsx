@@ -1,7 +1,9 @@
 // Estadísticas avanzadas (Jugador+). La temporada de 12 meses vive en la parte
 // gratis de la pestaña, que la muestra completa cuando corresponde: acá queda
 // el detalle de cómo, cuándo y con qué ritmo juega. Ya no usa Recharts.
+import { Link } from 'react-router-dom';
 import SectionRule from '../shared/SectionRule';
+import { FORMAT_NAME } from './organizerFormat';
 
 const MIN_PCT = 5;      // partidos mínimos para mostrar un %
 const MIN_SETS = 5;     // partidos al mejor de tres para mostrar sets y remontadas
@@ -124,7 +126,106 @@ function Jornadas({ dailyActivity, weeks }) {
   );
 }
 
-export default function AdvancedStats({ stats, dailyActivity, weekdayStats, recentMatches = [] }) {
+const ROUND_NAME = { dieciseisavos: '16avos', octavos: 'Octavos', cuartos: 'Cuartos', semis: 'Semis', final: 'Finales' };
+const FORMAT_ALL = { ...FORMAT_NAME, amistoso: 'Amistosos' };
+const winPct = (r) => (r.partidos > 0 ? Math.round((r.victorias / r.partidos) * 100) : 0);
+
+function PersonName({ p }) {
+  return p.username
+    ? <Link to={`/u/${p.username}`} className="text-white no-underline hover:text-brand truncate">{p.name}</Link>
+    : <span className="text-white truncate">{p.name}</span>;
+}
+
+// % de victorias con cada compañero. La barra mide el % real.
+function Partners({ partners, third }) {
+  const best = [...partners].sort((a, b) => winPct(b) - winPct(a) || b.partidos - a.partidos)[0];
+  return (
+    <div className="rounded-2xl border border-border-mid bg-surface p-4 flex flex-col gap-1">
+      <p className="m-0 mb-1 text-[12.5px] text-secondary">Victorias con cada compañero, desde 10 partidos juntos.</p>
+      {partners.map((p) => (
+        <div key={p.key} className="grid grid-cols-[minmax(0,90px)_1fr_40px_52px] items-center gap-2.5 py-2 border-b border-border last:border-0 text-[13px]">
+          <PersonName p={p} />
+          <span className="h-1.5 rounded-full bg-border-mid overflow-hidden" aria-hidden="true">
+            <span className="block h-full bg-win" style={{ width: `${winPct(p)}%` }} />
+          </span>
+          <span className="text-right font-condensed font-bold text-white tabular-nums">{winPct(p)}%</span>
+          <span className="text-right text-[11.5px] text-muted tabular-nums">{p.partidos} PJ</span>
+        </div>
+      ))}
+      {best && (
+        <p className="m-0 mt-2 text-[12.5px] text-content">
+          {third ? 'Su' : 'Tu'} mejor dupla: <b className="text-white">{best.name}</b>, {best.victorias} de {best.partidos}.
+        </p>
+      )}
+    </div>
+  );
+}
+
+// Historial contra los rivales más enfrentados.
+function Rivals({ rivals, third }) {
+  return (
+    <div className="rounded-2xl border border-border-mid bg-surface p-4 flex flex-col">
+      <p className="m-0 mb-1 text-[12.5px] text-secondary">Los rivales que más {third ? 'enfrentó' : 'enfrentaste'}, desde 5 partidos.</p>
+      {rivals.map((r) => {
+        const pct = winPct(r);
+        const tag = pct >= 60 ? (third ? 'Le gana seguido' : 'Le ganás seguido') : pct <= 40 ? (third ? 'Le cuesta' : 'Te cuesta') : null;
+        return (
+          <div key={r.key} className="flex items-center gap-3 py-2.5 border-b border-border last:border-0">
+            <span className="min-w-0 flex-1 flex flex-col">
+              <span className="text-[13.5px] font-semibold truncate"><PersonName p={r} /></span>
+              <span className="text-[11.5px] text-muted mt-0.5">
+                {r.partidos} partidos en contra{tag ? <> · <span className="text-content font-semibold">{tag}</span></> : null}
+              </span>
+            </span>
+            <span className="shrink-0 font-condensed font-bold text-[15px] text-white tabular-nums">{r.victorias}-{r.partidos - r.victorias}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function Formats({ formats }) {
+  const rows = Object.entries(formats).map(([id, r]) => ({ id, ...r })).sort((a, b) => b.partidos - a.partidos);
+  return (
+    <div className="rounded-2xl border border-border-mid bg-surface p-4 flex flex-col">
+      <p className="m-0 mb-1 text-[12.5px] text-secondary">% de victorias por formato. El % aparece desde {MIN_PCT} partidos.</p>
+      {rows.map((r) => (
+        <div key={r.id} className="flex flex-col gap-1.5 py-2.5 border-b border-border last:border-0">
+          <span className="flex justify-between text-[13px]">
+            <span className="text-white font-semibold">{FORMAT_ALL[r.id] ?? r.id}</span>
+            <span className="font-condensed font-bold text-white tabular-nums">{r.partidos >= MIN_PCT ? `${winPct(r)}%` : '—'}</span>
+          </span>
+          {r.partidos >= MIN_PCT && (
+            <span className="h-1 rounded-full bg-border-mid overflow-hidden" aria-hidden="true">
+              <span className="block h-full bg-win" style={{ width: `${winPct(r)}%` }} />
+            </span>
+          )}
+          <span className="text-[11.5px] text-muted">{r.partidos} partidos · {r.victorias} ganados</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Rounds({ rounds }) {
+  return (
+    <div className="rounded-2xl border border-border-mid bg-surface p-4 flex flex-col gap-3">
+      <p className="m-0 text-[12.5px] text-secondary">Partidos ganados en cada ronda del cuadro, contando las copas de plata.</p>
+      <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${rounds.length}, minmax(0, 1fr))` }}>
+        {rounds.map((r) => (
+          <div key={r.round} className="bg-surface-alt rounded-lg px-2 py-2.5 text-center">
+            <div className="text-[11px] text-secondary">{ROUND_NAME[r.round] ?? r.round}</div>
+            <div className="font-condensed font-extrabold text-[18px] text-white mt-1 tabular-nums">{r.victorias}/{r.partidos}</div>
+            <div className="text-[11px] text-muted mt-0.5">ganados</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export default function AdvancedStats({ stats, dailyActivity, weekdayStats, recentMatches = [], people = null, third = true }) {
   const partidos = stats.partidos ?? 0;
   const gf = stats.games_favor ?? 0;
   const gc = stats.games_contra ?? 0;
@@ -184,6 +285,9 @@ export default function AdvancedStats({ stats, dailyActivity, weekdayStats, rece
         ) : null}
       </div>
 
+      {people?.partners?.length > 0 && (<><SectionRule>CON QUIÉN</SectionRule><Partners partners={people.partners} third={third} /></>)}
+      {people?.rivals?.length > 0 && (<><SectionRule>CONTRA QUIÉN</SectionRule><Rivals rivals={people.rivals} third={third} /></>)}
+
       <SectionRule>CUÁNDO</SectionRule>
       <div className="rounded-2xl border border-border-mid bg-surface p-4 flex flex-col gap-4">
         <Weekdays weekdayStats={weekdayStats} />
@@ -202,6 +306,9 @@ export default function AdvancedStats({ stats, dailyActivity, weekdayStats, rece
           </>
         )}
       </div>
+
+      {people?.formats && Object.keys(people.formats).length > 1 && (<><SectionRule>EN QUÉ FORMATO</SectionRule><Formats formats={people.formats} /></>)}
+      {people?.rounds?.length > 0 && (<><SectionRule>EN EL CUADRO</SectionRule><Rounds rounds={people.rounds} /></>)}
     </div>
   );
 }
