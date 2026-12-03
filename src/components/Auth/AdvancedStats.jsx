@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { ChevronRight, Handshake, Swords, Target } from 'lucide-react';
 import SectionRule from '../shared/SectionRule';
 import { FORMAT_NAME } from './organizerFormat';
+import { TipZone } from './ProfileCharts';
 
 const MIN_PCT = 5;      // partidos mínimos para mostrar un %
 const MIN_SETS = 5;     // partidos al mejor de tres para mostrar sets y remontadas
@@ -31,10 +32,12 @@ function Pair({ label, a, b, la, lb, note }) {
         <span className="text-white font-semibold">{label}</span>
         {note && <span className="text-secondary text-right">{note}</span>}
       </div>
-      <div className="flex h-2 rounded-full overflow-hidden gap-0.5" aria-hidden="true">
-        <span className="bg-win" style={{ width: `${pa}%` }} />
-        <span className="bg-loss flex-1" />
-      </div>
+      <TipZone>
+        <div className="flex h-2.5 rounded-full overflow-hidden gap-0.5 group/bars">
+          <span data-tip={`${a} ${la} · ${Math.round(pa)}%`} className={`bg-win ${'transition-opacity group-hover/bars:opacity-50 hover:!opacity-100 cursor-default'}`} style={{ width: `${pa}%` }} />
+          <span data-tip={`${b} ${lb} · ${total > 0 ? 100 - Math.round(pa) : 0}%`} className={`bg-loss flex-1 ${'transition-opacity group-hover/bars:opacity-50 hover:!opacity-100 cursor-default'}`} />
+        </div>
+      </TipZone>
       <div className="flex justify-between text-[12px] text-secondary tabular-nums">
         <span><b className="text-white">{a}</b> {la}</span>
         <span>{lb} <b className="text-white">{b}</b></span>
@@ -51,8 +54,9 @@ function fmtDuracion(segundos) {
 
 // La semana arranca el lunes; el backend usa el DOW de Postgres (0 = domingo).
 const WEEK = [
-  { dow: 1, label: 'Lun' }, { dow: 2, label: 'Mar' }, { dow: 3, label: 'Mié' }, { dow: 4, label: 'Jue' },
-  { dow: 5, label: 'Vie' }, { dow: 6, label: 'Sáb' }, { dow: 0, label: 'Dom' },
+  { dow: 1, label: 'Lun', full: 'Lunes' }, { dow: 2, label: 'Mar', full: 'Martes' }, { dow: 3, label: 'Mié', full: 'Miércoles' },
+  { dow: 4, label: 'Jue', full: 'Jueves' }, { dow: 5, label: 'Vie', full: 'Viernes' }, { dow: 6, label: 'Sáb', full: 'Sábado' },
+  { dow: 0, label: 'Dom', full: 'Domingo' },
 ];
 
 function Weekdays({ weekdayStats }) {
@@ -61,10 +65,12 @@ function Weekdays({ weekdayStats }) {
   const max = Math.max(1, ...rows.map((r) => r.partidos));
   if (rows.every((r) => r.partidos === 0)) return null;
   return (
-    <div className="flex flex-col gap-2">
+    <TipZone className="flex flex-col gap-2">
       <p className="m-0 text-[12.5px] text-secondary">Partidos y % de victorias por día. El % aparece desde {MIN_PCT} partidos.</p>
       {rows.map((r) => (
-        <div key={r.dow} className="grid grid-cols-[34px_1fr_84px] items-center gap-2 text-[12.5px]">
+        <div key={r.dow} tabIndex={r.partidos ? 0 : undefined}
+          data-tip={r.partidos ? `${r.full}: ${r.partidos} ${r.partidos === 1 ? 'partido' : 'partidos'} · ${r.victorias} ${r.victorias === 1 ? 'ganado' : 'ganados'}` : undefined}
+          className="grid grid-cols-[34px_1fr_84px] items-center gap-2 text-[12.5px] rounded outline-none hover:bg-surface-alt focus-visible:bg-surface-alt cursor-default">
           <span className={r.partidos ? 'text-white' : 'text-dim'}>{r.label}</span>
           <span className="h-2.5 rounded bg-surface-alt overflow-hidden" aria-hidden="true">
             {r.partidos > 0 && <span className="block h-full rounded bg-secondary" style={{ width: `${Math.max(2, (r.partidos / max) * 100)}%` }} />}
@@ -76,12 +82,13 @@ function Weekdays({ weekdayStats }) {
           </span>
         </div>
       ))}
-    </div>
+    </TipZone>
   );
 }
 
 const RAMP = ['var(--color-heat-0)', 'var(--color-heat-1)', 'var(--color-heat-2)', 'var(--color-heat-3)', 'var(--color-heat-4)'];
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const DAYFMT = new Intl.DateTimeFormat('es-AR', { weekday: 'short', day: 'numeric', month: 'short' });
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 // Jornadas jugadas. La escala va hasta la jornada más larga del jugador: con
@@ -101,13 +108,13 @@ function Jornadas({ dailyActivity, weeks }) {
     for (let i = 0; i < 7; i++) {
       const day = new Date(d); day.setDate(day.getDate() + i);
       const key = ymd(day);
-      days.push({ key, future: day > today, n: map[key] ?? 0 });
+      days.push({ key, future: day > today, n: map[key] ?? 0, label: DAYFMT.format(day) });
     }
     cols.push({ key: ymd(d), month: d.getDate() <= 7 ? MONTHS[d.getMonth()] : '', days });
   }
 
   return (
-    <div className="overflow-x-auto">
+    <TipZone className="overflow-x-auto overflow-y-visible pt-9 -mt-9">
       <div className="inline-flex flex-col gap-0.5 min-w-max">
         <div className="flex gap-0.5">
           {cols.map((c) => <span key={c.key} className="w-2.5 text-[11px] text-dim whitespace-nowrap overflow-visible">{c.month}</span>)}
@@ -116,14 +123,14 @@ function Jornadas({ dailyActivity, weeks }) {
           {cols.map((c) => (
             <span key={c.key} className="flex flex-col gap-0.5">
               {c.days.map((d) => (
-                <span key={d.key} title={d.n ? `${d.key}: ${d.n} ${d.n === 1 ? 'partido' : 'partidos'}` : d.key}
-                  className="w-2.5 h-2.5 rounded-[2px]" style={{ background: d.future ? 'transparent' : RAMP[level(d.n)] }} />
+                <span key={d.key} data-tip={d.future ? undefined : `${d.label}: ${d.n ? `${d.n} ${d.n === 1 ? 'partido' : 'partidos'}` : 'sin partidos'}`}
+                  className="w-2.5 h-2.5 rounded-[2px] hover:outline hover:outline-1 hover:outline-white" style={{ background: d.future ? 'transparent' : RAMP[level(d.n)] }} />
               ))}
             </span>
           ))}
         </div>
       </div>
-    </div>
+    </TipZone>
   );
 }
 
@@ -141,12 +148,12 @@ function PersonName({ p }) {
 function Partners({ partners, third }) {
   const best = [...partners].sort((a, b) => winPct(b) - winPct(a) || b.partidos - a.partidos)[0];
   return (
-    <div className="rounded-2xl border border-border-mid bg-surface p-4 flex flex-col gap-1">
+    <TipZone className="rounded-2xl border border-border-mid bg-surface p-4 flex flex-col gap-1">
       <p className="m-0 mb-1 text-[12.5px] text-secondary">Victorias con cada compañero, desde 10 partidos juntos.</p>
       {partners.map((p) => (
         <div key={p.key} className="grid grid-cols-[minmax(0,90px)_1fr_40px_52px] items-center gap-2.5 py-2 border-b border-border last:border-0 text-[13px]">
           <PersonName p={p} />
-          <span className="h-1.5 rounded-full bg-border-mid overflow-hidden" aria-hidden="true">
+          <span data-tip={`${p.victorias} ganados · ${p.partidos - p.victorias} perdidos`} className="h-2 rounded-full bg-border-mid overflow-hidden cursor-default">
             <span className="block h-full bg-win" style={{ width: `${winPct(p)}%` }} />
           </span>
           <span className="text-right font-condensed font-bold text-white tabular-nums">{winPct(p)}%</span>
@@ -158,7 +165,7 @@ function Partners({ partners, third }) {
           {third ? 'Su' : 'Tu'} mejor dupla: <b className="text-white">{best.name}</b>, {best.victorias} de {best.partidos}.
         </p>
       )}
-    </div>
+    </TipZone>
   );
 }
 
@@ -189,7 +196,7 @@ function Rivals({ rivals, third }) {
 function Formats({ formats }) {
   const rows = Object.entries(formats).map(([id, r]) => ({ id, ...r })).sort((a, b) => b.partidos - a.partidos);
   return (
-    <div className="rounded-2xl border border-border-mid bg-surface p-4 flex flex-col">
+    <TipZone className="rounded-2xl border border-border-mid bg-surface p-4 flex flex-col">
       <p className="m-0 mb-1 text-[12.5px] text-secondary">% de victorias por formato. El % aparece desde {MIN_PCT} partidos.</p>
       {rows.map((r) => (
         <div key={r.id} className="flex flex-col gap-1.5 py-2.5 border-b border-border last:border-0">
@@ -198,14 +205,14 @@ function Formats({ formats }) {
             <span className="font-condensed font-bold text-white tabular-nums">{r.partidos >= MIN_PCT ? `${winPct(r)}%` : '—'}</span>
           </span>
           {r.partidos >= MIN_PCT && (
-            <span className="h-1 rounded-full bg-border-mid overflow-hidden" aria-hidden="true">
+            <span data-tip={`${r.victorias} ganados · ${r.partidos - r.victorias} perdidos`} className="h-2 rounded-full bg-border-mid overflow-hidden cursor-default">
               <span className="block h-full bg-win" style={{ width: `${winPct(r)}%` }} />
             </span>
           )}
           <span className="text-[11.5px] text-muted">{r.partidos} partidos · {r.victorias} ganados</span>
         </div>
       ))}
-    </div>
+    </TipZone>
   );
 }
 

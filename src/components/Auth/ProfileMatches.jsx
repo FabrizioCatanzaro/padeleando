@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { LayoutGrid } from 'lucide-react';
 import { MatchList } from './MatchRow';
+import { TipZone } from './ProfileCharts';
 import { profileMatchHref } from '../../utils/friendlies';
 import SortMenu from '../shared/SortMenu';
 
@@ -62,10 +63,12 @@ function Balance({ stats }) {
           <div className="text-[12px] text-secondary mt-1">victorias</div>
         </div>
       </div>
-      <div className="flex h-1.5 rounded-full overflow-hidden gap-0.5 mt-3" aria-hidden="true">
-        <span className="bg-win" style={{ width: `${pct}%` }} />
-        <span className="bg-loss flex-1" />
-      </div>
+      <TipZone className="mt-3">
+        <div className="flex h-2.5 rounded-full overflow-hidden gap-0.5">
+          <span data-tip={`${wins} ganados · ${pct}%`} className="bg-win cursor-default hover:brightness-125" style={{ width: `${pct}%` }} />
+          <span data-tip={`${losses} perdidos · ${100 - pct}%`} className="bg-loss flex-1 cursor-default hover:brightness-125" />
+        </div>
+      </TipZone>
       {extras.length > 0 && (
         <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 mt-2.5 text-[12px] text-secondary">
           {extras.map((e) => <span key={e}>{e}</span>)}

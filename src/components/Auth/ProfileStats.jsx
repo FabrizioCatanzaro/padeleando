@@ -4,7 +4,7 @@ import SectionRule from '../shared/SectionRule';
 import PlayerAvatar from '../shared/PlayerAvatar';
 import ClubLogo from '../shared/ClubLogo';
 import { shortDay } from '../Landing/landingFormat';
-import { Donut, SeasonChart } from './ProfileCharts';
+import { Donut, SeasonChart, TipZone } from './ProfileCharts';
 
 // La parte gratis de la pestaña: la ve cualquiera, sin importar el plan.
 // Regla de las barras: sólo se llenan con una proporción real. Si no hay
@@ -27,9 +27,9 @@ function Tile({ value, label, sub, tone, meter }) {
   );
 }
 
-function Bar({ pct, tone }) {
+function Bar({ pct, tone, tip }) {
   return (
-    <span className="block h-1 rounded-full bg-border-mid overflow-hidden" aria-hidden="true">
+    <span data-tip={tip} className="block h-1.5 rounded-full bg-border-mid overflow-hidden cursor-default">
       <span className="block h-full" style={{ width: `${Math.min(100, Math.max(0, pct))}%`, background: tone }} />
     </span>
   );
@@ -166,7 +166,7 @@ export default function ProfileStats({
       {clubStats.length > 0 && (
         <>
           <SectionRule>POR CLUB</SectionRule>
-          <div className="border border-border-mid rounded-xl overflow-hidden">
+          <TipZone><div className="border border-border-mid rounded-xl overflow-hidden">
             {clubStats.map((c) => {
               const cp = clubsWithRate && c.partidos > 0 ? Math.round((c.victorias / c.partidos) * 100) : null;
               return (
@@ -184,7 +184,7 @@ export default function ProfileStats({
                       <span className="font-condensed font-bold text-[13.5px] text-white truncate">{c.name}</span>
                       {cp != null && <span className="shrink-0 font-condensed font-bold text-[13.5px] text-white tabular-nums">{cp}%</span>}
                     </span>
-                    {cp != null && <Bar pct={cp} tone="var(--color-win)" />}
+                    {cp != null && <Bar pct={cp} tone="var(--color-win)" tip={`${c.victorias} ganados · ${c.partidos - c.victorias} perdidos`} />}
                     <span className="text-[11.5px] text-muted truncate">
                       {plural(c.partidos, 'partido', 'partidos')}{cp != null ? ` · ${plural(c.victorias, 'ganado', 'ganados')}` : ''}
                     </span>
@@ -193,7 +193,7 @@ export default function ProfileStats({
                 </button>
               );
             })}
-          </div>
+          </div></TipZone>
           {!clubsWithRate && <p className="m-0 mt-2 text-[11.5px] text-muted">El % de victorias por club es de Jugador+.</p>}
         </>
       )}
@@ -201,7 +201,7 @@ export default function ProfileStats({
       {partners.length > 0 && (
         <>
           <SectionRule>POR COMPAÑERO</SectionRule>
-          <div className="border border-border-mid rounded-xl overflow-hidden">
+          <TipZone><div className="border border-border-mid rounded-xl overflow-hidden">
             {/* Sin % de victorias: `frequent_partners` trae los partidos juntos.
                 La barra es la parte del total jugada con cada uno. */}
             {partners.map((p) => {
@@ -217,12 +217,12 @@ export default function ProfileStats({
                     <span className="block font-condensed font-bold text-[13.5px] text-white truncate">{p.name}</span>
                     <span className="block text-[11.5px] text-muted mt-0.5 truncate">{p.username ? `@${p.username}` : 'Sin cuenta en la app'}</span>
                   </span>
-                  <span className="w-24 hidden min-[380px]:block"><Bar pct={share} tone="var(--color-secondary)" /></span>
+                  <span className="w-24 hidden min-[380px]:block"><Bar pct={share} tone="var(--color-secondary)" tip={`${p.partidos_juntos} de ${partidos} partidos · ${Math.round(share)}%`} /></span>
                   <span className="w-8 text-right font-condensed font-bold text-[14px] text-white tabular-nums">{p.partidos_juntos}</span>
                 </Tag>
               );
             })}
-          </div>
+          </div></TipZone>
           <p className="m-0 mt-2 text-[11.5px] text-muted">La barra muestra qué parte de los partidos jugó con cada compañero.</p>
         </>
       )}
