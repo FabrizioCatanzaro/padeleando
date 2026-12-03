@@ -5,7 +5,7 @@ import { mergeGroups } from '../../utils/homePanel';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/useAuth';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
-import { BadgeCheck, ChevronUp, Gem, Globe, Lock, Pencil, Share2, UserCheck, UserPlus, X } from 'lucide-react';
+import { BadgeCheck, Gem, Globe, Lock, Pencil, Share2, UserCheck, UserPlus, X } from 'lucide-react';
 // Recharts sólo lo necesita este bloque, que además casi nunca se muestra.
 const AdvancedStats = lazy(() => import('./AdvancedStats'));
 import FadeInCard from '../shared/FadeInCard';
@@ -21,6 +21,9 @@ import ProfileHero, { PlanBand } from './ProfileHero';
 import SectionRule from '../shared/SectionRule';
 import ProfileStats from './ProfileStats';
 import ProfileCategories from './ProfileCategories';
+import OrganizerCard from './OrganizerCard';
+import ProfileOrganizer from './ProfileOrganizer';
+import { RecentForm, KeyNumbers, PartnerStrip } from './ProfileSummaryBits';
 import MyBookingsView from '../Club/MyBookingsView';
 import MyRegistrationsView from '../Registration/MyRegistrationsView';
 import PremiumChip from '../shared/PremiumChip';
@@ -52,6 +55,8 @@ const BASE_TABS = [
 const BOOKINGS_TAB = { id: 'reservas', label: 'RESERVAS' };
 // "Mis inscripciones" también es privado.
 const REGISTRATIONS_TAB = { id: 'inscripciones', label: 'INSCRIPCIONES' };
+// Sólo aparece si la persona organizó al menos un torneo.
+const ORGANIZER_TAB = { id: 'organizador', label: 'ORGANIZADOR' };
 
 // El avatar se guarda a 512 px: pedirlo transformado sólo cambia el formato y la compresión.
 function avatarZoomUrl(src) {
@@ -157,7 +162,7 @@ export default function ProfileView() {
     return () => { alive = false; };
   }, [username, navigate]);
 
-  useEffect(() => { setSource('todos'); setBySource({}); }, [username]);
+  useEffect(() => { setSource('todos'); setBySource({}); setTab('resumen'); }, [username]);
 
   useEffect(() => {
     if (source === 'todos' || bySource[source]) return;
@@ -179,10 +184,11 @@ export default function ProfileView() {
 
   // tabs va antes de los return condicionales para no romper el orden de hooks
   const isOwnProfile = !!data && user?.username === data.owner.username;
-  const tabs = useMemo(
-    () => (isOwnProfile ? [...BASE_TABS, REGISTRATIONS_TAB, BOOKINGS_TAB] : BASE_TABS),
-    [isOwnProfile],
-  );
+  const hasOrganizer = !!data?.organizer;
+  const tabs = useMemo(() => {
+    const base = hasOrganizer ? [...BASE_TABS, ORGANIZER_TAB] : BASE_TABS;
+    return isOwnProfile ? [...base, REGISTRATIONS_TAB, BOOKINGS_TAB] : base;
+  }, [isOwnProfile, hasOrganizer]);
 
   // El perfil siempre rinde más alto que la pantalla, así que el hueco de carga
   // debe empujar el pie fuera del viewport en vez de dejarlo asomar.
@@ -415,7 +421,7 @@ export default function ProfileView() {
           owner={owner}
           isOwnProfile={isOwnProfile}
           avatarSrc={avatarThumbUrl(displayAvatar, 190)}
-          nivel={headerNivel}
+          nivel={source === 'todos' ? headerNivel : null}
           isPremium={isOwnProfile ? userHasRole(user, 'jugador') : owner.is_premium}
           onAvatarOpen={() => displayAvatar && setAvatarZoom(true)}
           onPickAvatar={pickAvatar}
@@ -433,6 +439,7 @@ export default function ProfileView() {
           played={hs?.partidos ?? 0}
           railStats={railStats}
           actions={heroActions}
+          isOrganizer={hasOrganizer}
           planChip={isOwnProfile ? (
             <PlanBand
               premium={isPaidPlan(userPlan(user))}
@@ -550,6 +557,8 @@ export default function ProfileView() {
             clubStats={club_stats ?? []}
             partners={frequent_partners ?? []}
             friendliesOnly={source === 'amistosos'}
+            third={!isOwnProfile}
+            nivel={source === 'todos' ? headerNivel : null}
           />
 
           {/* Estadísticas avanzadas — al fondo para no interrumpir el flujo.
@@ -639,6 +648,24 @@ export default function ProfileView() {
             </div>
           )}
 
+          {data.organizer && (
+            <OrganizerCard
+              organizer={data.organizer}
+              third={!isOwnProfile}
+              onOpenTab={() => setTab('organizador')}
+            />
+          )}
+
+          <RecentForm matches={recent_matches ?? []} third={!isOwnProfile} />
+
+          {stats?.partidos > 0 && (
+            <KeyNumbers items={[
+              { label: 'Partidos',  value: stats.partidos, tone: 'var(--color-content)' },
+              { label: 'Victorias', value: `${Math.round((stats.victorias / stats.partidos) * 100)}%`, tone: 'var(--color-brand)' },
+              { label: 'Títulos',   value: stats.titulos ?? 0, tone: 'var(--color-premium)' },
+            ]} />
+          )}
+
           {/* Últimos partidos */}
           {recent_matches?.length > 0 && (
             <>
@@ -647,7 +674,7 @@ export default function ProfileView() {
                 <button
                   type="button"
                   onClick={() => setTab('partidos')}
-                  className="shrink-0 font-mono text-[11px] text-muted hover:text-brand transition-colors bg-transparent border-0 cursor-pointer"
+                  className="shrink-0 text-[12px] text-brand hover:brightness-110 transition bg-transparent border-0 cursor-pointer"
                 >
                   Ver los {recent_matches.length}
                 </button>
@@ -668,40 +695,9 @@ export default function ProfileView() {
           {/* Compañeros frecuentes */}
           {frequent_partners?.length > 0 && (
             <>
-            <SectionRule>COMPAÑEROS FRECUENTES</SectionRule>
-            
-              <div className="rounded-lg overflow-hidden border border-border-strong">
-                {frequent_partners.map((p, i) => (
-                  <div key={i}
-                    onClick={() => p.username && navigate(`/u/${p.username}`)}
-                    className={`flex items-center gap-3 px-4 py-3 border-b border-border-strong last:border-b-0 transition-colors ${p.username ? 'cursor-pointer hover:bg-surface' : ''}`}
-                    style={{ background: '#0d0d0d' }}>
-                    <div className="shrink-0 font-condensed font-black text-[13px] w-4 text-center" style={{ color: '#333' }}>
-                      {i + 1}
-                    </div>
-                    <PlayerAvatar name={p.name} src={p.avatar_url} size={32} premium={p.is_premium} />
-                    <div className="flex-1 min-w-0">
-                      <div className={`text-[13px] font-mono truncate ${p.username ? 'text-white' : 'text-muted'}`}>
-                        {p.name}
-                      </div>
-                      {p.username && (
-                        <div className="text-[10px] font-mono text-dim">@{p.username}</div>
-                      )}
-                    </div>
-                    <div className="shrink-0 flex items-center gap-2">
-                      <div className="text-right">
-                        <div className="font-condensed font-black text-[18px] text-white leading-none">{p.partidos_juntos}</div>
-                        <div className="text-[10px] font-mono text-dim">{p.partidos_juntos === 1 ? 'partido' : 'partidos'}</div>
-                      </div>
-                      {p.username && (
-                        <ChevronUp size={13} className="text-dim rotate-90 shrink-0" />
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-          
-          </>
+              <SectionRule>COMPAÑEROS FRECUENTES</SectionRule>
+              <PartnerStrip partners={frequent_partners} />
+            </>
           )}
 
           {/* Ranking entre la gente que sigue. Sólo lo ve el dueño del perfil. */}
@@ -752,6 +748,7 @@ export default function ProfileView() {
 
 
           {tab === 'partidos' && <ProfileMatches key={source} matches={recent_matches ?? []} stats={stats} />}
+          {tab === 'organizador' && <ProfileOrganizer organizer={data.organizer} isOwnProfile={isOwnProfile} />}
           </div>
 
           {/* isOwnProfile también acá: las reservas nunca se montan en un perfil ajeno */}

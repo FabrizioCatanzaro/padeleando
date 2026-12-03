@@ -1,4 +1,4 @@
-import { Camera, Trash2, BadgeCheck, Badge, Globe } from 'lucide-react'
+import { Camera, Trash2, BadgeCheck, Badge, Globe, ShieldCheck } from 'lucide-react'
 import { siInstagram, siX, siFacebook, siWhatsapp } from 'simple-icons'
 import { categoryLabel } from '../../utils/category'
 import { countryName } from '../../utils/countries'
@@ -60,7 +60,7 @@ function Attr({ label, children, sub }) {
 export default function ProfileHero({
   owner, isOwnProfile, avatarSrc, nivel,
   onAvatarOpen, onPickAvatar, onDeleteAvatar, avatarBusy, avatarError, fileInputRef, onFileChange,
-  isPremium, planChip,
+  isPremium, planChip, isOrganizer = false,
   followersCount, followingCount, onOpenFollowers, onOpenFollowing,
   winPct, wins, played, railStats = [], actions,
 }) {
@@ -124,6 +124,11 @@ export default function ProfileHero({
                     <span className="inline-flex items-center px-2 py-0.5 rounded-full border text-[10px] tracking-widest"
                       style={{ color: nivel.color, borderColor: `${nivel.color}55`, background: `${nivel.color}12` }}>
                       {nivel.label.toUpperCase()}
+                    </span>
+                  )}
+                  {isOrganizer && (
+                    <span className="inline-flex items-center gap-1 font-condensed font-bold text-[11px] tracking-[0.1em] px-2.5 py-1 rounded-full text-cyan border border-cyan/35 bg-cyan/8">
+                      <ShieldCheck size={12} strokeWidth={2.6} className="shrink-0" aria-hidden="true" />ORGANIZADOR
                     </span>
                   )}
                   {isPremium && (
