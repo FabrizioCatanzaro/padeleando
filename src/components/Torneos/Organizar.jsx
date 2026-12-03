@@ -31,7 +31,7 @@ function CategoryCard({ c, plan, today }) {
   const items = [
     { label: 'Abrir categoría', icon: <ExternalLink size={15} />, onClick: () => navigate(`/cat/${c.id}`) },
     ...(c.is_owner ? [
-      { label: 'Editar categoría', icon: <Pencil size={15} />, onClick: () => navigate(`/cat/${c.id}?accion=editar`) },
+      { label: 'Editar categoría', icon: <Pencil size={15} />, onClick: () => navigate(`/cat/${c.id}/editar`) },
       { label: c.collaborator_count ? `Co-organizadores (${c.collaborator_count})` : 'Co-organizadores', icon: <UserPlus size={15} />, onClick: () => navigate(`/cat/${c.id}?accion=coorg`) },
     ] : []),
     { label: 'Jugadores', icon: <Users size={15} />, onClick: () => navigate(`/cat/${c.id}?tab=jugadores`) },

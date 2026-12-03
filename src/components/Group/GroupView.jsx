@@ -2,13 +2,13 @@
 import { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import Modal from '../shared/Modal';
 import { api } from '../../utils/api';
-import { adaptTournament, isDeletedAccount, entityClub, isLive } from '../../utils/helpers';
+import { adaptTournament, isDeletedAccount, isLive } from '../../utils/helpers';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/useAuth';
 import { useToast } from '../../context/useToast';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useParams } from 'react-router-dom';
-import { Trash2, Pencil, Globe, Lock, ChevronLeft, Plus, Smile, Check, X, Users, User, User2, Building2, Share2, UserPlus, Star, ArrowLeftRight, Link2, LogOut, Copy, Unlink, BarChart3, MapPin, CalendarDays } from 'lucide-react';
+import { Trash2, Pencil, Lock, ChevronLeft, Plus, Check, X, Users, User, User2, Share2, UserPlus, Star, ArrowLeftRight, Link2, LogOut, Copy, Unlink, BarChart3, MapPin, CalendarDays } from 'lucide-react';
 import Btn from '../shared/Btn';
 import { Skeleton, CardSkeleton } from '../shared/Skeleton';
 // Recharts son 111 KB: nunca debe entrar en el bundle inicial. Ahora además
@@ -19,20 +19,14 @@ import GroupPlayers from './GroupPlayers';
 import GroupClubs from './GroupClubs';
 import { EMPTY_FILTERS, filterTournaments, countActiveFilters, sortTournaments, DEFAULT_SORT } from '../../utils/tournamentFilters';
 import GroupHero from './GroupHero';
-import ClubSelector from '../shared/ClubSelector';
 import PremiumModal from '../shared/PremiumModal';
 import { FREE_TOURNAMENTS_PER_MONTH } from '../../utils/plan';
 import ActionMenu from '../shared/ActionMenu';
-import SignupPricePill from '../shared/SignupPricePill';
 import ShareCategoryModal from '../shared/ShareCategoryModal';
-import SignupEditor from '../shared/SignupEditor';
-import { profileContacts } from '../../utils/signup';
 import PlayerAvatar from '../shared/PlayerAvatar';
 import LazyNotFound from '../NotFound/LazyNotFound';
 import AdRail from '../shared/AdRail'
 import AdInline from '../shared/AdInline'
-
-const EMOJI_LIST = ['🔥','⚡','🚻','1️⃣','2️⃣','3️⃣','4️⃣','5️⃣','6️⃣','7️⃣','8️⃣','9️⃣','🔟','🎲','🔝','🚨','🌹','🌼','🥑','🍺','🍷','🧉','🍕','❄️','❤️‍🩹','💫','☢️','💸','🗿','♂️','♀️','🪄','🎉','👑']
 
 const TABS = [
   { id: 'torneos',      label: 'TORNEOS',      icon: CalendarDays },
@@ -47,8 +41,6 @@ export default function GroupView() {
   const [notFound, setNotFound] = useState(false);
   const [deleteModal,      setDeleteModal]      = useState(false);
   const [deleteInput,      setDeleteInput]      = useState('');
-  const [editingGroup,     setEditingGroup]     = useState(false);
-  const [saving,           setSaving]           = useState(false);
   const [showPremiumModal, setShowPremiumModal] = useState(false);
   const [premiumReason,    setPremiumReason]    = useState(null);
   const [allTournaments, setAllTournaments] = useState([]);
@@ -60,17 +52,6 @@ export default function GroupView() {
   const [filters,          setFilters]          = useState(EMPTY_FILTERS);
   const [filtersOpen,      setFiltersOpen]      = useState(false);
   const [sort,             setSort]             = useState(DEFAULT_SORT);
-
-  // edit fields
-  const [editName,     setEditName]     = useState('');
-  const [editDesc,     setEditDesc]     = useState('');
-  const [editIsPublic, setEditIsPublic] = useState(true);
-  const [editEmojis,   setEditEmojis]   = useState([]);
-  const [editClub,     setEditClub]     = useState(null);
-  const [editSignup,   setEditSignup]   = useState({ open: false, price: null, unit: 'player', contacts: [] });
-
-  // modals
-  const [showEmojiModal, setShowEmojiModal] = useState(false);
 
   // co-organizadores + transferencia
   const [showCollabModal,   setShowCollabModal]   = useState(false);
@@ -187,7 +168,7 @@ export default function GroupView() {
       .then((g) => {
         setGroup(g);
         if (!g.is_owner) return;
-        if (accion === 'editar') startEdit(g);
+        if (accion === 'editar') navigate(`/cat/${groupId}/editar`, { replace: true });
         if (accion === 'coorg') setShowCollabModal(true);
       })
       .catch((e) => { if (e.status === 404) setNotFound(true); else showToast(e.message, 'error'); });
@@ -203,70 +184,6 @@ export default function GroupView() {
   useEffect(() => {
     if ((tab === 'estadisticas' || tab === 'canchas') && !histLoaded) handleAllTournaments();
   }, [tab, histLoaded]);
-
-  function toggleEmoji(e) {
-    setEditEmojis(prev =>
-      prev.includes(e) ? prev.filter(x => x !== e) : prev.length < 2 ? [...prev, e] : prev
-    );
-  }
-
-  function startEdit(g = group) {
-    setEditName(g.name);
-    setEditDesc(g.description ?? '');
-    setEditIsPublic(g.is_public);
-    setEditEmojis(g.emojis ?? []);
-    setEditClub(entityClub(g));
-    setEditSignup({
-      open:     g.signup_open ?? false,
-      price:    g.signup_price ?? null,
-      unit:     g.signup_price_unit ?? 'player',
-      contacts: g.signup_contacts ?? [],
-      level:    g.level ?? null,
-      capacity: g.signup_capacity ?? null,
-      capacity_unit: g.signup_capacity_unit ?? null,
-      closes_at: g.signup_closes_at ?? null,
-      rules:    g.rules ?? null,
-    });
-    setEditingGroup(true);
-  }
-
-  async function handleSaveGroup() {
-    setSaving(true);
-    try {
-      const updated = await api.groups.update(groupId, {
-        name:          editName.trim(),
-        description:   editDesc.trim(),
-        is_public:     editIsPublic,
-        emojis:        editEmojis,
-        club_id:       editClub?.pending ? null : (editClub?.id ?? null),
-        pending_club_request_id: editClub?.pending ? editClub.request_id : null,
-        signup_open:       editSignup.open,
-        signup_price:      editSignup.price,
-        signup_price_unit: editSignup.unit,
-        // Los vacíos no viajan: el backend rechaza un contacto sin valor.
-        signup_contacts:   editSignup.contacts.filter((c) => c.value.trim()),
-        level:             editSignup.level ?? null,
-        signup_capacity:      editSignup.capacity ?? null,
-        signup_capacity_unit: editSignup.capacity_unit ?? null,
-        signup_closes_at:     editSignup.closes_at ?? null,
-        rules:                editSignup.rules ?? null,
-      });
-      // El PUT devuelve sólo las columnas de groups: los datos del club los
-      // aporta el que ya está elegido, así se evita releer la categoría.
-      setGroup(prev => ({
-        ...prev, ...updated,
-        club_name:          editClub?.pending ? null : (editClub?.name ?? null),
-        club_location_name: editClub?.pending ? null : (editClub?.location_name ?? null),
-        club_courts:        editClub?.pending ? null : (editClub?.courts ?? null),
-        club_photo_url:     editClub?.pending ? null : (editClub?.photo_url ?? null),
-        pending_club_name:  editClub?.pending ? editClub.name : null,
-      }));
-      setEditingGroup(false);
-      showToast('Categoría guardada');
-    } finally {
-      setSaving(false);
-    }
-  }
 
   // ── Co-organizadores ──────────────────────────────────────────────────
   async function handleInviteCollab() {
@@ -496,7 +413,7 @@ export default function GroupView() {
       onClick: () => setShowCollabModal(true),
     },
     { label: 'Transferir propiedad', icon: <ArrowLeftRight size={15} />, onClick: () => setShowTransferModal(true) },
-    { label: 'Editar categoría',     icon: <Pencil size={15} />,        onClick: startEdit },
+    { label: 'Editar categoría',     icon: <Pencil size={15} />,        onClick: () => navigate(`/cat/${groupId}/editar`) },
     {
       label: 'Eliminar categoría',
       icon: <Trash2 size={15} />,
@@ -581,109 +498,13 @@ export default function GroupView() {
 
   return (
     <div className="bg-base text-content font-sans pb-15">
-      {editingGroup ? (
-        <div className="px-4 sm:px-6 pt-6 pb-5 flex flex-col gap-3 border-b border-border">
-          <div className="flex justify-between items-center">{backBtn}</div>
-          <div className="min-w-0">
-
-            <div className="flex flex-col gap-4">
-              {/* Nombre */}
-              <div>
-                <label className="block text-[10px] font-mono tracking-widest text-dim mb-1.5">NOMBRE</label>
-                <input
-                  autoFocus
-                  value={editName}
-                  onChange={(e) => setEditName(e.target.value)}
-                  maxLength={30}
-                  className="w-full bg-surface border border-border-mid text-white px-2.5 py-1.5 font-condensed font-bold text-[22px] tracking-wide rounded-sm outline-none"
-                />
-              </div>
-
-              {/* Descripción */}
-              <div>
-                <label className="block text-[10px] font-mono tracking-widest text-dim mb-1.5">DESCRIPCIÓN (opcional)</label>
-                <input
-                  value={editDesc}
-                  onChange={(e) => setEditDesc(e.target.value)}
-                  placeholder="Descripción (opcional)"
-                  maxLength={50}
-                  className="w-full bg-surface border border-border-mid text-white px-2.5 py-1.5 font-sans text-[13px] rounded-sm outline-none"
-                />
-              </div>
-
-              {/* Privacidad */}
-              <div>
-                <label className="block text-[10px] font-mono tracking-widest text-dim mb-1.5">PRIVACIDAD</label>
-                <div className="flex gap-2">
-                  {[{ val: true, label: 'Público', icon: Globe }, { val: false, label: 'Privado', icon: Lock }].map(v => (
-                    <div key={String(v.val)} onClick={() => setEditIsPublic(v.val)}
-                      className={`flex items-center gap-2 px-3 py-2 text-xs rounded cursor-pointer border transition-colors bg-transparent ${
-                        editIsPublic === v.val
-                          ? v.val ? 'border-cyan text-cyan' : 'border-yellow-400 text-yellow-400'
-                          : 'border-border-strong text-muted'
-                      }`}>
-                      <v.icon size={13} />{v.label}
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Club */}
-              <div>
-                <label className="block text-[10px] font-mono tracking-widest text-dim mb-1.5">CLUB (opcional)</label>
-                <ClubSelector value={editClub} onChange={setEditClub} />
-                <p className="text-[10px] text-dim font-mono mt-1.5">Se usa como club por defecto en los torneos nuevos.</p>
-              </div>
-
-              <div className="border-t border-border-mid pt-4">
-                <label className="block text-[10px] font-mono tracking-widest text-dim mb-2.5">INSCRIPCIÓN</label>
-                <SignupEditor
-                  value={editSignup}
-                  onChange={setEditSignup}
-                  profile={profileContacts(group.owner_profile)}
-                />
-                <p className="text-[10px] text-dim font-mono mt-2">Cada torneo lo hereda y puede cambiarlo.</p>
-              </div>
-
-              {/* Íconos */}
-              <div>
-                <label className="block text-[10px] font-mono tracking-widest text-dim mb-1.5">ÍCONOS (opcional · máx. 2)</label>
-                <div className="flex items-center gap-3">
-                  <button type="button" onClick={() => setShowEmojiModal(true)}
-                    className="flex items-center gap-2 bg-transparent border border-border-mid text-secondary hover:border-border-strong hover:text-white transition-colors px-3 py-2 rounded text-xs font-mono cursor-pointer">
-                    <Smile size={13} />
-                    ÍCONOS
-                    {editEmojis.length > 0 && <span className="text-brand font-bold">({editEmojis.length}/2)</span>}
-                  </button>
-                  {editEmojis.length > 0 && (
-                    <div className="flex gap-1.5 items-center">
-                      {editEmojis.map(e => <span key={e} className="text-xl leading-none">{e}</span>)}
-                      <button type="button" onClick={() => setEditEmojis([])}
-                        className="ml-1 text-dim hover:text-white transition-colors bg-transparent border-none cursor-pointer">
-                        <X size={12} />
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Acciones */}
-              <div className="flex gap-2 pt-1">
-                <Btn variant="primary" size="sm" icon={Check} onClick={handleSaveGroup} loading={saving}>GUARDAR</Btn>
-                <Btn size="sm" icon={X} onClick={() => setEditingGroup(false)}>CANCELAR</Btn>
-              </div>
-            </div>
-          </div>
-        </div>
-      ) : (
-        <GroupHero
-          group={group}
-          stats={heroStats}
-          isOwner={isOwner}
-          back={backBtn}
-          actions={headerActions}
-        />
-      )}
+      <GroupHero
+        group={group}
+        stats={heroStats}
+        isOwner={isOwner}
+        back={backBtn}
+        actions={headerActions}
+      />
 
       {/* Carteles contextuales. Van fuera del hero: son transitorios y antes
           empujaban los torneos debajo del pliegue cuando caían varios juntos. */}
@@ -823,43 +644,6 @@ export default function GroupView() {
           <AdInline />
         </AdRail>
       </div>
-
-      {/* Modal emojis */}
-      {showEmojiModal && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center"
-          style={{ background: 'rgba(0,0,0,0.7)' }}
-          onClick={(e) => { if (e.target === e.currentTarget) setShowEmojiModal(false); }}>
-          <div className="bg-surface border border-border-mid rounded-t-2xl sm:rounded-xl w-full sm:max-w-sm p-5">
-            <div className="flex items-center justify-between mb-4">
-              <div className="font-mono text-sm text-dim tracking-widest">ÍCONOS · máx. 2</div>
-              <button type="button" onClick={() => setShowEmojiModal(false)}
-                className="bg-transparent border-none text-dim hover:text-white cursor-pointer transition-colors">
-                <X size={18} />
-              </button>
-            </div>
-            <div className="flex flex-wrap gap-2 mb-5">
-              {EMOJI_LIST.map(e => (
-                <button key={e} type="button" onClick={() => toggleEmoji(e)}
-                  className={`relative text-xl p-2 rounded border transition-all cursor-pointer bg-transparent ${
-                    editEmojis.includes(e)
-                      ? 'border-brand scale-110'
-                      : editEmojis.length >= 2
-                        ? 'border-transparent opacity-30 cursor-not-allowed'
-                        : 'border-transparent opacity-60 hover:opacity-100 hover:border-border-strong'
-                  }`}>
-                  {e}
-                  {editEmojis.includes(e) && (
-                    <span className="absolute -top-1 -right-1 bg-brand rounded-full w-3.5 h-3.5 flex items-center justify-center">
-                      <Check size={8} strokeWidth={3} className="text-base" />
-                    </span>
-                  )}
-                </button>
-              ))}
-            </div>
-            <Btn variant="primary" full size="md" onClick={() => setShowEmojiModal(false)}>CONFIRMAR</Btn>
-          </div>
-        </div>
-      )}
 
       {/* Modal co-organizadores (solo dueño) */}
       {showCollabModal && (

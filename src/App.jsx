@@ -36,6 +36,7 @@ const AdminClubRequests   = lazy(() => import('./components/Admin/AdminClubReque
 const AdminClubClaims     = lazy(() => import('./components/Admin/AdminClubClaims'))
 const ClubProfileView     = lazy(() => import('./components/Club/ClubProfileView'))
 const ClubEditView        = lazy(() => import('./components/Club/ClubEdit/ClubEditView'))
+const GroupEditView       = lazy(() => import('./components/Group/GroupEditView'))
 const ClubTournamentsView = lazy(() => import('./components/Club/ClubTournamentsView'))
 const Setup        = lazy(() => import('./components/Setup/Setup'))
 const MainView     = lazy(() => import('./components/Main/Main'))
@@ -167,6 +168,7 @@ export default function App() {
         <Route path="/view/:id"                                  element={<ReadonlyView />} />
         <Route path="/readonly/:id"                              element={<RedirectToView />} />
         <Route path="/cat/:groupId"                           element={<GroupView />} />
+        <Route path="/cat/:groupId/editar"                    element={<PrivateRoute><GroupEditView /></PrivateRoute>} />
         <Route path="/cat/:groupId/torneo/new"            element={<PrivateRoute><Titled title="Nuevo torneo"><Setup /></Titled></PrivateRoute>} />
         <Route path="/cat/:groupId/torneo/:tournamentId"  element={<MainView />} />
         <Route path="/invitacion/:token"                         element={<Titled title="Invitación"><InviteAccept /></Titled>} />
