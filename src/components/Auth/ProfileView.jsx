@@ -558,7 +558,13 @@ export default function ProfileView() {
             partners={frequent_partners ?? []}
             friendliesOnly={source === 'amistosos'}
             third={!isOwnProfile}
-            nivel={source === 'todos' ? headerNivel : null}
+            username={owner.username}
+            monthlyStats={monthly_stats ?? []}
+            trayectoria={view.trayectoria ?? null}
+            canSeeAdvanced={canSeeAdvanced}
+            isOwnProfile={isOwnProfile}
+            ownerPremium={!!owner.is_premium}
+            onUnlock={() => setShowPremiumModal(true)}
           />
 
           {/* Estadísticas avanzadas — al fondo para no interrumpir el flujo.
@@ -567,13 +573,13 @@ export default function ProfileView() {
           {stats?.partidos > 0 && (canSeeAdvanced ? (
             <>
               <SectionRule action={<PremiumChip />}>ESTADÍSTICAS AVANZADAS</SectionRule>
-              {/* Iguala al alto del bloque completo (con sets y palizas) para que el chunk no desplace nada. */}
-              <Suspense fallback={<div className="mb-6 rounded-lg bg-surface border border-border-mid" style={{ height: 1370 }} />}>
+              {/* Reserva el alto aproximado del bloque para que el chunk no desplace nada. */}
+              <Suspense fallback={<div className="mb-6 rounded-lg bg-surface border border-border-mid" style={{ height: 820 }} />}>
                 <AdvancedStats
                   stats={stats}
-                  monthlyStats={monthly_stats ?? []}
                   dailyActivity={view.daily_activity ?? []}
                   weekdayStats={view.weekday_stats ?? []}
+                  recentMatches={recent_matches ?? []}
                 />
               </Suspense>
             </>
@@ -603,7 +609,7 @@ export default function ProfileView() {
                     <PremiumChip className="mb-2.5" />
                     <div className="font-condensed font-bold text-[15.5px] text-white">Tu juego, en detalle</div>
                     <p className="text-[12.5px] text-secondary mt-1.5 mb-0 leading-relaxed max-w-[36ch] mx-auto">
-                      En qué días jugás mejor, tu mejor racha, games a favor, remontadas y palizas.
+                      Tu temporada completa, cómo ganás, en qué días rendís más y tus jornadas.
                     </p>
                     <button
                       type="button"

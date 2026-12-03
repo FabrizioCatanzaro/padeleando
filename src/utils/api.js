@@ -120,6 +120,7 @@ export const api = {
     delete:        (id)       => req('DELETE', `/groups/${id}`),
     ficha:         (groupId, userId) => req('GET', `/groups/${groupId}/players/${userId}/ficha`),
     byUsername:    (username, source) => req('GET', `/groups/user/${username}${source && source !== 'todos' ? `?source=${source}` : ''}`),
+    matchesByUsername: (username) => req('GET', `/groups/user/${username}/matches`),
     favorites:     ()         => req('GET',    '/groups/favorites'),
     favorite:      (id)       => req('POST',   `/groups/${id}/favorite`),
     unfavorite:    (id)       => req('DELETE', `/groups/${id}/favorite`),

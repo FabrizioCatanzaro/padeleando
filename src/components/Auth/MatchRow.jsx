@@ -29,7 +29,8 @@ export default function MatchRow({ m, onOpen, grouped = false }) {
   const friendly = m.source === 'amistoso';
   const priv = m.private_group || m.private_friendly;
   const sets = setsText(m);
-  const round = m.bracket_round ? ROUND_LABEL[m.bracket_round] ?? m.bracket_round : null;
+  const roundName = m.bracket_round ? ROUND_LABEL[m.bracket_round] ?? m.bracket_round : null;
+  const round = roundName && m.bracket_plata ? `${roundName} de plata` : roundName;
   const Tag = priv ? 'div' : 'button';
 
   return (
