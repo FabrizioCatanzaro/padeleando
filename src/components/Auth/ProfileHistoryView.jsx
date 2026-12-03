@@ -11,10 +11,11 @@ import { MatchList } from './MatchRow';
 import { Donut } from './ProfileCharts';
 import { profileMatchHref } from '../../utils/friendlies';
 
-// Páginas del perfil con el historial completo (/u/:username/partidos) y las
-// finales (/u/:username/finales). Las dos leen el mismo endpoint.
+// Páginas del perfil que leen el historial completo: todos los partidos
+// (/u/:username/partidos), las finales (/u/:username/finales) y los partidos
+// con un compañero o contra un rival (/u/:username/con|contra/:key).
 export default function ProfileHistoryView({ mode = 'partidos' }) {
-  const { username } = useParams();
+  const { username, key } = useParams();
   const navigate = useNavigate();
   // El resultado guarda de qué usuario es: al cambiar de perfil, lo viejo no se muestra.
   const [res, setRes] = useState({ username: null, data: null, error: null });
@@ -32,8 +33,24 @@ export default function ProfileHistoryView({ mode = 'partidos' }) {
   const error = current ? res.error : null;
 
   const finals = useMemo(() => (data?.matches ?? []).filter((m) => m.bracket_round === 'final'), [data]);
+  // Con un compañero o contra un rival: el nombre sale del primer partido que lo nombra.
+  const person = useMemo(() => {
+    if (!data || (mode !== 'con' && mode !== 'contra')) return null;
+    const k = String(key);
+    const list = data.matches.filter((m) => (mode === 'con'
+      ? String(m.partner_key) === k
+      : String(m.opp1_key) === k || String(m.opp2_key) === k));
+    const first = list[0];
+    const name = !first ? null : mode === 'con' ? first.partner_name
+      : String(first.opp1_key) === k ? first.opp1_name : first.opp2_name;
+    return { list, name };
+  }, [data, mode, key]);
   const name = data?.owner?.name;
-  useDocumentTitle(name ? `${mode === 'finales' ? 'Finales' : 'Partidos'} de ${name}` : null);
+  const title = mode === 'finales' ? 'Finales'
+    : mode === 'con' ? `Partidos con ${person?.name ?? 'un compañero'}`
+    : mode === 'contra' ? `Partidos contra ${person?.name ?? 'un rival'}`
+    : 'Todos los partidos';
+  useDocumentTitle(name ? `${title} · ${name}` : null);
 
   if (error === 'notfound') return <LazyNotFound subject="profile" />;
   if (error) return <div className="text-danger p-10">{error}</div>;
@@ -48,11 +65,15 @@ export default function ProfileHistoryView({ mode = 'partidos' }) {
         <ArrowLeft size={14} aria-hidden="true" />Volver al perfil
       </Link>
       <h1 className="m-0 font-condensed font-bold text-[22px] sm:text-[26px] text-white">
-        {mode === 'finales' ? 'Finales' : 'Todos los partidos'}
+        {title}
       </h1>
       <p className="m-0 mt-1.5 mb-6 text-[13px] text-secondary">{name} · @{data.owner.username}</p>
 
-      {mode === 'partidos' ? (
+      {person ? (
+        person.list.length === 0
+          ? <div className="border border-dashed border-border-strong rounded-xl p-8 text-center"><p className="text-muted text-sm m-0">No hay partidos para mostrar.</p></div>
+          : <ProfileMatches matches={person.list} stats={{ partidos: person.list.length, victorias: person.list.filter((m) => m.result === 'win').length }} />
+      ) : mode === 'partidos' ? (
         <ProfileMatches matches={matches} stats={{ partidos: matches.length, victorias }} />
       ) : finals.length === 0 ? (
         <div className="border border-dashed border-border-strong rounded-xl p-8 text-center">

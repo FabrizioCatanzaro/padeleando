@@ -148,6 +148,8 @@ export default function App() {
         <Route path="/u/:username"                               element={<ProfileView />} />
         <Route path="/u/:username/partidos"                      element={<ProfileHistoryView mode="partidos" />} />
         <Route path="/u/:username/finales"                       element={<ProfileHistoryView mode="finales" />} />
+        <Route path="/u/:username/con/:key"                      element={<ProfileHistoryView mode="con" />} />
+        <Route path="/u/:username/contra/:key"                   element={<ProfileHistoryView mode="contra" />} />
         <Route path="/perfil/editar"                            element={<PrivateRoute><Titled title="Editar perfil"><ProfileEditView /></Titled></PrivateRoute>} />
         <Route path="/nivel"                                     element={<PrivateRoute><Titled title="Tu nivel"><LevelQuizView /></Titled></PrivateRoute>} />
         <Route path="/partidos"                                  element={<FriendliesView tab="abiertos" />} />

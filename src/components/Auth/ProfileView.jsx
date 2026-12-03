@@ -582,6 +582,7 @@ export default function ProfileView() {
                   recentMatches={recent_matches ?? []}
                   people={view.people ?? data.people ?? null}
                   third={!isOwnProfile}
+                  username={owner.username}
                 />
               </Suspense>
             </>

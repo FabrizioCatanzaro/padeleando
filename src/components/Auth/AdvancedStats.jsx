@@ -2,6 +2,7 @@
 // gratis de la pestaña, que la muestra completa cuando corresponde: acá queda
 // el detalle de cómo, cuándo y con qué ritmo juega. Ya no usa Recharts.
 import { Link } from 'react-router-dom';
+import { ChevronRight, Handshake, Swords, Target } from 'lucide-react';
 import SectionRule from '../shared/SectionRule';
 import { FORMAT_NAME } from './organizerFormat';
 
@@ -225,7 +226,29 @@ function Rounds({ rounds }) {
   );
 }
 
-export default function AdvancedStats({ stats, dailyActivity, weekdayStats, recentMatches = [], people = null, third = true }) {
+// Cuadro destacado: una persona, la cifra que lo prueba y el link a sus partidos.
+function Highlight({ icon, title, person, stat, href }) {
+  if (!person) return null;
+  const Icon = icon;
+  return (
+    <section aria-label={title} className="rounded-2xl border border-border-mid bg-surface p-4 flex flex-col gap-2.5 min-w-0">
+      <span className="flex items-center gap-1.5 text-[12px] text-secondary">
+        <Icon size={14} className="shrink-0" aria-hidden="true" />{title}
+      </span>
+      <span className="font-condensed font-bold text-[17px] leading-tight text-white truncate">
+        {person.username
+          ? <Link to={`/u/${person.username}`} className="text-white no-underline hover:text-brand">{person.name}</Link>
+          : person.name}
+      </span>
+      <span className="text-[12.5px] text-content">{stat}</span>
+      <Link to={href} className="mt-auto inline-flex items-center gap-1 min-h-11 text-[13px] text-brand no-underline hover:brightness-110">
+        Ver los {person.partidos} partidos<ChevronRight size={14} aria-hidden="true" />
+      </Link>
+    </section>
+  );
+}
+
+export default function AdvancedStats({ stats, dailyActivity, weekdayStats, recentMatches = [], people = null, third = true, username }) {
   const partidos = stats.partidos ?? 0;
   const gf = stats.games_favor ?? 0;
   const gc = stats.games_contra ?? 0;
@@ -259,6 +282,20 @@ export default function AdvancedStats({ stats, dailyActivity, weekdayStats, rece
         )}
         <Kpi value={activeMonths} label="Meses activos" sub="últimos 12 meses" tone="var(--color-secondary)" />
       </div>
+
+      {(people?.best_partner || people?.favorite_rival || people?.nemesis) && (
+        <div className="mt-2.5 grid gap-2 sm:grid-cols-3">
+          <Highlight icon={Handshake} title={third ? 'Su mejor compañero' : 'Tu mejor compañero'} person={people.best_partner}
+            stat={people.best_partner && `${people.best_partner.victorias} ganados de ${people.best_partner.partidos} juntos · ${winPct(people.best_partner)}%`}
+            href={people.best_partner ? `/u/${username}/con/${encodeURIComponent(people.best_partner.key)}` : ''} />
+          <Highlight icon={Target} title={third ? 'Su rival favorito' : 'Tu rival favorito'} person={people.favorite_rival}
+            stat={people.favorite_rival && `Le ${third ? 'ganó' : 'ganaste'} ${people.favorite_rival.victorias} de ${people.favorite_rival.partidos}`}
+            href={people.favorite_rival ? `/u/${username}/contra/${encodeURIComponent(people.favorite_rival.key)}` : ''} />
+          <Highlight icon={Swords} title={third ? 'Su némesis' : 'Tu némesis'} person={people.nemesis}
+            stat={people.nemesis && `${third ? 'Le ganó' : 'Te ganó'} ${people.nemesis.partidos - people.nemesis.victorias} de ${people.nemesis.partidos}`}
+            href={people.nemesis ? `/u/${username}/contra/${encodeURIComponent(people.nemesis.key)}` : ''} />
+        </div>
+      )}
 
       <SectionRule>CÓMO GANA</SectionRule>
       <div className="rounded-2xl border border-border-mid bg-surface p-4 flex flex-col gap-4">
