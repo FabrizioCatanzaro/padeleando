@@ -30,19 +30,16 @@ export function buildSteps({ role, groups = [], partGroups = [], favGroups = [],
         done: partGroups.length > 0,
         label: 'Sumate al torneo en el que jugás',
         help: 'Abrí el link que te pasaron y reclamá tu lugar, o pedile al organizador que te invite.',
-        section: 'sumarte',
       },
       {
         done: !!user?.avatar_url,
         label: 'Ponete una foto de perfil',
         help: 'Así te reconocen en las tablas de posiciones y en los partidos.',
-        section: 'perfil',
       },
       {
         done: favGroups.length > 0,
         label: 'Guardá las categorías que seguís',
         help: 'Agregalas a favoritas y las tenés en la portada, aunque no juegues en ellas.',
-        section: 'encontrar',
       },
     ];
   }
@@ -52,25 +49,21 @@ export function buildSteps({ role, groups = [], partGroups = [], favGroups = [],
       done: groups.length > 0,
       label: 'Creá tu primera categoría',
       help: 'Es el grupo de gente que juega junta. Adentro van todos los torneos.',
-      section: 'crear-categoria',
     },
     {
       done: sum('tournament_count') > 0,
       label: 'Creá el primer torneo',
-      help: 'Cada fecha que juegan es un torneo dentro de la categoría. Ahí elegís Liga o Americano.',
-      section: 'crear-torneo',
+      help: 'Cada fecha que juegan es un torneo dentro de la categoría. Ahí elegís Liga, Americano o Copa.',
     },
     {
       done: sum('player_count') > 0,
       label: 'Cargá a los jugadores',
       help: 'Alcanza con el nombre. Después podés vincular sus cuentas para que les cuente en el perfil.',
-      section: 'jugadores',
     },
     {
       done: sum('match_count') > 0,
       label: 'Cargá el primer resultado',
       help: 'La tabla de posiciones se arma sola con lo que vayas cargando.',
-      section: 'crear-partido',
     },
   ];
 }

@@ -1,5 +1,4 @@
 import { Check, X } from 'lucide-react'
-import { Link } from 'react-router-dom'
 
 // Los pasos llegan ya calculados desde utils/onboarding.js: se derivan de los
 // datos que la portada tiene cargados, no de un estado guardado.
@@ -56,13 +55,7 @@ export default function FirstSteps({ steps, onDismiss }) {
               </div>
               {i === actualIdx && (
                 <div className="text-[13px] text-secondary font-sans leading-relaxed mt-1">
-                  {s.help}{' '}
-                  <Link
-                    to={`/tutorial#${s.section}`}
-                    className="text-brand hover:underline whitespace-nowrap"
-                  >
-                    Ver cómo
-                  </Link>
+                  {s.help}
                 </div>
               )}
             </div>

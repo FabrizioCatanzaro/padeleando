@@ -44,7 +44,6 @@ const MainView     = lazy(() => import('./components/Main/Main'))
 const ReadonlyView = lazy(() => import('./components/ReadonlyView/ReadonlyView'))
 const InviteAccept        = lazy(() => import('./components/Invitations/InviteAccept'))
 const NotificationsView   = lazy(() => import('./components/Notifications/NotificationsView'))
-const TutorialView        = lazy(() => import('./components/Tutorial/TutorialView'))
 const SubscriptionSuccess = lazy(() => import('./components/Subscription/SubscriptionSuccess'))
 const SubscriptionFailure = lazy(() => import('./components/Subscription/SubscriptionFailure'))
 const SubscriptionPending = lazy(() => import('./components/Subscription/SubscriptionPending'))
@@ -57,7 +56,7 @@ const FriendlyInvite  = lazy(() => import('./components/Friendly/FriendlyInvite'
 const FriendlyEdit    = lazy(() => import('./components/Friendly/FriendlyEdit'))
 const TorneosView     = lazy(() => import('./components/Torneos/TorneosView'))
 const PadelerosView   = lazy(() => import('./components/Padeleros/PadelerosView'))
-const FAQView      = lazy(() => import('./components/Legal/FAQView'))
+const AyudaView      = lazy(() => import('./components/Ayuda/AyudaView'))
 const AboutView    = lazy(() => import('./components/Legal/AboutView'))
 const ContactView  = lazy(() => import('./components/Legal/ContactView'))
 const TermsView    = lazy(() => import('./components/Legal/TermsView'))
@@ -180,8 +179,9 @@ export default function App() {
         <Route path="/invitacion/:token"                         element={<Titled title="Invitación"><InviteAccept /></Titled>} />
         <Route path="/invitations"                               element={<Navigate to="/notifications" replace />} />
         <Route path="/notifications"                             element={<PrivateRoute><Titled title="Notificaciones"><NotificationsView /></Titled></PrivateRoute>} />
-        <Route path="/tutorial"                                  element={<Titled title="Tutorial"><TutorialView /></Titled>} />
-        <Route path="/faq"                                       element={<Titled title="Preguntas frecuentes"><FAQView /></Titled>} />
+        <Route path="/ayuda"                                     element={<Titled title="Ayuda"><AyudaView /></Titled>} />
+        <Route path="/faq"                                       element={<Navigate to="/ayuda" replace />} />
+        <Route path="/tutorial"                                  element={<Navigate to="/ayuda" replace />} />
         <Route path="/sobre-nosotros"                            element={<Titled title="Sobre nosotros"><AboutView /></Titled>} />
         <Route path="/contacto"                                  element={<Titled title="Contacto"><ContactView /></Titled>} />
         <Route path="/terminos"                                  element={<Titled title="Términos y condiciones"><TermsView /></Titled>} />

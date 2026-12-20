@@ -378,7 +378,7 @@ export default function Header() {
               Invitar amigos
             </button>
             <Link
-              to="/tutorial"
+              to="/ayuda"
               onClick={() => setMenuOpen(false)}
               className={`${MENU_ITEM} text-content hover:text-white`}
             >
@@ -413,7 +413,7 @@ export default function Header() {
             Iniciar sesión
           </button>
           <Link
-            to="/tutorial"
+            to="/ayuda"
             onClick={() => setMenuOpen(false)}
             className={`${MENU_ITEM} text-content hover:text-white`}
           >
