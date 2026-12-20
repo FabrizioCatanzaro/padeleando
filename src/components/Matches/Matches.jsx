@@ -581,7 +581,7 @@ export default function Matches({
                     onTimerChange={() => {}}
                   />
                 ) : (
-                  <MatchCard key={m.id} match={m} tournament={tournament} isOwner={canEdit} hideDate
+                  <MatchCard key={m.id} match={m} tournament={tournament} isOwner={canEdit}
                     onEdit={() => handleEdit(m)} onDelete={() => handleDelete(m.id)} />
                 )
               )}

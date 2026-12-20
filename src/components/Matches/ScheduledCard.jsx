@@ -1,6 +1,6 @@
 import { Clock, Pencil, Trash2, Play, Radio } from 'lucide-react';
 import { getPairLabel, canchaTexto, fmtHora } from '../../utils/helpers';
-import { diaCorto } from '../../utils/fechas';
+import { diaConMes } from '../../utils/fechas';
 import { grupoNombre } from '../../utils/copa';
 import { TeamName } from './MatchCard';
 
@@ -27,7 +27,7 @@ export default function ScheduledCard({
     ? pairs?.find((p) => [p.p1, p.p2].includes(match.team1?.[0]))?.zona ?? null
     : null;
   const hora = match.scheduled_at ? fmtHora(match.scheduled_at) : null;
-  const dia = match.scheduled_date ? diaCorto(match.scheduled_date) : null;
+  const dia = match.scheduled_date ? diaConMes(match.scheduled_date) : null;
 
   const slotTono = enVivo ? 'text-green' : match.postponed ? 'text-premium' : esMio ? 'text-brand' : 'text-cyan';
   const slotTexto = enVivo ? 'EN JUEGO' : match.postponed ? 'POSTERG.' : hora ? (dia ?? 'HORA') : 'SIN HORA';
@@ -57,7 +57,7 @@ export default function ScheduledCard({
         {match.postponed && (
           <span className="text-[12px] font-semibold text-premium">Postergado</span>
         )}
-        {dia && !hora && (
+        {dia && (!hora || enVivo || match.postponed) && (
           <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-cyan">
             <Clock size={12} /> {dia}
           </span>

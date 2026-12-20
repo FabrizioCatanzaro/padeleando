@@ -6,7 +6,7 @@ import {
 import {
   fmtHora, tournamentCourts, isDeletedAccount, getPairLabel, canchaTexto, canchaCorta, getTournamentWinners, bracketNodes,
 } from '../../utils/helpers';
-import { esTemporada, resumenTemporada } from '../../utils/fechas';
+import { esTemporada, resumenTemporada, diaConMes } from '../../utils/fechas';
 import { formatPrice } from '../../utils/signup';
 import { levelShort, FORMAT_META } from '../../utils/tournamentCard';
 import { liveEntries, setsVivo } from '../../utils/live';
@@ -193,7 +193,7 @@ function TarjetaEstado({ estado, t, isOwner, signup, ctx, acc }) {
           <div className="flex items-center gap-3 p-3 rounded-xl bg-surface-alt border border-border-mid">
             <span className="font-condensed font-bold text-[15px] text-cyan tabular-nums shrink-0">{prox.scheduled_at ? fmtHora(prox.scheduled_at) : 'Sigue'}</span>
             <span className="text-[13px] leading-snug min-w-0">
-              <span className="text-content">{prox.court != null ? canchaTexto(t, prox.court) : 'Próximo'}</span><br />
+              <span className="text-content">{[diaConMes(prox.scheduled_date), prox.court != null && canchaTexto(t, prox.court)].filter(Boolean).join(' · ') || 'Próximo'}</span><br />
               <span className="text-secondary">{apellidos(etiquetaEquipo(t, prox.team1))} vs {apellidos(etiquetaEquipo(t, prox.team2))}</span>
             </span>
           </div>

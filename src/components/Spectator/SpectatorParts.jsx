@@ -1291,7 +1291,7 @@ export function ReadonlyMatches({ tournament, groupName }) {
             <section key={g.key} className="flex flex-col gap-2.5">
               <h3 className="m-0 text-[13px] font-bold text-white">{g.label}</h3>
               {g.items.map((m) => (
-                <MatchCard key={m.id} match={m} tournament={tournament} isOwner={false} hideDate />
+                <MatchCard key={m.id} match={m} tournament={tournament} isOwner={false} />
               ))}
             </section>
           ))}

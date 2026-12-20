@@ -26,7 +26,7 @@ function PartidosDeFecha({ tournament, number, mios, soloMios = false }) {
         <ScheduledCard key={s.id} match={s} tournament={tournament} isOwner={false} esMio={isMyMatch(s, mios)} />
       ))}
       {jugados.map((m) => (
-        <MatchCard key={m.id} match={m} tournament={tournament} isOwner={false} hideDate />
+        <MatchCard key={m.id} match={m} tournament={tournament} isOwner={false} />
       ))}
       {programados.length === 0 && jugados.length === 0 && (
         <p className="m-0 text-[14px] text-secondary">{soloMios ? 'Libre esta fecha.' : 'Esta fecha no tiene partidos.'}</p>

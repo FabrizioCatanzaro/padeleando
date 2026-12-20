@@ -1,6 +1,7 @@
 import { Timer, Scale, Clock3, Image as ImageIcon, ChevronRight } from 'lucide-react';
 import { getTournamentWinners, bracketNodes, getPairLabel, setWinner, visibleSetsCount } from '../../utils/helpers';
 import { numeroDeMatch, numeroDeCuadro } from '../../utils/matchNumbers';
+import { cuandoCruce } from '../../utils/cuando';
 import { MatchNumber, ScoreRow } from '../Matches/MatchCard';
 import PlayerAvatar from '../shared/PlayerAvatar';
 
@@ -64,6 +65,7 @@ const Destacado = ({ icon: Icon, k, v, sub }) => (
 
 function CruceFinal({ t, m, cup = 'oro' }) {
   const w1 = m.winner_id === m.pair1_id;
+  const cuando = cuandoCruce(m);
   const sets = m.sets ?? [];
   const nv = m.sets_format === 3 ? visibleSetsCount(3, sets) : 0;
   const celdas = (side) => (nv === 0
@@ -73,7 +75,7 @@ function CruceFinal({ t, m, cup = 'oro' }) {
     <article className="flex bg-surface border border-border-mid rounded-2xl overflow-hidden">
       <MatchNumber numero={numeroDeCuadro(t, m.id, cup)} walkover={!!m.walkover} />
       <div className="flex-1 min-w-0 px-3.5 py-3 flex flex-col gap-2.5">
-        <span className="text-[12px] font-semibold text-brand">{RONDA[m.phase] ?? 'Cuadro'}</span>
+        <span className="text-[12px] font-semibold text-brand">{RONDA[m.phase] ?? 'Cuadro'}{cuando && <span className="font-normal text-secondary"> · {cuando}</span>}</span>
         <ScoreRow label={m.pair1_name} cells={celdas(1)} win={w1} />
         <ScoreRow label={m.pair2_name} cells={celdas(2)} win={!w1} />
       </div>
