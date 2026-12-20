@@ -103,6 +103,10 @@ export function useTournament(groupId, tournamentId) {
       signup_online:        extra.signup_online ?? false,
       signup_fee_payer:     extra.signup_fee_payer ?? 'player',
       signup_payment_note:  extra.signup_payment_note ?? null,
+      signup_deposit_type:       extra.signup_deposit_type ?? null,
+      signup_deposit_value:      extra.signup_deposit_value ?? null,
+      signup_deposit_refundable: extra.signup_deposit_refundable ?? true,
+      signup_pay_later:          extra.signup_pay_later ?? false,
       ...(format === 'liga' && extra.liga ? extra.liga : {}),
       ...(format === 'copa' && extra.copa ? extra.copa : {}),
     });
@@ -407,6 +411,10 @@ export function useTournament(groupId, tournamentId) {
           signup_online: signup.open && signup.online === true,
           signup_fee_payer: signup.fee_payer ?? 'player',
           signup_payment_note: signup.payment_note?.trim() || null,
+          signup_deposit_type:       signup.deposit_type ?? null,
+          signup_deposit_value:      signup.deposit_type ? signup.deposit_value : null,
+          signup_deposit_refundable: signup.deposit_refundable !== false,
+          signup_pay_later:            signup.pay_later === true,
         } : {}),
         ...('rules' in signup ? { rules: signup.rules ?? null } : {}),
       });
