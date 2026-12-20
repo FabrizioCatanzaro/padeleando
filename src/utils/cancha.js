@@ -16,3 +16,9 @@ export function numeroCancha(label, n) {
   if (m) return m[1];
   return label.length <= 3 ? label : String(n);
 }
+
+/** Con una sola cancha, todo partido sin cancha va a la 1. */
+export function canchaUnica(court, total) {
+  if (court != null) return court;
+  return total === 1 ? 1 : null;
+}

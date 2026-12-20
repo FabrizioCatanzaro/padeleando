@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { api } from '../utils/api';
-import { adaptTournament, adaptMatch, adaptScheduled, patchBracketNames, getTournamentWinnerLabel, courtIdDe, localDateStr } from '../utils/helpers';
+import { adaptTournament, adaptMatch, adaptScheduled, patchBracketNames, getTournamentWinnerLabel, courtIdDe, canchaPorDefecto, localDateStr } from '../utils/helpers';
 import { fusionarVivos } from '../utils/live';
 import { esReintentable } from '../utils/liveQueue';
 import { useAuth } from '../context/useAuth';
@@ -122,6 +122,7 @@ export function useTournament(groupId, tournamentId) {
   // deriva de `matches` en el cliente, de modo que se actualiza sola.
   const sinLive = ({ live_match: _omit, ...row }) => row; // eslint-disable-line no-unused-vars
   async function handleAddMatch(matchData) {
+    const court = canchaPorDefecto(tournament, matchData.court ?? null);
     const created = await api.matches.create({
       tournamentId: tournament.id,
       team1:        matchData.team1,
@@ -132,8 +133,8 @@ export function useTournament(groupId, tournamentId) {
       duration_seconds: matchData.duration_seconds,
       sets_format:  matchData.sets_format ?? null,
       sets:         matchData.sets ?? [],
-      court:        matchData.court ?? null,
-      court_id:     courtIdDe(tournament, matchData.court),
+      court,
+      court_id:     courtIdDe(tournament, court),
       // Si venía programado, el backend lo saca del fixture en la misma
       // llamada: en dos viajes, un fallo entre medio lo dejaría duplicado.
       scheduledId:  matchData.scheduledId ?? null,
@@ -154,12 +155,13 @@ export function useTournament(groupId, tournamentId) {
 
   // ── Fixture ───────────────────────────────────────────────────────────────
   async function handleAddScheduled(data) {
+    const court = canchaPorDefecto(tournament, data.court ?? null);
     const created = await api.scheduled.create({
       tournamentId: tournament.id,
       team1: data.team1,
       team2: data.team2,
-      court: data.court ?? null,
-      court_id: courtIdDe(tournament, data.court),
+      court,
+      court_id: courtIdDe(tournament, court),
       scheduled_at: data.scheduled_at ?? null,
       ...(data.round != null ? { round: data.round } : {}),
       ...(data.scheduled_date !== undefined ? { scheduled_date: data.scheduled_date } : {}),
@@ -517,7 +519,8 @@ export function useTournament(groupId, tournamentId) {
 
   async function handleLiveStart(body) {
     try {
-      const res = await api.tournaments.liveStart(tournament.id, body);
+      const court = canchaPorDefecto(tournament, body.court ?? null);
+      const res = await api.tournaments.liveStart(tournament.id, { ...body, court, courtId: body.courtId ?? courtIdDe(tournament, court) ?? null });
       setLive(res.live_match);
       return res.entry;
     } catch (err) {
@@ -629,7 +632,7 @@ export function useTournament(groupId, tournamentId) {
 
   async function handleUpdateBracketMatch(matchId, score1, score2, duration_seconds, court, isEdit = false, setsData = {}, cup) {
     const res = await api.tournaments.updateBracket(tournament.id, matchId, {
-      score1, score2, duration_seconds, court,
+      score1, score2, duration_seconds, court: isEdit ? court : canchaPorDefecto(tournament, court ?? null),
       sets_format: setsData.sets_format ?? null,
       sets:        setsData.sets ?? [],
       ...(setsData.liveId ? { liveId: setsData.liveId } : {}),

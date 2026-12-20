@@ -1,5 +1,5 @@
 import { Play, Plus } from 'lucide-react';
-import { tournamentCourts, canchaNumero } from '../../utils/helpers';
+import { tournamentCourts, canchaNumero, canchaPorDefecto } from '../../utils/helpers';
 import { liveEntries } from '../../utils/live';
 import { numeroDeVivo } from '../../utils/matchNumbers';
 import { LiveClock, SetsLinea } from '../Live/LiveMatchCard';
@@ -14,7 +14,7 @@ export default function CanchasAhora({ tournament: t, vivo, onCargar = null }) {
   const usados = new Set();
   const filas = Array.from({ length: n }, (_, i) => {
     const c = i + 1;
-    const e = vivos.find((x) => x.court === c);
+    const e = vivos.find((x) => canchaPorDefecto(t, x.court) === c);
     if (e) return { c, e };
     const sm = cola.find((x) => x.court === c && !usados.has(x.id)) ?? cola.find((x) => x.court == null && !usados.has(x.id));
     if (sm) usados.add(sm.id);

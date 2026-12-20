@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, matchPath, useLocation } from 'react-router-dom';
 import { ChevronDown, ChevronUp, ChevronRight, Play, X } from 'lucide-react';
 import { api } from '../../utils/api';
-import { canchaCorta, canchaNumero, courtIdDe, localDateStr } from '../../utils/helpers';
+import { canchaCorta, canchaNumero, canchaPorDefecto, courtIdDe, localDateStr } from '../../utils/helpers';
 import { fusionarVivos } from '../../utils/live';
 import { esReintentable } from '../../utils/liveQueue';
 import { refreshSummary } from '../../hooks/useSummary';
@@ -84,17 +84,18 @@ export default function LiveDock() {
   async function onFinish(entry, r) {
     const t = torneos.find((x) => x.live_match.some((e) => e.id === entry.id));
     if (!t) return;
+    const court = canchaPorDefecto(t, r.court ?? null);
     try {
       if (entry.source === 'bracket') {
         await api.tournaments.updateBracket(t.id, entry.bracketMatchId, {
-          score1: r.score1, score2: r.score2, duration_seconds: null, court: r.court,
+          score1: r.score1, score2: r.score2, duration_seconds: null, court,
           sets_format: r.sets_format, sets: r.sets, liveId: entry.id,
         }, entry.cup ?? 'oro');
       } else {
         await api.matches.create({
           tournamentId: t.id, team1: entry.team1Ids, team2: entry.team2Ids,
           score1: r.score1, score2: r.score2, playedAt: localDateStr(), duration_seconds: null,
-          sets_format: r.sets_format, sets: r.sets, court: r.court, court_id: entry.courtId ?? null,
+          sets_format: r.sets_format, sets: r.sets, court, court_id: entry.courtId ?? courtIdDe(t, court) ?? null,
           scheduledId: entry.scheduledId ?? null, liveId: entry.id,
         });
       }
@@ -107,11 +108,12 @@ export default function LiveDock() {
   async function empezarSiguiente(t) {
     const n = t.next;
     if (!n) return;
+    const court = canchaPorDefecto(t, n.court ?? null);
     try {
       const res = await api.tournaments.liveStart(t.id, {
         team1Ids: n.team1, team2Ids: n.team2,
         team1Label: unir(n.names.slice(0, 2)), team2Label: unir(n.names.slice(2)),
-        court: n.court ?? null, courtId: courtIdDe(t, n.court) ?? null, scheduledId: n.id, setsFormat: 1,
+        court, courtId: courtIdDe(t, court) ?? null, scheduledId: n.id, setsFormat: 1,
       });
       reemplazar(t.id, res.live_match);
       setSel(res.entry?.id ?? null);

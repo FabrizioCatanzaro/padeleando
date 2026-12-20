@@ -1,6 +1,6 @@
 import { copaMinPairs } from './copa';
 import { FileText, CalendarClock, CircleCheckBig } from 'lucide-react';
-import { textoCancha, cortaCancha, numeroCancha } from './cancha';
+import { textoCancha, cortaCancha, numeroCancha, canchaUnica } from './cancha';
 
 export const uid = () => Math.random().toString(36).slice(2, 9);
 
@@ -469,6 +469,11 @@ export function tournamentCourts(tournament) {
   if (tournament.club_id && Number.isFinite(fromClub) && fromClub > 0) return fromClub;
   // Sin canchas del club, valen las que cargó el organizador en Gestión.
   return Number(tournament.number_of_courts ?? (tournament.club_id ? 0 : 1));
+}
+
+/** Cancha del partido o, si el torneo tiene una sola, esa. */
+export function canchaPorDefecto(tournament, court) {
+  return canchaUnica(court, tournamentCourts(tournament));
 }
 
 /** Canchas activas del club con nombre: [{ id, name }]. Vacío si el club no las cargó. */
