@@ -1,179 +1,230 @@
-import AdRail from '../shared/AdRail'
+import { Link } from 'react-router-dom'
+import { Documento, Lista } from './LegalParts'
 
-const LAST_UPDATED = '30 de abril de 2026'
+const VIGENCIA = '20 de diciembre de 2026'
 
-function Section({ title, children }) {
-  return (
-    <section className="mt-8 border-t border-border pt-8">
-      <h2 className="font-condensed font-bold text-[20px] text-white mb-3">{title}</h2>
-      <div className="space-y-3 text-[13px] text-content leading-relaxed">{children}</div>
-    </section>
-  )
-}
+const RESUMEN = [
+  'Jugar, inscribirte y ver resultados es gratis. Los planes pagos suman funciones.',
+  'Sos responsable de lo que cargás: nombres, resultados y fotos.',
+  'Cada organizador define su torneo: formato, reglas, precio y premios.',
+  'Cuando pagás una inscripción por la app, el pago va a la cuenta del organizador.',
+  'Si cambiamos algo importante de estos términos, te avisamos antes.',
+]
+
+const SECCIONES = [
+  {
+    id: 'servicio',
+    title: 'Qué es Padeleando',
+    body: (
+      <>
+        <p className="m-0">
+          Padeleando es una plataforma web para organizar y seguir torneos de pádel. Permite armar torneos en
+          formato Liga, Americano y Copa, cargar resultados en vivo, ver estadísticas, jugar amistosos,
+          inscribirse a torneos y reservar canchas en los clubes que lo ofrecen.
+        </p>
+        <p className="m-0">
+          Usar Padeleando es gratis. Algunas funciones requieren un plan pago. Al usar la plataforma aceptás
+          estos términos. Si no estás de acuerdo, no la uses.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'cuenta',
+    title: 'Tu cuenta',
+    body: (
+      <>
+        <p className="m-0">
+          Para inscribirte, organizar o sumar partidos a tu perfil necesitás una cuenta. Cargá datos reales y
+          mantenelos al día. Cuidá tu contraseña: sos responsable de lo que se haga con tu cuenta.
+        </p>
+        <p className="m-0">
+          Podés registrarte con email y contraseña, o con tu cuenta de Google. Con Google recibimos tu nombre y
+          tu email.
+        </p>
+        <p className="m-0">
+          Podemos suspender o eliminar una cuenta que incumpla estos términos, use la plataforma para algo
+          ilegal o cargue datos falsos.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'uso',
+    title: 'Uso aceptable',
+    body: (
+      <>
+        <p className="m-0">Al usar Padeleando te comprometés a no:</p>
+        <Lista items={[
+          'Usar la plataforma para fines ilegales.',
+          'Entrar a cuentas ajenas sin permiso.',
+          'Cargar contenido ofensivo, difamatorio o que infrinja derechos de otras personas.',
+          'Cargar resultados falsos o inscribir a alguien sin su consentimiento.',
+          'Sobrecargar o interferir con el funcionamiento del servicio.',
+          'Copiar, descompilar o intentar extraer el código de la plataforma.',
+        ]} />
+      </>
+    ),
+  },
+  {
+    id: 'contenido',
+    title: 'Lo que cargás',
+    body: (
+      <>
+        <p className="m-0">
+          Al cargar fotos, nombres, resultados u otro contenido, declarás que tenés derecho a hacerlo y que no
+          infringe derechos de otras personas. Podemos quitar contenido que incumpla estos términos sin aviso
+          previo.
+        </p>
+        <p className="m-0">
+          Los resultados de un torneo los cargan sus organizadores. Un amistoso cuenta en tu perfil cuando la
+          pareja rival confirma el resultado.
+        </p>
+        <p className="m-0">Las imágenes se guardan en Cloudinary, que tiene sus propias condiciones de uso.</p>
+      </>
+    ),
+  },
+  {
+    id: 'organizadores',
+    title: 'Organizadores y clubes',
+    body: (
+      <>
+        <p className="m-0">
+          Cada organizador define su torneo: formato, reglas, fechas, precio, premios y quién puede anotarse. El
+          organizador es responsable de llevarlo a cabo como lo anunció.
+        </p>
+        <p className="m-0">
+          Cada club define sus canchas, horarios y precios, y es responsable de las reservas que acepta.
+        </p>
+        <p className="m-0">
+          Padeleando ofrece la herramienta. No organiza los torneos ni administra los clubes, y no es parte del
+          acuerdo entre jugadores, organizadores y clubes.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'inscripciones',
+    title: 'Inscripciones y cobros por la app',
+    body: (
+      <>
+        <p className="m-0">
+          Un organizador puede cobrar la inscripción con Mercado Pago, usando su propia cuenta. El pago va a la
+          cuenta del organizador. Según el torneo, el jugador paga el total, una seña o paga en el club.
+        </p>
+        <p className="m-0">
+          Una inscripción sin pagar vence a los 30 minutos y libera el lugar.
+        </p>
+        <p className="m-0">
+          Si el organizador rechaza tu inscripción, cancela las inscripciones del torneo o no queda lugar, se te
+          devuelve todo lo que pagaste por la app. Si cancelás vos antes de que cierre la inscripción, también,
+          salvo que el torneo indique que la seña no se devuelve. Ese aviso se muestra antes de pagar.
+        </p>
+        <p className="m-0">
+          Padeleando cobra al organizador una comisión por cada inscripción pagada por la app. El organizador ve
+          el monto antes de activar el cobro y la paga cuando cierra la inscripción. Una comisión impaga a los 7
+          días impide crear torneos nuevos hasta pagarla.
+        </p>
+        <p className="m-0">Padeleando no guarda datos de tarjetas.</p>
+      </>
+    ),
+  },
+  {
+    id: 'planes',
+    title: 'Planes pagos',
+    body: (
+      <>
+        <p className="m-0">
+          Los planes pagos suman funciones según tu rol: jugador, organizador o club. Se cobran con Mercado
+          Pago. Los precios y las funciones pueden cambiar, con aviso previo a quienes estén suscriptos.
+        </p>
+        <p className="m-0">
+          Si dejás de pagar, no se borra ni se oculta nada de lo que creaste. Sólo no podés crear más de lo que
+          permite el plan gratis.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'propiedad',
+    title: 'Propiedad intelectual',
+    body: (
+      <p className="m-0">
+        El diseño, el código, el logo y los textos de Padeleando son de Padeleando o de sus licenciantes, y están
+        protegidos por las leyes de propiedad intelectual. No se pueden reproducir ni usar sin autorización.
+      </p>
+    ),
+  },
+  {
+    id: 'disponibilidad',
+    title: 'Disponibilidad',
+    body: (
+      <p className="m-0">
+        Buscamos que el servicio funcione siempre, pero no lo garantizamos. Puede interrumpirse por
+        mantenimiento, actualizaciones, fallas técnicas o causas fuera de nuestro control.
+      </p>
+    ),
+  },
+  {
+    id: 'responsabilidad',
+    title: 'Limitación de responsabilidad',
+    body: (
+      <>
+        <p className="m-0">
+          En la máxima medida que permita la ley, Padeleando no responde por daños directos, indirectos o
+          consecuentes del uso del servicio, o de no poder usarlo.
+        </p>
+        <p className="m-0">
+          Padeleando no responde por el desarrollo de los torneos, los premios, las reservas ni los
+          desacuerdos entre usuarios, ni garantiza la exactitud del contenido que cargan.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'cambios',
+    title: 'Cambios en el servicio y en estos términos',
+    body: (
+      <>
+        <p className="m-0">Podemos modificar, suspender o discontinuar partes del servicio.</p>
+        <p className="m-0">
+          Podemos actualizar estos términos. La fecha de vigencia figura arriba. Si el cambio es importante, te
+          avisamos por email o con un aviso en la plataforma. Seguir usando Padeleando después del cambio implica
+          aceptarlo.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'ley',
+    title: 'Ley aplicable',
+    body: (
+      <p className="m-0">
+        Estos términos se rigen por las leyes de la República Argentina. Cualquier disputa se somete a los
+        tribunales ordinarios de la Ciudad Autónoma de Buenos Aires.
+      </p>
+    ),
+  },
+  {
+    id: 'contacto',
+    title: 'Contacto',
+    body: (
+      <p className="m-0">
+        Escribinos a <a href="mailto:soporte@padeleando.ar">soporte@padeleando.ar</a> o por los canales de la
+        página de <Link to="/contacto">contacto</Link>.
+      </p>
+    ),
+  },
+]
 
 export default function TermsView() {
   return (
-    <div className="bg-base text-content font-sans pb-16">
-      <div className="px-6 pt-6 pb-5 border-b border-border">
-        <p className="text-[11px] font-mono text-muted uppercase tracking-widest mb-1">Legal</p>
-        <h1 className="font-condensed font-bold text-[30px] text-white leading-tight">
-          Términos y Condiciones
-        </h1>
-        <p className="text-[12px] text-muted mt-1">
-          Última actualización: <span className="font-mono">{LAST_UPDATED}</span>
-        </p>
-      </div>
-
-      <AdRail className="xl:max-w-6xl xl:mx-auto xl:px-6">
-        <div className="max-w-2xl mx-auto px-6">
-          {/* Aviso de vigencia */}
-          <div className="mt-6 bg-surface border border-border-mid rounded-lg p-4">
-            <p className="text-[12px] text-muted leading-relaxed">
-              <span className="text-white font-semibold">Aviso importante:</span> Estos Términos y
-              Condiciones pueden ser actualizados en cualquier momento. Te notificaremos sobre cambios
-              significativos por correo electrónico o mediante un aviso visible en la plataforma.
-              El uso continuado del servicio después de la publicación de cambios implica tu aceptación
-              de los nuevos términos.
-            </p>
-          </div>
-
-          {/* Intro */}
-          <div className="mt-8">
-            <p className="text-[13px] text-content leading-relaxed">
-              Bienvenido a <span className="text-white font-semibold">Padeleando</span> ("la Plataforma",
-              "nosotros"). Al acceder o utilizar nuestros servicios, aceptás estos Términos y Condiciones
-              en su totalidad. Si no estás de acuerdo con alguna parte, no podés usar el servicio.
-            </p>
-          </div>
-
-          <Section title="1. Descripción del servicio">
-            <p>
-              Padeleando es una plataforma web para la gestión de torneos de pádel. Permite crear y
-              administrar torneos en formato Liga y Americano, registrar resultados, visualizar
-              estadísticas y compartir torneos públicamente.
-            </p>
-            <p>
-              El acceso básico al servicio es gratuito. Ciertas funcionalidades adicionales pueden
-              estar disponibles exclusivamente para usuarios con suscripción Premium.
-            </p>
-          </Section>
-
-          <Section title="2. Registro y cuenta de usuario">
-            <p>
-              Para acceder a funcionalidades que requieren autenticación, debés crear una cuenta
-              proporcionando información veraz, completa y actualizada. Sos responsable de mantener la
-              confidencialidad de tus credenciales y de toda la actividad que ocurra bajo tu cuenta.
-            </p>
-            <p>
-              Podés registrarte mediante correo electrónico y contraseña, o a través de tu cuenta de
-              Google (OAuth 2.0). Al usar Google OAuth, autorizás a Padeleando a recibir tu nombre
-              y dirección de correo electrónico de Google.
-            </p>
-            <p>
-              Nos reservamos el derecho de suspender o eliminar cuentas que violen estos términos,
-              usen el servicio para actividades ilegales o proporcionen información falsa.
-            </p>
-          </Section>
-
-          <Section title="3. Uso aceptable">
-            <p>Al usar Padeleando te comprometés a:</p>
-            <ul className="list-disc list-inside space-y-1 text-[13px] text-content pl-2">
-              <li>No usar el servicio para fines ilegales o no autorizados.</li>
-              <li>No intentar acceder a cuentas de terceros sin autorización.</li>
-              <li>No cargar contenido ofensivo, difamatorio o que infrinja derechos de terceros.</li>
-              <li>No realizar acciones que sobrecarguen o interfieran con la infraestructura del servicio.</li>
-              <li>No revertir, descompilar o intentar extraer el código fuente de la Plataforma.</li>
-            </ul>
-          </Section>
-
-          <Section title="4. Contenido del usuario">
-            <p>
-              Al cargar fotos, nombres u otro contenido a la Plataforma, declarás que tenés los derechos
-              necesarios para hacerlo y que dicho contenido no infringe derechos de terceros.
-            </p>
-            <p>
-              Padeleando se reserva el derecho de eliminar contenido que viole estos términos, sin
-              necesidad de notificación previa.
-            </p>
-            <p>
-              Las imágenes cargadas son almacenadas en Cloudinary bajo sus propias políticas de uso.
-              Al cargar imágenes aceptás también sus términos de servicio.
-            </p>
-          </Section>
-
-          <Section title="5. Suscripción Premium">
-            <p>
-              Padeleando puede ofrecer planes de suscripción paga ("Premium") que desbloquean
-              funcionalidades adicionales. Los precios, condiciones y funciones incluidas pueden
-              cambiar en cualquier momento, con previo aviso a los suscriptores activos.
-            </p>
-            <p>
-              Los pagos son procesados por terceros (actualmente Mercado Pago). Padeleando no almacena
-              datos de tarjetas de crédito ni información de pago sensible. La política de reembolsos
-              estará detallada en el proceso de compra correspondiente.
-            </p>
-          </Section>
-
-          <Section title="6. Propiedad intelectual">
-            <p>
-              Todo el contenido de la Plataforma (diseño, código, logotipos, textos, funcionalidades)
-              es propiedad de Padeleando o sus licenciantes y está protegido por las leyes aplicables
-              de propiedad intelectual. Queda prohibida su reproducción o uso no autorizado.
-            </p>
-          </Section>
-
-          <Section title="7. Disponibilidad del servicio">
-            <p>
-              Nos esforzamos por mantener el servicio disponible de forma continua, pero no garantizamos
-              una disponibilidad ininterrumpida. El servicio puede interrumpirse por mantenimiento,
-              actualizaciones, fallas técnicas o causas fuera de nuestro control.
-            </p>
-          </Section>
-
-          <Section title="8. Limitación de responsabilidad">
-            <p>
-              En la máxima medida permitida por la ley aplicable, Padeleando no será responsable por
-              daños directos, indirectos, incidentales o consecuentes derivados del uso o la
-              imposibilidad de uso del servicio.
-            </p>
-            <p>
-              Padeleando no garantiza la exactitud, completitud o utilidad de ningún contenido generado
-              por los usuarios dentro de la Plataforma.
-            </p>
-          </Section>
-
-          <Section title="9. Modificaciones al servicio y a estos términos">
-            <p>
-              Nos reservamos el derecho de modificar, suspender o discontinuar cualquier parte del
-              servicio en cualquier momento, con o sin previo aviso.
-            </p>
-            <p>
-              Estos Términos y Condiciones pueden ser actualizados periódicamente. La fecha de última
-              actualización siempre estará visible al comienzo de este documento. El uso continuado de
-              la Plataforma después de cualquier modificación implica la aceptación de los nuevos
-              términos.
-            </p>
-          </Section>
-
-          <Section title="10. Ley aplicable y jurisdicción">
-            <p>
-              Estos términos se rigen por las leyes de la República Argentina. Cualquier disputa
-              derivada del uso del servicio será sometida a la jurisdicción de los tribunales ordinarios
-              de la Ciudad Autónoma de Buenos Aires, renunciando las partes a cualquier otro fuero
-              que pudiera corresponderles.
-            </p>
-          </Section>
-
-          <Section title="11. Contacto">
-            <p>
-              Para consultas sobre estos Términos y Condiciones podés escribirnos a{' '}
-              <a href="mailto:soporte@padeleando.ar" className="text-brand hover:underline">
-                soporte@padeleando.ar
-              </a>.
-            </p>
-          </Section>
-        </div>
-      </AdRail>
-    </div>
+    <Documento
+      title="Términos y condiciones"
+      vigencia={VIGENCIA}
+      bajada="Las reglas para usar Padeleando: tu cuenta, lo que cargás, las inscripciones y los pagos."
+      resumen={RESUMEN}
+      secciones={SECCIONES}
+    />
   )
 }

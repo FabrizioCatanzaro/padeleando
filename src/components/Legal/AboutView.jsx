@@ -1,120 +1,80 @@
-import { Trophy, Users, BarChart2, Share2 } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Building2, ClipboardList, UserRound } from 'lucide-react'
 import AdRail from '../shared/AdRail'
+import { LegalHeader } from './LegalParts'
 
-const features = [
+const ROLES = [
   {
-    icon: Trophy,
-    title: 'Torneos a tu medida',
-    desc: 'Liga o Americano, parejas fijas o jugadores libres. Vos decidís el formato y nosotros nos encargamos de los cálculos.',
+    icon: UserRound,
+    rol: 'Jugadores',
+    texto: 'Inscribite a torneos y pagá desde la app. Seguí los resultados en vivo. Jugá amistosos y sumá cada partido a tu perfil, con tus estadísticas, rachas y compañeros.',
   },
   {
-    icon: Users,
-    title: 'Comunidad conectada',
-    desc: 'Invitá jugadores con un link, seguí a tus compañeros habituales y llevá el registro de tus partidos a lo largo del tiempo.',
+    icon: ClipboardList,
+    rol: 'Organizadores',
+    texto: 'Armá ligas, americanos y copas. Cargá los resultados en vivo y la tabla se arma sola. Cobrá las inscripciones con Mercado Pago y compartí cada torneo con un link.',
   },
   {
-    icon: BarChart2,
-    title: 'Estadísticas reales',
-    desc: 'Porcentaje de victorias, racha actual, diferencial de puntos, compañeros frecuentes y mucho más en tu perfil público.',
-  },
-  {
-    icon: Share2,
-    title: 'Compartí en un click',
-    desc: 'Cada torneo tiene un link de solo lectura. Cualquier persona puede seguir los resultados en vivo sin necesidad de cuenta.',
+    icon: Building2,
+    rol: 'Clubes',
+    texto: 'Mostrá tus canchas, servicios y horarios. Recibí reservas y seguí los torneos que se juegan en tu club.',
   },
 ]
 
+const BTN = 'inline-flex items-center justify-center h-11 px-5 rounded-lg font-sans font-bold text-[14px] no-underline transition focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2'
+
 export default function AboutView() {
   return (
-    <div className="bg-base text-content font-sans pb-16">
-      <div className="px-6 pt-6 pb-5 border-b border-border">
-        <p className="text-[11px] font-mono text-muted uppercase tracking-widest mb-1">Nosotros</p>
-        <h1 className="font-condensed font-bold text-[30px] text-white leading-tight">
-          Sobre Padeleando
-        </h1>
-        <p className="text-[12px] text-muted mt-1">
-          Tu compañero ideal de Padel.
-        </p>
-      </div>
+    <div className="bg-base text-content font-sans pb-16 min-h-screen">
+      <LegalHeader title="Sobre Padeleando">
+        Una plataforma para jugar, organizar y seguir torneos de pádel.
+      </LegalHeader>
 
-      <AdRail className="xl:max-w-6xl xl:mx-auto xl:px-6">
-        <div className="max-w-2xl mx-auto px-6">
-          {/* Intro */}
-          <div className="mt-8 space-y-4">
-            <p className="text-[14px] text-content leading-relaxed">
-              <span className="text-white font-semibold">Padeleando</span> nació de una necesidad concreta:
-              organizar torneos de pádel sin hojas de Excel, partidos en cuadernillos, grupos de WhatsApp interminables
-              ni aplicaciones genéricas que no entienden el deporte.
-            </p>
-            <p className="text-[14px] text-content leading-relaxed">
-              Es una plataforma pensada para jugadores amateurs y organizadores de clubes que quieren
-              gestionar sus torneos de forma simple, rápida y sin costo. Desde un celular, en la cancha,
-              entre partido y partido.
-            </p>
-          </div>
+      <AdRail className="px-6 pt-9 xl:max-w-6xl xl:mx-auto">
+        <article className="max-w-[68ch]">
+          <p className="m-0 font-condensed font-bold text-[22px] sm:text-[26px] text-white leading-[1.3]">
+            Padeleando nació para que organizar un torneo de pádel no dependa de una planilla, un cuaderno y un
+            grupo de WhatsApp.
+          </p>
+          <p className="m-0 mt-5 text-[16px] text-content leading-[1.7]">
+            Está pensada para jugadores amateurs, organizadores y clubes que quieren llevar sus torneos de forma
+            simple. Todo se hace desde el celular, en la cancha, entre partido y partido.
+          </p>
 
-          {/* Features */}
-          <div className="mt-10 grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {features.map((feat) => {
-              const Icon = feat.icon
-              return (
-                <div key={feat.title} className="bg-surface border border-border-mid rounded-lg p-5">
-                  <div className="flex items-center gap-2 mb-2">
-                    <Icon size={16} className="text-brand" />
-                    <span className="text-[13px] font-semibold text-white">{feat.title}</span>
+          <section aria-labelledby="que-podes-hacer" className="mt-12">
+            <h2 id="que-podes-hacer" className="m-0 font-condensed font-bold text-[20px] text-white">
+              Qué podés hacer
+            </h2>
+            <dl className="m-0 mt-4 border-t border-border">
+              {ROLES.map((r) => {
+                const Icon = r.icon
+                return (
+                  <div key={r.rol} className="grid gap-2 py-5 border-b border-border sm:grid-cols-[170px_minmax(0,1fr)] sm:gap-6">
+                    <dt className="flex items-center gap-2.5 self-start font-sans font-semibold text-[15px] text-white">
+                      <Icon size={18} aria-hidden="true" className="text-brand shrink-0" />
+                      {r.rol}
+                    </dt>
+                    <dd className="m-0 text-[15px] text-content leading-relaxed">{r.texto}</dd>
                   </div>
-                  <p className="text-[12px] text-muted leading-relaxed">{feat.desc}</p>
-                </div>
-              )
-            })}
-          </div>
+                )
+              })}
+            </dl>
+          </section>
 
-          {/* Stack */}
-          {/* <div className="mt-10 border-t border-border pt-8">
-            <h2 className="font-condensed font-bold text-[20px] text-white mb-4">Tecnología</h2>
-            <p className="text-[13px] text-content leading-relaxed mb-4">
-              Padeleando está construida con tecnologías modernas y pensada para escalar:
+          <section aria-labelledby="quien-la-hace" className="mt-12">
+            <h2 id="quien-la-hace" className="m-0 font-condensed font-bold text-[20px] text-white">
+              Quién la hace
+            </h2>
+            <p className="m-0 mt-3 text-[15px] text-content leading-[1.7]">
+              Padeleando se desarrolla y se mantiene a pulmón, para devolverle algo a la comunidad del pádel, que
+              tanto me dio. Si tenés una idea, encontraste un error o querés saludar, escribime.
             </p>
-            <ul className="space-y-2 text-[13px] text-content">
-              {[
-                ['Frontend', 'React 19 + Vite + Tailwind CSS'],
-                ['Backend', 'Node.js + Express'],
-                ['Base de datos', 'PostgreSQL serverless (Neon)'],
-                ['Imágenes', 'Cloudinary'],
-                ['Deployment', 'Vercel (frontend) + Render (API)'],
-              ].map(([label, value]) => (
-                <li key={label} className="flex gap-2">
-                  <span className="text-muted w-28 shrink-0">{label}</span>
-                  <span className="font-mono text-[12px]">{value}</span>
-                </li>
-              ))}
-            </ul>
-          </div> */}
-
-          {/* Author */}
-          <div className="mt-10 border-t border-border pt-8">
-            <h2 className="font-condensed font-bold text-[20px] text-white mb-3">El equipo</h2>
-            <p className="text-[13px] text-content leading-relaxed">
-              Padeleando es desarrollada y mantenida a pulmón, por el simple hecho de ayudar a la comunidad
-              del padel que tanto me ha dado.
-              {' '}
-              {/* <a
-                href="https://www.linkedin.com/in/luciano-fabrizio-catanzaro-pfahler/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-brand hover:underline"
-              >
-                Fabrizio Catanzaro
-              </a> */}
-              Si tenés ideas, reportes de errores
-              o simplemente querés decir hola, pasate por la{' '}
-              <a href="/contacto" className="text-brand hover:underline">
-                página de contacto
-              </a>
-              .
-            </p>
-          </div>
-        </div>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link to="/contacto" className={`${BTN} bg-brand text-base hover:brightness-105`}>Escribinos</Link>
+              <Link to="/ayuda" className={`${BTN} border border-border-strong text-content hover:border-content hover:text-white`}>Ver la ayuda</Link>
+            </div>
+          </section>
+        </article>
       </AdRail>
     </div>
   )
