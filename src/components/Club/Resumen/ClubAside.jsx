@@ -7,6 +7,7 @@ import { missingFields } from '../../../utils/clubPage'
 import { AMENITY_ICON } from '../amenityIcons'
 import PlayerAvatar from '../../shared/PlayerAvatar'
 import AdBanner from '../../shared/AdBanner'
+import MercadoPagoLogo from '../../shared/MercadoPagoLogo'
 
 const SOCIAL_ICON = { instagram: Instagram, facebook: Facebook, website: Globe }
 
@@ -129,7 +130,7 @@ export default function ClubAside({ club, grid, maps, admin, canManage, onPedir,
         <Box id="club-mp" title="Cobros">
           {club.mp_connected ? (
             <div className="flex items-center justify-between gap-3">
-              <span className="flex items-center gap-2 text-sm text-white"><Link2 size={15} className="text-brand" /> Mercado Pago vinculado</span>
+              <span className="flex items-center gap-2.5 text-[13px] text-white"><MercadoPagoLogo /> Vinculado</span>
               <button type="button" onClick={onDesconectarMp}
                 className="inline-flex items-center gap-1.5 text-[12px] text-secondary hover:text-danger bg-transparent border-0 p-0 cursor-pointer">
                 <Link2Off size={13} /> Desvincular
@@ -137,6 +138,7 @@ export default function ClubAside({ club, grid, maps, admin, canManage, onPedir,
             </div>
           ) : club.can_collect_online ? (
             <>
+              <MercadoPagoLogo className="mb-2.5" />
               <p className="m-0 mb-2.5 text-[13px] text-secondary leading-relaxed">Vinculá tu Mercado Pago para cobrar las reservas online: se confirman solas cuando el jugador paga.</p>
               <button type="button" onClick={onConectarMp}
                 className="inline-flex items-center gap-2 bg-brand text-base border-0 px-3.5 py-2 rounded-lg text-[13px] font-bold cursor-pointer">
@@ -145,6 +147,7 @@ export default function ClubAside({ club, grid, maps, admin, canManage, onPedir,
             </>
           ) : (
             <>
+              <MercadoPagoLogo className="mb-2.5" />
               <p className="m-0 mb-2.5 text-[13px] text-secondary leading-relaxed">Con el plan Club vinculás Mercado Pago y cobrás las reservas online.</p>
               <button type="button" onClick={onPedirPremiumMp}
                 className="inline-flex items-center gap-2 bg-transparent border border-border-strong text-content px-3 py-1.5 rounded-lg text-[13px] font-bold cursor-pointer hover:text-white">

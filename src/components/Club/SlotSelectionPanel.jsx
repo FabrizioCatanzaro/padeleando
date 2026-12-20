@@ -3,6 +3,7 @@ import { slotRange, shortDayLabel, DAYS, dayGridIndex } from './scheduleGrid'
 import { maxConsecutiveFree } from './bookingAvailability'
 import { computeTotalPrice } from './pricing'
 import { formatMoney } from '../../utils/money'
+import { PagasConMercadoPago } from '../shared/MercadoPagoLogo'
 
 const duration = (min) => {
   const h = Math.floor(min / 60), m = min % 60
@@ -59,10 +60,11 @@ export default function SlotSelectionPanel({
         className="w-full min-h-[46px] border-0 rounded-[11px] bg-brand text-base font-sans font-bold text-[15px] cursor-pointer">
         {canManage ? 'Marcar como reservado' : online ? 'Reservar y pagar' : 'Pedir el turno'}
       </button>
+      {!canManage && online && <PagasConMercadoPago />}
       {!canManage && (
         <p className="m-0 text-[12px] text-secondary leading-relaxed">
           {online
-            ? 'Pagás con Mercado Pago. El turno queda tuyo cuando se acredita el pago.'
+            ? 'El turno queda tuyo cuando se acredita el pago.'
             : 'El club confirma tu pedido y te avisamos.'}
         </p>
       )}
