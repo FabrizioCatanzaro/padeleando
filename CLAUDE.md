@@ -8,6 +8,7 @@ PADELEANDO is a full-stack web app for managing padel tennis tournaments. It sup
 
 ## Current Status (updated 2026-12-03)
 
+- **In progress: Ayuda** — branch `feat/ayuda` (front only). The footer keeps only the logo, "© year Padeleando" and the version; its links moved to `/ayuda`, which replaces the tutorial with screenshots and the old FAQ (see [Ayuda](#ayuda)).
 - **In progress: Editar categoría** — branch `feat/categoria-editar` (front only, no API change). The category edit moved to its own page, `/cat/:id/editar`, and every on/off setting uses one switch (see [Editar categoría](#editar-categoría)).
 - **In progress: Vista del torneo** — branch `feat/torneo-vista` (both repos). The seven stages done: live match on the server, the match number on every card, live scoring inside the tournament, the new header, the live bar, the Info/Resumen tabs, and the real test with performance (CLS 0 on the tournament, the public view and Inicio) (see [Número de partido](#número-de-partido) and [En vivo](#en-vivo)). Plan: Project doc `claude/torneo-vista-plan.md`. Mockups: https://claude.ai/artifact/PV5BG3fPkNN1TXBDZyN9We
 - **In progress: Perfil de club** — branch `feat/club-perfil` (both repos), the six stages committed, pending the real test. Resumen · Reservar · Fotos · Gestión, `/club/:id/torneos`, `/club/:id/editar`, gallery, follow, floor color per court and opening hours past midnight (see [Perfil de club](#perfil-de-club)). Mockup: https://claude.ai/artifact/M7X6TF6Pdi8pCbkXiYND9m
@@ -261,8 +262,8 @@ Rules that keep the three from drifting:
 - `<main>` is `min-h-screen`, so the footer never shows on the first screen while a page loads: before, it showed and then jumped down, 0.03–0.23 CLS on every mobile page.
 - On mobile the Layout adds `pb-[calc(104px+env(safe-area-inset-bottom))]`. Anything fixed to the bottom (sticky bars, `InstallPrompt`) must sit above the bar with the same offset. `GroupView` and `TournamentPage` show their own tabs at the top for this reason.
 - Ads: `AdBanner` keeps the real proportion of the originals (2304:1856, 300×242 at 300 px): Cloudinary `c_limit` with a 300/600/900 `srcset` and `object-contain`, so a banner is never cropped; one in another proportion gets bars. It mounts only the active image and the next one, starts on a random banner, rotates every 7 s only while on screen and stays still with `prefers-reduced-motion`. The images live in Cloudinary under `ads/`, and every banner links to `publicidad@padeleando.ar`.
-- **Where ads go.** From 1280 px, a 300 px right column. `AdRail` wraps the content below the page's header and tabs: Partidos, Torneos › Explorar and Mis torneos, Padeleros › Organizadores and Clubes, Notificaciones, FAQ and the legal pages, plus the wide pages (category, tournament and `/view`, profile), whose hero and tabs stay full width. Inicio, Organizar, Jugadores, the club's Resumen and `/club/:id/torneos` have their own right column with the ad at the bottom; the club's Reservar tab shows the banner at the end, at every width, so the grid gets the full width; `FriendlyDetail` puts it at the foot of its 320 px column. The Layout has no ad column.
-- Below 1280 px, `AdInline` shows the banner centered at 300 px at the end of the content, before the footer: Inicio, Torneos, Partidos, Padeleros › Organizadores and Clubes, category, tournament (only when the viewer can't manage it, so `/view` and players), profile, club and FAQ. Not in Notificaciones, nor in a tournament you manage. Never a fixed bar: the bottom nav owns the bottom edge.
+- **Where ads go.** From 1280 px, a 300 px right column. `AdRail` wraps the content below the page's header and tabs: Partidos, Torneos › Explorar and Mis torneos, Padeleros › Organizadores and Clubes, Notificaciones and the legal pages, plus the wide pages (category, tournament and `/view`, profile), whose hero and tabs stay full width. Inicio, Organizar, Jugadores, Ayuda, the club's Resumen and `/club/:id/torneos` have their own right column with the ad at the bottom; the club's Reservar tab shows the banner at the end, at every width, so the grid gets the full width; `FriendlyDetail` puts it at the foot of its 320 px column. The Layout has no ad column.
+- Below 1280 px, `AdInline` shows the banner centered at 300 px at the end of the content, before the footer: Inicio, Torneos, Partidos, Padeleros › Organizadores and Clubes, category, tournament (only when the viewer can't manage it, so `/view` and players), profile, club and Ayuda. Not in Notificaciones, nor in a tournament you manage. Never a fixed bar: the bottom nav owns the bottom edge.
 - No ads on full-screen forms (`HIDE_BOTTOM_NAV`), Setup, `/nivel`, login and register, admin, subscription or TV mode.
 - Put `AdInline` inside the view, after its data arrived: content loading above it would push it down and count as CLS. Wide content inside `AdRail` must scroll inside its column (the bracket uses `xl:overflow-x-auto`): at 1280 px with a session the central column is about 630 px.
 - Counters come from one request: `useSummary()` is a shared store over `GET /me/summary`, refreshed on route change and on tab focus (15 s apart at most). Call `refreshSummary()` after an action that changes a pending count. No module asks for its counters separately.
@@ -319,6 +320,17 @@ Rules that keep the three from drifting:
 - Google Identity loads from `utils/googleIdentity.js` (`renderGoogleButton`), shared by login and Seguridad. Connecting may use another Google email; disconnecting needs a password.
 - Registration prefills the WhatsApp visibility from `user.whatsapp_public`.
 
+### Ayuda
+
+- `/ayuda` (`Ayuda/AyudaView.jsx`): the FAQ grouped in Jugar, Organizar and Cuenta y planes, the contact card (WhatsApp and email) and the links that lived in the footer (Sobre nosotros, Contacto, Términos, Privacidad, Invitar amigos). The questions live in `Ayuda/ayudaFaq.js`.
+- `/ayuda#<id>` opens and scrolls to that question. Several can stay open.
+- The tutorial with screenshots is gone: the app had changed too much since they were taken. Its images are still in Cloudinary (`PAD-tutoriales/`). Help videos on YouTube will go here later.
+- The footer carries no links: everything it linked to is in Ayuda, which the avatar menu opens.
+- When a feature changes, check whether a question in `ayudaFaq.js` stops being true.
+- Sobre nosotros, Contacto, Términos and Privacidad share `Legal/LegalParts.jsx`: `LegalHeader` (back to Ayuda, title, one line) and, for the two legal texts, `Documento` (date in force, "En pocas palabras" summary, numbered sections with an index that follows the scroll from 1280 px and a collapsible one below, ad under the index). `Tabla` stacks its rows below 640 px.
+- `/privacidad#derechos` and any section id open at that section. Update `VIGENCIA` when a legal text changes.
+- The privacy table of who sees each field must match the `VisTag` of `/perfil/editar` and the API's `publicProfileFields` and ficha rules.
+
 ### Cobro online
 
 - The owner links Mercado Pago with `shared/MercadoPagoCard.jsx` (state, account email, link, change, unlink). It shows in Torneos › Cobros and in the tournament's Gestión, always visible and outside the collapsed sections; co-organizers see the state only. `connectMercadoPago(back)` returns to the page it left, with `?mp=connected|error`. The avatar menu has "Cobros", and Inscripciones and "Antes de arrancar" show the state in one line.
@@ -362,7 +374,7 @@ Rules that keep the three from drifting:
 - Protected routes use the `<PrivateRoute>` component wrapper in `App.jsx`.
 - Admin-only routes use `<AdminRoute>` (checks `user.role === 'admin'`).
 - Group/tournament URLs use the `/cat/` prefix (e.g. `/cat/:groupId/torneo/:tournamentId`).
-- Public routes include: `/`, `/partidos`, `/torneos`, `/torneos/calendario`, `/padeleros/*`, `/login`, `/register`, `/u/:username`, `/view/:id` (old `/readonly/:id` redirects here), `/tutorial`, `/cat/:groupId`, `/verify-email/:token`, `/reset-password/:token`, `/invitacion/:token`.
+- Public routes include: `/`, `/partidos`, `/torneos`, `/torneos/calendario`, `/padeleros/*`, `/login`, `/register`, `/u/:username`, `/view/:id` (old `/readonly/:id` redirects here), `/ayuda` (old `/faq` and `/tutorial` redirect here), `/cat/:groupId`, `/verify-email/:token`, `/reset-password/:token`, `/invitacion/:token`.
 
 ### Permissions & Co-organizers
 - A category (`groups`) has one **owner** (`groups.user_id`) plus zero or more **co-organizers** (`group_collaborators`). A tournament/jornada has no owner of its own — it inherits from its category.
