@@ -311,8 +311,9 @@ export const api = {
   // Inscripción a torneos (routes/registrations.js del back).
   payments: {
     mp:         () => req('GET',    '/payments/mp'),
-    connect:    () => req('GET',    '/payments/mp/connect'),
+    connect:    (back) => req('GET', `/payments/mp/connect${back ? `?back=${encodeURIComponent(back)}` : ''}`),
     disconnect: () => req('DELETE', '/payments/mp/connect'),
+    summary:    () => req('GET',    '/payments/summary'),
     settlements: () => req('GET',   '/payments/settlements'),
     settlementCheckout: (id) => req('POST', `/payments/settlements/${id}/checkout`),
   },
@@ -324,6 +325,7 @@ export const api = {
     datos:  (id, body)      => req('PATCH', `/registrations/${id}/availability`, body),
     mineAll: ()             => req('GET',   '/registrations/mine'),
     cancel: (id)            => req('POST',  `/registrations/${id}/cancel`),
+    checkout: (id)          => req('POST',  `/registrations/${id}/checkout`),
     list:   (tournamentId)  => req('GET',   `/registrations/tournament/${tournamentId}`),
     decide: (id, action, reason) => req('PATCH', `/registrations/${id}`, { action, reason }),
     paid:   (id, paid)      => req('PATCH', `/registrations/${id}/paid`, { paid }),

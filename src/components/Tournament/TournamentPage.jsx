@@ -239,6 +239,14 @@ export default function TournamentPage({
     });
   }
 
+  // Para el que no organiza: en la tarjeta del encabezado hasta que el torneo arranca, después en una fila debajo.
+  const inscripcionArriba = !puedeGestionar && !arranco && !terminado;
+  const tarjetaInscripcion = (
+    <RegistrationCard tournament={tournament} groupName={groupName} signup={signup} franja={!inscripcionArriba} onEstado={setMiInscripcion} />
+  );
+  const cobroTxt = !(Number(signup.price) > 0) ? null
+    : !tournament.owner_mp_connected ? 'Mercado Pago sin vincular'
+      : tournament.signup_online ? 'cobra por la app' : 'sin cobro por la app';
   const irATab = (id) => { setTvMode(false); setTab(id); };
   // Canchas ahora en una cancha libre: abre un partido nuevo en esa cancha.
   const cargarEnCancha = (court) => {
@@ -262,7 +270,8 @@ export default function TournamentPage({
         scheduledCount={scheduled.length}
         statusMeta={statusMeta}
         draft={draftText}
-        miEstado={miEstadoDe(miInscripcion)}
+        miEstado={inscripcionArriba && miInscripcion?.status ? null : miEstadoDe(miInscripcion)}
+        inscripcion={inscripcionArriba ? tarjetaInscripcion : null}
         myIds={[...idsDelUsuario(tournament, user?.username)]}
         isPairs={isPairs}
         signup={signup}
@@ -276,7 +285,6 @@ export default function TournamentPage({
         onTab={irATab}
         pendientes={pendientes}
         vivo={canEditMatches ? acciones?.vivo : null}
-        onInscribirme={() => document.getElementById('inscripcion')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
         onFotos={() => document.getElementById('fotos')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
       />
 
@@ -318,15 +326,9 @@ export default function TournamentPage({
         </div>
       )}
 
-      {/* Inscripción: el que no organiza se inscribe desde acá. La tarjeta
-          trae su propio estado; sin inscripción abierta no muestra nada. */}
       {esCopa && <PremiosCard tournament={tournament} />}
 
-      {puedeGestionar ? null : (
-        <div id="inscripcion" className="scroll-mt-4">
-          <RegistrationCard tournament={tournament} groupName={groupName} signup={signup} onEstado={setMiInscripcion} />
-        </div>
-      )}
+      {!puedeGestionar && !inscripcionArriba && tarjetaInscripcion}
       {espectador?.joinBanner}
       {espectador && enJuegoAhora && <LiveTicker tournament={tournament} isAmericano={esAmericano} />}
 
@@ -359,7 +361,7 @@ export default function TournamentPage({
             { id: 'creado', titulo: 'Torneo creado', detalle: [esAmericano ? 'Americano' : esCopa ? 'Copa' : 'Liga', tournament.club_name].filter(Boolean).join(' · '), hecho: true },
             {
               id: 'insc', titulo: signup.open ? 'Inscripción abierta' : 'Inscripción',
-              detalle: pendientes > 0 ? `${pendientes} para aprobar` : signup.open ? 'Recibiendo inscripciones' : 'Cerrada: cargás vos el plantel',
+              detalle: pendientes > 0 ? `${pendientes} para aprobar` : signup.open ? ['Recibiendo inscripciones', cobroTxt].filter(Boolean).join(' · ') : 'Cerrada: cargás vos el plantel',
               hecho: pendientes === 0,
               accion: { label: pendientes > 0 ? 'Revisar' : 'Configurar', fn: () => irATab(pendientes > 0 ? 'registrations' : 'management') },
             },
@@ -383,8 +385,7 @@ export default function TournamentPage({
           )}
 
           {activeTab === 'info' && (
-            <InfoTab tournament={tournament} signup={signup} owner={owner}
-              onInscribirme={() => document.getElementById('inscripcion')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />
+            <InfoTab tournament={tournament} signup={signup} owner={owner} />
           )}
 
           {activeTab === 'standings' && (copaZonas ? (
@@ -501,7 +502,9 @@ export default function TournamentPage({
               onTournamentChanged={acciones?.onRefresh}
               onAddPair={acciones?.onAddPair}
               onConfigure={() => irATab('management')}
+              onCobros={() => { irATab('management'); setTimeout(() => document.getElementById('cobros')?.scrollIntoView({ block: 'center' }), 50); }}
               onPendingCount={setPendientes}
+              onShare={() => setShareOpen(true)}
             />
           )}
 

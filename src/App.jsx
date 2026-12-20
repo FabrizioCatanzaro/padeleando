@@ -159,6 +159,7 @@ export default function App() {
         <Route path="/torneos/calendario"                        element={<Titled title="Calendario de torneos"><TorneosView tab="calendario" /></Titled>} />
         <Route path="/torneos/mios"                              element={<PrivateRoute><Titled title="Mis torneos"><TorneosView tab="mios" /></Titled></PrivateRoute>} />
         <Route path="/torneos/organizar"                         element={<PrivateRoute><Titled title="Organizar"><TorneosView tab="organizar" /></Titled></PrivateRoute>} />
+        <Route path="/torneos/cobros"                            element={<PrivateRoute><Titled title="Cobros"><TorneosView tab="cobros" /></Titled></PrivateRoute>} />
         <Route path="/padeleros"                                 element={<Navigate to="/padeleros/jugadores" replace />} />
         <Route path="/padeleros/jugadores"                       element={<Titled title="Jugadores"><PadelerosView tab="jugadores" /></Titled>} />
         <Route path="/padeleros/organizadores"                   element={<Titled title="Organizadores"><PadelerosView tab="organizadores" /></Titled>} />

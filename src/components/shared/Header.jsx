@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate, useLocation, Link } from 'react-router-dom'
-import { User, CircleHelp, Bell, Search, Download, Volume2, VolumeX, UserPlus, Check, LayoutGrid, CreditCard, Shield, LogOut, Building2, AlarmClock } from 'lucide-react'
+import { User, CircleHelp, Bell, Search, Download, Volume2, VolumeX, UserPlus, Check, LayoutGrid, CreditCard, Shield, LogOut, Building2, AlarmClock, Wallet } from 'lucide-react'
 import { useAuth } from '../../context/useAuth'
 import { usePwaInstall } from '../../hooks/usePwaInstall'
 import useHideOnScroll from '../../hooks/useHideOnScroll'
@@ -13,7 +13,7 @@ import logoTxtUrl from '../../assets/padeleando-txt.webp'
 import PlayerAvatar from './PlayerAvatar'
 import { useAlerts } from '../../context/useAlerts'
 import { playTone, TONES } from '../../utils/sound'
-import { notifTitle, notifSummary, registrationText, registrationHref, isRegistrationNotif, torneoConCategoria, isFriendlyNotif, friendlyText, friendlyHref } from '../../utils/notifText'
+import { notifTitle, notifSummary, registrationText, registrationHref, isRegistrationNotif, torneoConCategoria, isFriendlyNotif, friendlyText, friendlyHref, isClaimNotif, claimText, claimHref } from '../../utils/notifText'
 import ShareAppModal from './ShareAppModal'
 import HeaderSearch from './HeaderSearch'
 import { useSummary } from '../../hooks/useSummary'
@@ -140,6 +140,7 @@ function NotifItemText({ n, onNavigate }) {
   if (n.type === 'booking_cancelled') return <>{n.body}</>;
   if (isRegistrationNotif(n)) return <>{registrationText(n)}</>;
   if (isFriendlyNotif(n)) return <>{friendlyText(n)}</>;
+  if (isClaimNotif(n)) return <>{claimText(n)}</>;
   // Un tipo sin rama propia se leía como una notificación en blanco.
   return <>{notifSummary(n)}</>;
 }
@@ -359,6 +360,13 @@ export default function Header() {
               <LayoutGrid size={MENU_ITEM_ICON} className="shrink-0" />
               Mis categorías
             </button>
+            {summary?.managed_groups?.length > 0 && (
+              <button onClick={() => go('/torneos/cobros')}
+                className={`${MENU_ITEM} text-content hover:text-white`}>
+                <Wallet size={MENU_ITEM_ICON} className="shrink-0" />
+                Cobros
+              </button>
+            )}
             <button onClick={() => go('/subscription/manage')}
               className={`${MENU_ITEM} text-content hover:text-white`}>
               <CreditCard size={MENU_ITEM_ICON} className="shrink-0" />
@@ -585,7 +593,9 @@ function DropdownNotifItem({ n, onNavigate, onFollow, onInvitation, onJoinReques
     setBusy(true);
     try {
       const data = await api.joinRequests.get(n.entity_id);
-      setAcceptModal({ players: data.unlinked_players ?? [], selectedId: data.unlinked_players?.[0]?.id ?? '' });
+      const players = data.unlinked_players ?? [];
+      const pedido = players.find((p) => p.id === data.requested_player_id);
+      setAcceptModal({ players, selectedId: (pedido ?? players[0])?.id ?? '' });
     } catch { /* ignore */ } finally { setBusy(false); }
   }
 
@@ -597,7 +607,7 @@ function DropdownNotifItem({ n, onNavigate, onFollow, onInvitation, onJoinReques
 
   return (
     <div
-      className={`flex items-start gap-3 px-4 py-3 border-b border-border-mid last:border-b-0 transition-colors ${unread ? 'bg-brand/5' : ''} ${(n.type === 'admin_message' || n.type === 'premium_claim' || (n.type === 'booking_requested' || n.type === 'booking_decided' || n.type === 'booking_cancelled') || ((n.type === 'club_request' || n.type === 'club_claim') && isAdminViewer) || (isRegistrationNotif(n) && registrationHref(n)) || isFriendlyNotif(n) || n.type === 'commission_due') ? 'cursor-pointer hover:bg-white/5' : ''}`}
+      className={`flex items-start gap-3 px-4 py-3 border-b border-border-mid last:border-b-0 transition-colors ${unread ? 'bg-brand/5' : ''} ${(n.type === 'admin_message' || n.type === 'premium_claim' || (n.type === 'booking_requested' || n.type === 'booking_decided' || n.type === 'booking_cancelled') || ((n.type === 'club_request' || n.type === 'club_claim') && isAdminViewer) || (isRegistrationNotif(n) && registrationHref(n)) || isFriendlyNotif(n) || (isClaimNotif(n) && claimHref(n)) || n.type === 'commission_due') ? 'cursor-pointer hover:bg-white/5' : ''}`}
       onClick={
         n.type === 'admin_message' ? () => onNavigate('/notifications')
           : n.type === 'club_request' && isAdminViewer ? () => onNavigate('/admin/clubs/requests')
@@ -607,7 +617,8 @@ function DropdownNotifItem({ n, onNavigate, onFollow, onInvitation, onJoinReques
           : n.type === 'premium_claim' ? () => onNavigate('/admin/users')
           : isRegistrationNotif(n) && registrationHref(n) ? () => onNavigate(registrationHref(n))
           : isFriendlyNotif(n) ? () => onNavigate(friendlyHref(n))
-          : n.type === 'commission_due' ? () => onNavigate('/torneos/organizar')
+          : isClaimNotif(n) && claimHref(n) ? () => onNavigate(claimHref(n))
+          : n.type === 'commission_due' ? () => onNavigate('/torneos/cobros')
           : undefined
       }
     >

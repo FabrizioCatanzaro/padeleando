@@ -16,7 +16,8 @@ import PremiosEditor from "../Copa/PremiosEditor";
 import { copaConfigBody, copaConfigError, premioTitulo, gruposArmados } from "../../utils/copa";
 import { clubCourts, entityClub, fmtHora, isSaneEventDate, canchasConNombre } from "../../utils/helpers";
 import { Play, RotateCcw, TicketCheck, Trash2, Check, ChevronDown } from "lucide-react";
-import { api } from "../../utils/api";
+import { connectMercadoPago, gestionPath } from "../../utils/mercadoPago";
+import MercadoPagoCard from "../shared/MercadoPagoCard";
 
 const fechaDe = (t) => (t.event_date ? String(t.event_date).slice(0, 10) : '');
 
@@ -33,12 +34,11 @@ function signupDe(t) {
     online:   t.signup_online ?? false,
     fee_payer: t.signup_fee_payer ?? 'player',
     payment_note: t.signup_payment_note ?? '',
+    deposit_type:  t.signup_deposit_type ?? null,
+    deposit_value: t.signup_deposit_value ?? null,
+    deposit_refundable: t.signup_deposit_refundable ?? true,
+    pay_later: t.signup_pay_later ?? false,
   };
-}
-
-async function vincularMercadoPago() {
-  const { authorize_url } = await api.payments.connect();
-  window.location.href = authorize_url;
 }
 
 // Barra de guardado: queda pegada abajo mientras haya cambios sin guardar.
@@ -100,7 +100,7 @@ function InscripcionDelTorneo({ tournament, onSave }) {
           connected: !!tournament.owner_mp_connected,
           organizerPlan: !!tournament.group_owner_is_premium,
           isOwner: !!tournament.is_owner,
-          onConnect: vincularMercadoPago,
+          onConnect: () => connectMercadoPago(gestionPath(tournament)).catch((e) => setError(e.message)),
         }}
       />
       <BarraGuardar dirty={dirty} saving={saving} error={error} onSave={save} />
@@ -337,6 +337,7 @@ export default function Management({
   const resumenInscripcion = [
     sg.open ? 'Abierta' : 'Cerrada',
     sg.open && sg.price != null ? formatPrice(sg.price, sg.unit) : null,
+    sg.open && tournament.signup_online && tournament.owner_mp_connected ? (sg.deposit ? 'Cobra por la app, con seña' : 'Cobra por la app') : null,
     sg.open && sg.capacity ? `Cupo ${sg.capacity} ${sg.capacity_unit === 'player' ? 'jugadores' : 'parejas'}` : null,
   ].filter(Boolean).join(' · ');
 
@@ -492,6 +493,18 @@ export default function Management({
             <DatosDelTorneo tournament={tournament} onSave={onUpdateDatos} />
           </div>
         </details>
+      )}
+
+      {isOwner && tournament.status !== 'finished' && (
+        <MercadoPagoCard
+          className="mt-3"
+          isOwner={!!tournament.is_owner} ownerName={tournament.owner_name}
+          connected={!!tournament.owner_mp_connected}
+          back={gestionPath(tournament)} onChange={onRefresh}
+          detalle={tournament.signup_online
+            ? 'Este torneo cobra la inscripción por la app.'
+            : 'Este torneo no cobra por la app. Lo activás en Inscripción › Cobro por la app.'}
+        />
       )}
 
       {isOwner && (
