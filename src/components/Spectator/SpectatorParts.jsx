@@ -121,13 +121,14 @@ export function JoinBanner({ user, tournament, joinStatus, claimablePlayers = []
     );
   }
 
-  // También en los terminados: reclamar el lugar en un torneo ya jugado es
-  // justamente el caso en que a alguien le interesa que esos partidos le cuenten
-  // en el perfil. El backend nunca miró el estado para aceptar la solicitud.
+  // También en los terminados: el reclamo suma al perfil los partidos ya jugados.
   if (tournament?.status !== 'active' && tournament?.status !== 'finished') return null;
+
+  const hayParaReclamar = claimablePlayers.length > 0;
 
   // Invitado sin cuenta → CTA de inicio de sesión.
   if (!user) {
+    if (!hayParaReclamar) return null;
     return (
       <div className="px-6 py-2.5 bg-brand/8 border-y border-brand/20 flex items-center justify-between gap-3 flex-wrap">
         <span className="text-[12px] font-mono text-brand/80">¿Jugás en este torneo?</span>
@@ -149,34 +150,29 @@ export function JoinBanner({ user, tournament, joinStatus, claimablePlayers = []
   const req = joinStatus.request;
 
   if (!req || req.status === 'rejected') {
+    if (!hayParaReclamar) return null;
     return (
       <div className="px-6 py-2.5 bg-brand/8 border-y border-brand/20 flex items-center justify-between gap-3 flex-wrap">
         <span className="text-[12px] font-mono text-brand/80 shrink-0">
           {req?.status === 'rejected' ? 'Tu solicitud fue rechazada.' : '¿Jugás en este torneo?'}
         </span>
         <div className="flex items-center gap-2 flex-wrap">
-          {claimablePlayers.length === 0 ? (
-            <span className="text-[11px] font-mono text-dim">No hay jugadores disponibles para reclamar.</span>
-          ) : (
-            <>
-              <select
-                value={effectiveId}
-                onChange={(e) => setSelectedId(e.target.value)}
-                className="bg-surface border border-brand/40 text-white text-[12px] font-mono rounded px-2 py-1.5 cursor-pointer outline-none max-w-[45vw] sm:max-w-none"
-              >
-                {claimablePlayers.map((p) => (
-                  <option key={p.id} value={p.id}>{p.name}</option>
-                ))}
-              </select>
-              <button
-                onClick={() => onRequest(effectiveId)}
-                disabled={busy || !effectiveId}
-                className="text-[11px] font-mono px-3 py-1.5 rounded border border-brand text-brand hover:bg-brand hover:text-base cursor-pointer transition-colors disabled:opacity-40"
-              >
-                {busy ? 'Enviando...' : 'Solicitar unirse'}
-              </button>
-            </>
-          )}
+          <select
+            value={effectiveId}
+            onChange={(e) => setSelectedId(e.target.value)}
+            className="bg-surface border border-brand/40 text-white text-[12px] font-mono rounded px-2 py-1.5 cursor-pointer outline-none max-w-[45vw] sm:max-w-none"
+          >
+            {claimablePlayers.map((p) => (
+              <option key={p.id} value={p.id}>{p.name}</option>
+            ))}
+          </select>
+          <button
+            onClick={() => onRequest(effectiveId)}
+            disabled={busy || !effectiveId}
+            className="text-[11px] font-mono px-3 py-1.5 rounded border border-brand text-brand hover:bg-brand hover:text-base cursor-pointer transition-colors disabled:opacity-40"
+          >
+            {busy ? 'Enviando...' : 'Solicitar unirse'}
+          </button>
           {closeBtn('text-brand/60 hover:text-brand')}
         </div>
       </div>

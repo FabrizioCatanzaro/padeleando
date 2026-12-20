@@ -56,8 +56,8 @@ export default function SumarteSection() {
       </h3>
       <Bullets
         items={[
-          'La barra sólo aparece mientras el torneo está en curso. Si ya está finalizado, pedile al organizador que te vincule desde el panel de jugadores.',
-          '"No hay jugadores disponibles para reclamar" significa que todos los jugadores del torneo ya tienen cuenta vinculada. Si falta el tuyo, el organizador tiene que agregarlo primero.',
+          'La barra aparece con el torneo en curso o finalizado. Antes de que arranque, no se puede reclamar un lugar.',
+          'Si la barra no aparece, el torneo no tiene jugadores cargados o todos ya tienen cuenta vinculada. Si falta el tuyo, el organizador tiene que agregarlo primero.',
           'Una cuenta ocupa un solo lugar por categoría. Si ya jugás en esa categoría con otro nombre, no vas a poder reclamar un segundo jugador.',
           'Si te rechazaron, podés volver a solicitarlo: la barra vuelve a habilitarse.',
         ]}

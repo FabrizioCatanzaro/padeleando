@@ -39,6 +39,17 @@ export function registrationHref(n) {
   return n.type === 'registration_received' || n.type === 'registration_refund_failed' ? `${base}?tab=registrations` : base;
 }
 
+export const isClaimNotif = (n) => n?.type === 'join_request_decided';
+export const claimHref = (n) => (n?.tournament_id ? `/view/${n.tournament_id}` : null);
+
+/** Respuesta del organizador a quien reclamó el lugar de un jugador. */
+export function claimText(n) {
+  const lugar = n.body ? `el lugar de ${n.body}` : 'un lugar';
+  return n.title === 'accepted'
+    ? `${actor(n)} aprobó tu solicitud: ${lugar} en ${torneo(n)} ya es tuyo. Sus partidos en la categoría suman a tu perfil.`
+    : `${actor(n)} rechazó tu solicitud para ocupar ${lugar} en ${torneo(n)}.`;
+}
+
 const REMINDER_TEXT = {
   cargar:    (w) => `Falta cargar el resultado del amistoso${w}`,
   responder: (w) => `Te toca revisar el resultado del amistoso${w}`,
@@ -80,10 +91,11 @@ const BY_TYPE = {
   registration_partner:  registrationText,
   registration_decided:  registrationText,
   registration_refund_failed: registrationText,
-  commission_due:     (n) => `Tenés comisiones por pagar de ${n.body ?? 'un torneo'}. Pagalas en Torneos › Organizar.`,
+  commission_due:     (n) => `Tenés comisiones por pagar de ${n.body ?? 'un torneo'}. Pagalas en Torneos › Cobros.`,
   follow:             (n) => `${actor(n)} te empezó a seguir`,
   invitation:         (n) => `${actor(n)} te invitó a unirte a ${grupo(n)}${n.player_name ? ` como ${n.player_name}` : ''}`,
   join_request:       (n) => `${actor(n)} solicitó unirse a ${torneoConCategoria(n)}`,
+  join_request_decided: claimText,
   collab_invite:      (n) => `${actor(n)} te invitó a co-organizar ${grupo(n)}`,
   ownership_transfer: (n) => `${actor(n)} quiere transferirte ${grupo(n)}`,
   ownership_received: (n) => `Ahora sos el dueño de ${grupo(n)}`,
@@ -111,6 +123,7 @@ export function notifTitle(n) {
   if (n?.type === 'registration_refund_failed') return 'Reintegro pendiente';
   if (n?.type === 'commission_due') return 'Comisiones por pagar';
   if (isFriendlyNotif(n)) return 'Amistoso';
+  if (isClaimNotif(n)) return n.title === 'accepted' ? 'Solicitud aprobada' : 'Solicitud rechazada';
   return 'Notificación nueva';
 }
 
