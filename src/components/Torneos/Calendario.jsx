@@ -4,6 +4,7 @@ import { api } from '../../utils/api'
 import { dayKey } from '../../utils/agenda'
 import { FORMAT_META, cardModel, countLabel, parseDay } from '../../utils/tournamentCard'
 import { formatPrice } from '../../utils/signup'
+import { useTournamentPath } from '../../hooks/useTournamentPath'
 import TournamentTile from '../shared/tournament/TournamentTile'
 import { TextFooter } from '../shared/tournament/TileFooters'
 import AdInline from '../shared/AdInline'
@@ -52,6 +53,7 @@ function DayButton({ k, list, selected, today, onPick, strip = false }) {
 }
 
 export default function Calendario() {
+  const pathFor = useTournamentPath()
   const today = dayKey()
   const now = parseDay(today)
   const [view, setView] = useState({ y: now.getFullYear(), m: now.getMonth() })
@@ -141,7 +143,7 @@ export default function Calendario() {
             </div>
 
             {!rows && <div className="flex justify-center py-10 text-muted"><Loader2 size={18} className="animate-spin" /></div>}
-            {rows && list.map((t) => <TournamentTile key={t.id} m={cardModel(t, { today })} to={`/view/${t.id}`} footer={footerFor(t)} />)}
+            {rows && list.map((t) => <TournamentTile key={t.id} m={cardModel(t, { today })} to={pathFor(t)} footer={footerFor(t)} />)}
             {rows && list.length === 0 && (
               <div className="p-5 rounded-[14px] border border-dashed border-border-strong flex flex-wrap items-center justify-between gap-3">
                 <div>

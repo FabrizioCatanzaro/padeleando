@@ -8,6 +8,7 @@ import { cardModel, countLabel } from '../../utils/tournamentCard'
 import CategoryTile from '../shared/category/CategoryTile'
 import CategoryRow from '../shared/CategoryRow'
 import { useAuth } from '../../context/useAuth'
+import { useTournamentPath } from '../../hooks/useTournamentPath'
 import { mergeGroups, nextByGroup } from '../../utils/homePanel'
 import AdInline from '../shared/AdInline'
 import AdRail from '../shared/AdRail'
@@ -44,12 +45,13 @@ function footerFor(kind, t) {
 }
 
 function Grid({ title, rows, kind }) {
+  const pathFor = useTournamentPath()
   if (rows.length === 0) return null
   return (
     <section aria-label={title} className="@container">
       <h2 className="m-0 mb-3 font-sans text-[11px] font-bold tracking-[2px] text-muted">{title}</h2>
       <div className="grid gap-3 @2xl:grid-cols-2">
-        {rows.map((t) => <TournamentTile key={t.id} m={cardModel(t)} to={`/view/${t.id}`} footer={footerFor(kind, t)} />)}
+        {rows.map((t) => <TournamentTile key={t.id} m={cardModel(t)} to={pathFor(t)} footer={footerFor(kind, t)} />)}
       </div>
     </section>
   )

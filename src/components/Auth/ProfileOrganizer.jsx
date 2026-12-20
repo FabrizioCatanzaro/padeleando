@@ -7,6 +7,7 @@ import { DISPONIBILIDAD, fmtCierre } from '../Registration/format'
 import { formatPrice } from '../../utils/signup'
 import { dateBlock, shortDay } from '../Landing/landingFormat'
 import { FORMAT_NAME, STATUS_META, formatList, sinceText } from './organizerFormat'
+import { useTournamentPath } from '../../hooks/useTournamentPath'
 
 const PAGE = 10
 
@@ -35,12 +36,13 @@ function Tile({ value, label, tone, meter }) {
 }
 
 function UpcomingCard({ t }) {
+  const pathFor = useTournamentPath()
   const block = dateBlock(t.date)
   const cupo = DISPONIBILIDAD[t.signup?.availability]
   const price = formatPrice(t.signup?.price, t.signup?.unit)
   const closes = fmtCierre(t.signup?.closes_at)
   return (
-    <Link to={`/view/${t.id}`}
+    <Link to={pathFor(t)}
       className="flex flex-col gap-3 rounded-2xl border border-border-strong bg-surface p-3.5 no-underline hover:border-soft transition-colors">
       <span className="flex items-center gap-3">
         <span className="w-11 h-12 shrink-0 rounded-lg bg-base border border-border-strong flex flex-col items-center justify-center">
@@ -70,6 +72,7 @@ function UpcomingCard({ t }) {
 }
 
 export default function ProfileOrganizer({ organizer: o, isOwnProfile }) {
+  const pathFor = useTournamentPath()
   const [filter, setFilter] = useState('all')
   const [shown, setShown] = useState(PAGE)
   const history = useMemo(() => o?.historial ?? [], [o])
@@ -85,7 +88,7 @@ export default function ProfileOrganizer({ organizer: o, isOwnProfile }) {
   const formats = formatList(o.formatos)
   const maxFormat = Math.max(1, ...formats.map((f) => f.n))
   const since = sinceText(o.since)
-  const href = (t) => (isOwnProfile ? `/cat/${t.group_id}/torneo/${t.id}` : `/view/${t.id}`)
+  const href = (t) => (isOwnProfile ? `/cat/${t.group_id}/torneo/${t.id}` : pathFor(t))
 
   return (
     <>

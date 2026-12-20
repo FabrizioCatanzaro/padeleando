@@ -26,8 +26,8 @@ export function LiveBand({ tournaments, onOpen }) {
     <div
       role="button"
       tabIndex={0}
-      onClick={() => onOpen(t.id)}
-      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(t.id); } }}
+      onClick={() => onOpen(t)}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(t); } }}
       className="border border-green/35 rounded-xl px-4 py-4 mb-3 bg-surface cursor-pointer hover:border-green/60 transition-colors flex items-center gap-4 flex-wrap outline-none"
     >
       <div className="min-w-0 flex-1">

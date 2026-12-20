@@ -31,6 +31,7 @@ import ParaSeguir from './Inicio/ParaSeguir';
 import AdBanner from '../shared/AdBanner';
 import AdInline from '../shared/AdInline';
 import { useSummary } from '../../hooks/useSummary';
+import { useTournamentPath } from '../../hooks/useTournamentPath';
 import { dayKey, addDaysKey } from '../../utils/agenda';
 import useHomeSearch from '../../hooks/useHomeSearch';
 
@@ -115,6 +116,7 @@ export default function HomeView() {
   // Listado unificado y vitrina de descubrimiento (sólo con sesión).
   const [agenda,       setAgenda]       = useState(null);
   const summary = useSummary();
+  const pathFor = useTournamentPath();
 
   const search = useHomeSearch();
   const { showToast } = useToast();
@@ -449,7 +451,7 @@ export default function HomeView() {
                       delay={Math.min(i, 5) * 50}
                       className="border border-border-mid rounded-lg cursor-pointer overflow-hidden p-4 card-link"
                       style={{ background: 'linear-gradient(145deg, var(--color-surface) 0%, var(--color-border) 100%)' }}
-                      onClick={() => navigate(`/view/${t.id}`)}
+                      onClick={() => navigate(pathFor(t))}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="font-condensed font-bold text-xl text-white leading-tight truncate">{t.name}</div>
@@ -522,7 +524,7 @@ export default function HomeView() {
               </div>
 
               <StatRail stats={inicioRail} />
-              <LiveBand tournaments={liveMine} onOpen={(id) => navigate(`/view/${id}`)} />
+              <LiveBand tournaments={liveMine} onOpen={(t) => navigate(pathFor(t))} />
               <div className="mb-4" />
 
                 {/* ── Categoría: mientras el perfil no la tenga y no la haya pospuesto ── */}
