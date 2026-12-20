@@ -1,9 +1,9 @@
 import { Link } from 'react-router-dom';
-import { CalendarDays, MapPin, Trophy, FileText, Users, ChevronRight } from 'lucide-react';
+import { CalendarDays, MapPin, Trophy, FileText, Users } from 'lucide-react';
 import { fmtHora, tournamentCourts, MAX_PREVIA_MATCHES, isDeletedAccount } from '../../utils/helpers';
 import { esTemporada } from '../../utils/fechas';
 import { levelLabel } from '../../utils/category';
-import { formatPrice } from '../../utils/signup';
+import { finalPrice, formatPrice, unitQuote } from '../../utils/signup';
 import { premioTitulo } from '../../utils/copa';
 import { partesDelReglamento } from '../../utils/rules';
 import PlayerAvatar from '../shared/PlayerAvatar';
@@ -41,10 +41,11 @@ const Tarjeta = ({ titulo, icon: Icon, children }) => (
 );
 
 // Lo que el que se quiere sumar necesita saber del torneo, en una sola solapa.
-export default function InfoTab({ tournament: t, signup, owner, onInscribirme }) {
+export default function InfoTab({ tournament: t, signup, owner }) {
   const nivel = levelLabel(signup?.level ?? t.level ?? null);
   const canchas = tournamentCourts(t);
-  const precio = formatPrice(signup?.price, signup?.unit);
+  const precio = finalPrice(signup);
+  const sena = unitQuote(signup)?.deposit;
   const premios = t.prizes ?? [];
   const fecha = t.event_date ? new Date(`${String(t.event_date).slice(0, 10)}T00:00`).toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' }) : null;
   const jugadores = t.roster_hidden ? null : t.players.filter((p) => !p.removed).length;
@@ -56,16 +57,10 @@ export default function InfoTab({ tournament: t, signup, owner, onInscribirme })
         <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5">
           <Dato k="Formato" v={FORMATO[t.format] ?? 'Torneo'} sub={t.mode === 'pairs' || t.format !== 'liga' ? 'Parejas fijas' : 'Equipos libres'} />
           {nivel && <Dato k="Categoría" v={nivel} />}
-          {precio && <Dato k="Inscripción" v={precio.replace(/ por .*/, '')} sub={precio.includes(' por ') ? precio.replace(/^\S+ /, '') : null} />}
+          {precio && <Dato k="Inscripción" v={precio.replace(/ por .*/, '')} sub={[precio.includes(' por ') && precio.replace(/^\S+ /, ''), sena && `con seña de ${formatPrice(sena.total).split(' ')[0]}`].filter(Boolean).join(', ') || null} />}
           {canchas > 0 && <Dato k="Canchas" v={String(canchas)} />}
           {jugadores != null && jugadores > 0 && <Dato k="Anotados" v={`${jugadores} ${jugadores === 1 ? 'jugador' : 'jugadores'}`} />}
         </div>
-        {signup?.open && onInscribirme && (
-          <button type="button" onClick={onInscribirme}
-            className="self-start inline-flex items-center gap-2 min-h-11 px-4 rounded-xl border-0 bg-brand text-base font-condensed font-bold text-[13px] tracking-wide cursor-pointer hover:opacity-90">
-            Inscribirme <ChevronRight size={15} />
-          </button>
-        )}
       </Tarjeta>
 
       <div className="grid gap-5 lg:grid-cols-2">

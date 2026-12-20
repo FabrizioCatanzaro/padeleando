@@ -1,23 +1,27 @@
 import { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Check, AlertTriangle, Ticket, ChevronDown, FileText, Clock, MessageCircle, CreditCard } from 'lucide-react';
+import { Building2, Check, AlertTriangle, ChevronDown, Clock, CreditCard, FileText, MessageCircle } from 'lucide-react';
 import { api } from '../../utils/api';
 import { useAuth } from '../../context/useAuth';
 import { useToast } from '../../context/useToast';
-import { formatPrice, contactHref, CONTACT_META } from '../../utils/signup';
-import { levelLabel, checkRegistrationLevel } from '../../utils/category';
+import { finalPrice, unitQuote, contactHref, CONTACT_META } from '../../utils/signup';
+import { checkRegistrationLevel } from '../../utils/category';
 import Btn from '../shared/Btn';
 import RegistrationFlow from './RegistrationFlow';
 import RulesModal from '../shared/RulesModal';
 import EditAvailability from './EditAvailability';
+import { Lbl, Grande } from '../Tournament/heroParts';
+import { PagasConMercadoPago } from '../shared/MercadoPagoLogo';
 import { resumenDisponibilidad } from '../../utils/disponibilidad';
 import { pideDatos } from '../../utils/copa';
-import { fmtCierre, DISPONIBILIDAD, ESTADO_META, montoOnline, pesos, fmtHoraLimite } from './format';
+import { fmtCierre, DISPONIBILIDAD, ESTADO_META, pesos, fmtHoraLimite, montoClub, pierdeSena } from './format';
 
-// Tarjeta de inscripción en la página del torneo, para quien no lo organiza.
-// Sin sesión muestra precio y contactos e invita a entrar; con sesión trae el
-// estado de su inscripción (GET /registrations/mine) y abre el formulario.
-export default function RegistrationCard({ tournament, groupName = null, signup: signupBase, onEstado }) {
+const DATO = 'flex items-start gap-2.5 text-[13px] text-content leading-snug';
+
+// La inscripción del torneo para quien no lo organiza, en un solo lugar.
+// Antes de empezar vive en la tarjeta del encabezado; después, `franja`: una fila a todo el ancho.
+export default function RegistrationCard({ tournament, groupName = null, signup: signupBase, franja = false, onEstado }) {
   const { isLoggedIn, user } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
@@ -26,8 +30,8 @@ export default function RegistrationCard({ tournament, groupName = null, signup:
   const [data, setData] = useState(() => (tournament.viewer ? { ...tournament.viewer } : null));
   const [flowOpen, setFlowOpen] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [pagando, setPagando] = useState(false);
   const [error, setError] = useState(null);
-  const [abierta, setAbierta] = useState(true);
   const [verReglamento, setVerReglamento] = useState(false);
   const [editarHorarios, setEditarHorarios] = useState(false);
 
@@ -58,17 +62,16 @@ export default function RegistrationCard({ tournament, groupName = null, signup:
   const signup = data?.signup ?? { ...signupBase, open: !!signupBase?.open };
   const reg = data?.registration ?? null;
   const activo = reg && ['awaiting_payment', 'pending', 'approved', 'waitlist'].includes(reg.status);
+  const visible = reg && reg.status !== 'cancelled';
 
-  // Sin inscripción abierta y sin una inscripción propia que mostrar: nada.
-  if (!signup.open && !activo && !reg) return null;
   if (data?.can_manage) return null;
+  if (!signup.open && !visible) return null;
 
   const cierre = fmtCierre(signup.closes_at);
   const disp = DISPONIBILIDAD[signup.availability] ?? null;
-  const precio = formatPrice(signup.price, signup.price_unit ?? signup.unit);
-  const online = montoOnline(signup, 'solo');
-  const nivel = levelLabel(signup.level);
-  const check = signup.level ? checkRegistrationLevel([user?.category ?? null], signup.level, { solo: true }) : null;
+  const precio = finalPrice(signup);
+  const cuotas = unitQuote(signup);
+  const check = signup.level && isLoggedIn ? checkRegistrationLevel([user?.category ?? null], signup.level, { solo: true }) : null;
   const rules = signup.rules ?? signupBase?.rules ?? null;
 
   async function cancelar() {
@@ -76,13 +79,23 @@ export default function RegistrationCard({ tournament, groupName = null, signup:
     setCancelling(true);
     setError(null);
     if (reg.payment_status === 'approved'
-      && !window.confirm('Cancelás la inscripción y te devolvemos el pago completo a tu medio de pago. ¿Seguimos?')) {
+      && !window.confirm(pierdeSena(reg)
+        ? `Cancelás la inscripción y la seña de ${pesos(reg.total_amount)} no se devuelve. ¿Seguimos?`
+        : 'Cancelás la inscripción y te devolvemos lo que pagaste por la app a tu medio de pago. ¿Seguimos?')) {
       setCancelling(false);
       return;
     }
     try { await api.registrations.cancel(reg.id); load(); }
     catch (e) { setError(e.message); }
     finally { setCancelling(false); }
+  }
+
+  // El link se pide al tocar: el organizador pudo cambiar su Mercado Pago después de la inscripción.
+  async function pagar() {
+    setPagando(true);
+    setError(null);
+    try { window.location.assign((await api.registrations.checkout(reg.id)).checkout_url); }
+    catch (e) { setError(e.message); setPagando(false); load(); }
   }
 
   const contactos = (signupBase?.contacts ?? []).map((c) => {
@@ -92,199 +105,229 @@ export default function RegistrationCard({ tournament, groupName = null, signup:
     const Icon = meta.icon;
     return (
       <a key={c.type} href={href} target="_blank" rel="noopener noreferrer"
-        className="inline-flex items-center gap-1.5 h-9 px-3 rounded-full border border-border-strong text-content text-[13px] no-underline hover:border-soft">
+        className="inline-flex items-center gap-1.5 h-9 px-3 rounded-full border border-border-strong text-content text-[13px] no-underline hover:border-soft hover:text-white transition-colors">
         <Icon size={14} className="shrink-0" />{meta.label}
       </a>
     );
   }).filter(Boolean);
 
-  // ── Ya tiene una inscripción: su estado ───────────────────────────────────
-  const flow = flowOpen && (
-    <RegistrationFlow
-      tournament={tournament}
-      groupName={groupName}
-      signup={{ ...signup, rules }}
-      contactos={contactos}
-      onClose={() => setFlowOpen(false)}
-      onDone={(reg) => {
-        setFlowOpen(false);
-        // Estado PENDIENTE al instante; la recarga trae el nombre del compañero.
-        if (reg) setData((d) => ({ ...(d ?? {}), signup: d?.signup ?? signup, registration: reg }));
-        showToast('Inscripción enviada. Te avisamos cuando el organizador decida.');
-        load();
-      }}
-    />
-  );
+  // El encabezado recorta y difumina lo que tiene adentro: las ventanas salen al body.
+  const ventanas = createPortal(
+    <>
+      {flowOpen && (
+        <RegistrationFlow
+          tournament={tournament}
+          groupName={groupName}
+          signup={{ ...signup, rules }}
+          contactos={contactos}
+          onClose={() => setFlowOpen(false)}
+          onDone={(nueva) => {
+            setFlowOpen(false);
+            // Estado PENDIENTE al instante; la recarga trae el nombre del compañero.
+            if (nueva) setData((d) => ({ ...(d ?? {}), signup: d?.signup ?? signup, registration: nueva }));
+            showToast(nueva?.pay_at_club ? 'Quedaste en lista de espera. Pagá en el club para que te sumen.' : 'Inscripción enviada. Te avisamos cuando el organizador decida.');
+            load();
+          }}
+        />
+      )}
+      {editarHorarios && reg && (
+        <EditAvailability
+          registration={reg}
+          userId={user?.id}
+          conContacto
+          onClose={() => setEditarHorarios(false)}
+          onSaved={() => {
+            setEditarHorarios(false);
+            load();
+            showToast('Datos guardados');
+          }}
+        />
+      )}
+      {verReglamento && <RulesModal rules={rules} tournamentName={tournament.name} onClose={() => setVerReglamento(false)} />}
+    </>, document.body);
 
-  if (reg && reg.status !== 'cancelled') {
+  // ── Ya tiene una inscripción: su estado y lo que puede hacer ──────────────
+  if (visible) {
     const meta = ESTADO_META[reg.status];
-    const pareja = reg.kind === 'pair'
-      ? `${user?.name ?? 'Vos'} & ${reg.p2_user_name ?? reg.p2_name ?? 'tu compañero'}`
-      : `${user?.name ?? 'Vos'} · busca pareja`;
-    // Una línea plegada: el detalle y cancelar se abren al tocarla.
-    return (
-      <details aria-label="Tu inscripción" className="group mx-5 sm:mx-auto my-3 max-w-xl bg-surface border border-border-mid rounded-xl">
-        <summary className="flex items-center gap-2.5 px-4 min-h-[48px] cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-          <Ticket size={15} className="shrink-0 text-soft" aria-hidden="true" />
-          <span className="text-[14px] font-semibold text-white whitespace-nowrap">Tu inscripción</span>
-          <span className={`text-[12px] font-bold px-2.5 py-0.5 rounded-full border whitespace-nowrap ${meta.color}`}>{meta.label}</span>
-          <span className="flex-1" />
-          <span className="hidden sm:inline text-[13px] text-soft whitespace-nowrap group-open:hidden">Ver detalle</span>
-          <ChevronDown size={16} className="shrink-0 text-soft transition-transform group-open:rotate-180" aria-hidden="true" />
-        </summary>
-        <div className="px-4 pb-4 pt-3 flex flex-col gap-3 border-t border-border">
-          <div className="text-[15px] text-white font-bold">{pareja}</div>
-          <p className="m-0 text-[13px] text-soft leading-relaxed">
-            {reg.status === 'awaiting_payment' && `Falta el pago. Tenés hasta las ${fmtHoraLimite(reg.payment_expires_at) ?? ''} para pagar; si no, la inscripción se cancela sola.`}
-            {reg.status === 'pending' && 'El organizador todavía no decidió. Te avisamos por la app.'}
-            {reg.status === 'approved' && 'Ya tenés un lugar en el torneo.'}
-            {reg.status === 'waitlist' && 'El cupo está lleno. Si se libera un lugar, el organizador puede sumarlos.'}
-            {reg.status === 'rejected' && (reg.reject_reason?.trim() || 'Por motivos que definió el organizador.')}
-          </p>
-          {reg.status === 'awaiting_payment' && reg.mp_init_point && (
-            <Btn variant="primary" full icon={CreditCard} onClick={() => { window.location.href = reg.mp_init_point; }}>
-              Pagar {reg.total_amount ? pesos(reg.total_amount) : ''}
-            </Btn>
-          )}
-          {reg.payment_status && reg.payment_status !== 'pending' && (
-            <div className="flex items-start gap-2.5 rounded-lg bg-surface-alt px-3 py-2.5 text-[13px] text-content leading-snug">
-              <CreditCard size={15} className="shrink-0 mt-0.5 text-soft" aria-hidden="true" />
-              <span>
-                {reg.payment_status === 'approved' && `Pagaste ${pesos(reg.total_amount)} por la app.`}
-                {reg.payment_status === 'refunded' && `Te devolvimos ${pesos(reg.total_amount)} a tu medio de pago.`}
-                {reg.payment_status === 'refund_failed' && 'Tu reintegro quedó pendiente: el organizador lo está resolviendo.'}
-              </span>
-            </div>
-          )}
-          {activo && pideDatos(tournament) && tournament.status !== 'finished' && (() => {
-            // Cada jugador ve y edita sus propios datos: el titular es el 1, el compañero con cuenta el 2.
-            const soyP1 = reg.p1_user_id === user?.id;
-            const miDisp = soyP1 ? reg.availability : reg.p2_availability;
-            const miWa = soyP1 ? reg.p1_whatsapp : reg.p2_phone;
-            const visible = soyP1 ? reg.p1_whatsapp_visible : reg.p2_whatsapp_visible;
-            return (
-              <div className="flex items-start gap-2.5 rounded-lg bg-surface-alt px-3 py-2.5">
-                <Clock size={15} className="shrink-0 mt-0.5 text-soft" aria-hidden="true" />
-                <span className="flex-1 min-w-0 text-[13px] text-content leading-snug flex flex-col gap-1">
-                  <span><span className="text-secondary">Horarios: </span>{resumenDisponibilidad(miDisp) || 'sin cargar'}</span>
-                  {miDisp?.note && <span className="text-secondary">{miDisp.note}</span>}
-                  <span className="inline-flex items-center gap-1.5">
-                    <MessageCircle size={13} className="text-soft" aria-hidden="true" />
-                    {miWa || 'WhatsApp sin cargar'}{miWa ? (visible ? ' · lo ven los jugadores' : ' · solo organizadores') : ''}
-                  </span>
+    const pill = <span className={`shrink-0 text-[12px] font-bold px-2.5 py-0.5 rounded-full border whitespace-nowrap ${meta.color}`}>{meta.label}</span>;
+    const quienes = reg.kind === 'pair'
+      ? `${user?.name ?? 'Vos'} y ${reg.p2_user_name ?? reg.p2_name ?? 'tu compañero'}`
+      : user?.name ?? 'Vos';
+    const soyP1 = reg.p1_user_id === user?.id;
+    const miDisp = soyP1 ? reg.availability : reg.p2_availability;
+    const miWa = soyP1 ? reg.p1_whatsapp : reg.p2_phone;
+    const waVisible = soyP1 ? reg.p1_whatsapp_visible : reg.p2_whatsapp_visible;
+    const conDatos = activo && pideDatos(tournament) && tournament.status !== 'finished';
+    const enClub = activo && !(reg.status === 'waitlist' && reg.pay_at_club && !reg.paid) ? montoClub(reg) : null;
+    const pago = {
+      approved: `${Number(reg.balance_amount) > 0 ? 'Pagaste la seña:' : 'Pagaste'} ${pesos(reg.total_amount)} por la app.`,
+      refunded: `Te devolvimos ${pesos(reg.total_amount)} a tu medio de pago.`,
+      refund_failed: 'Tu reintegro quedó pendiente: el organizador lo está resolviendo.',
+    }[reg.payment_status];
+
+    const detalle = (
+      <>
+        <p className="m-0 text-[13px] text-soft leading-relaxed">
+          {reg.status === 'awaiting_payment' && `Tenés hasta las ${fmtHoraLimite(reg.payment_expires_at) ?? ''} para pagar. Si no, la inscripción se cancela sola.`}
+          {reg.status === 'pending' && 'El organizador todavía no decidió. Te avisamos por la app.'}
+          {reg.status === 'approved' && 'Ya tenés tu lugar en el torneo.'}
+          {reg.status === 'waitlist' && (!reg.pay_at_club
+            ? 'El cupo está lleno. Si se libera un lugar, el organizador puede sumarte.'
+            : reg.paid ? 'El organizador ya registró tu pago. Te suma cuando haya lugar.'
+              : `Pagá ${pesos(reg.price_amount)} en el club. El organizador te suma cuando recibe el pago.`)}
+          {reg.status === 'rejected' && (reg.reject_reason?.trim() || 'El organizador no cargó un motivo.')}
+        </p>
+        {reg.status === 'awaiting_payment' && soyP1 && (
+          <Btn variant="primary" full icon={CreditCard} onClick={pagar} loading={pagando} className="min-h-11 !rounded-xl">
+            Pagar {reg.total_amount ? pesos(reg.total_amount) : ''}
+          </Btn>
+        )}
+        {reg.status === 'awaiting_payment' && soyP1 && <PagasConMercadoPago />}
+        {(pago || enClub || conDatos) && (
+          <div className="flex flex-col gap-2 pt-3 border-t border-white/10">
+            {pago && <span className={DATO}><CreditCard size={15} className="shrink-0 mt-px text-soft" aria-hidden="true" />{pago}</span>}
+            {enClub && (
+              <span className={DATO}><Building2 size={15} className="shrink-0 mt-px text-soft" aria-hidden="true" />{reg.paid ? `Pagaste ${pesos(enClub)} en el club.` : `Te falta pagar ${pesos(enClub)} en el club.`}</span>
+            )}
+            {conDatos && (
+              <>
+                <span className={DATO}>
+                  <Clock size={15} className="shrink-0 mt-px text-soft" aria-hidden="true" />
+                  <span className="min-w-0">{resumenDisponibilidad(miDisp) || 'Horarios sin cargar'}{miDisp?.note && <span className="block text-secondary">{miDisp.note}</span>}</span>
                 </span>
-                <button type="button" onClick={() => setEditarHorarios(true)}
-                  className="shrink-0 min-h-[32px] bg-transparent border-0 p-0 text-[13px] text-brand font-semibold cursor-pointer hover:underline">
-                  Editar
-                </button>
-              </div>
-            );
-          })()}
-          {editarHorarios && (
-            <EditAvailability
-              registration={reg}
-              userId={user?.id}
-              conContacto
-              onClose={() => setEditarHorarios(false)}
-              onSaved={() => {
-                setEditarHorarios(false);
-                load();
-                showToast('Datos guardados');
-              }}
-            />
-          )}
-          {activo && (signup.open || reg.status === 'awaiting_payment') && (
-            <>
-              <Btn variant="danger" full onClick={cancelar} loading={cancelling}>Cancelar inscripción</Btn>
-              {cierre && <span className="text-[12px] text-dim text-center">Podés cancelar hasta el {cierre}.</span>}
-            </>
-          )}
-          {reg.status === 'rejected' && signup.open && (
-            <Btn full onClick={() => setFlowOpen(true)}>Inscribirme de nuevo</Btn>
-          )}
-          {error && <p className="m-0 text-[12px] text-danger">{error}</p>}
-          {flow}
-        </div>
-      </details>
+                <span className={DATO}>
+                  <MessageCircle size={15} className="shrink-0 mt-px text-soft" aria-hidden="true" />
+                  <span className="flex-1 min-w-0">{miWa || 'WhatsApp sin cargar'}{miWa && <span className="block text-secondary">{waVisible ? 'Lo ven los jugadores' : 'Solo lo ven los organizadores'}</span>}</span>
+                  <button type="button" onClick={() => setEditarHorarios(true)}
+                    className="shrink-0 self-end min-h-8 bg-transparent border-0 p-0 text-[13px] text-brand font-semibold cursor-pointer hover:underline">
+                    Editar datos
+                  </button>
+                </span>
+              </>
+            )}
+          </div>
+        )}
+        {reg.status === 'rejected' && signup.open && (
+          <Btn variant="primary" full onClick={() => setFlowOpen(true)} className="min-h-11 !rounded-xl">Inscribirme de nuevo</Btn>
+        )}
+        {error && <p role="alert" className="m-0 text-[13px] text-danger">{error}</p>}
+        {activo && (signup.open || reg.status === 'awaiting_payment') && (
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <button type="button" onClick={cancelar} disabled={cancelling}
+              className="min-h-9 bg-transparent border-0 p-0 text-[13px] font-semibold text-danger cursor-pointer hover:underline disabled:opacity-50">
+              Cancelar inscripción
+            </button>
+            {cierre && <span className="text-[12px] text-secondary">Hasta el {cierre}</span>}
+          </div>
+        )}
+      </>
+    );
+
+    if (franja) {
+      return (
+        <details aria-label="Tu inscripción" open={reg.status === 'awaiting_payment'}
+          className="group mx-4 sm:mx-6 lg:mx-10 my-4 bg-surface border border-border-mid rounded-2xl">
+          <summary className="flex items-center gap-3 px-4 sm:px-5 min-h-14 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+            <span className="min-w-0 text-[14px] font-bold text-white truncate"><span className="hidden sm:inline">Tu inscripción: </span>{quienes}</span>
+            {pill}
+            <span className="flex-1" />
+            <span className="hidden sm:inline text-[13px] font-semibold text-brand group-open:hidden">Ver detalle</span>
+            <ChevronDown size={16} className="shrink-0 text-soft transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
+          </summary>
+          <div className="px-4 sm:px-5 pb-4 flex flex-col gap-3.5 max-w-xl">{detalle}</div>
+          {ventanas}
+        </details>
+      );
+    }
+    return (
+      <>
+        <div className="flex items-center justify-between gap-3"><Lbl>Tu inscripción</Lbl>{pill}</div>
+        <span className="font-condensed font-bold text-[17px] leading-snug text-white text-balance">{quienes}</span>
+        {reg.kind !== 'pair' && <span className="text-[13px] text-soft -mt-2.5">Buscás pareja</span>}
+        {detalle}
+        {ventanas}
+      </>
     );
   }
 
   // ── Inscripción abierta ───────────────────────────────────────────────────
-  // Empieza desplegada; plegada queda en una línea con el cupo.
-  return (
-    <details
-      aria-label="Inscripción" open={abierta} onToggle={(e) => setAbierta(e.currentTarget.open)}
-      className="group mx-5 sm:mx-auto my-3 max-w-xl bg-surface border border-brand/35 rounded-xl"
-    >
-      <summary className="flex items-center gap-2.5 px-4 min-h-[48px] cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-        <Ticket size={15} className="shrink-0 text-brand" aria-hidden="true" />
-        <span className="text-[14px] font-semibold text-brand whitespace-nowrap">Inscripción abierta</span>
-        {disp && (
-          <span className={`text-[11px] font-bold tracking-wide px-2.5 py-0.5 rounded-full border whitespace-nowrap ${disp.color}`}>{disp.label}</span>
-        )}
-        <span className="flex-1" />
-        <span className="hidden sm:inline text-[13px] text-soft whitespace-nowrap group-open:hidden">Ver detalle</span>
-        <ChevronDown size={16} className="shrink-0 text-soft transition-transform group-open:rotate-180" aria-hidden="true" />
-      </summary>
-      <div className="px-4 pb-4 pt-3 flex flex-col gap-3.5 border-t border-border">
-        {(cierre || signup.availability === 'full') && (
-          <div className="flex flex-col gap-1">
-            {cierre && <span className="text-[12px] text-secondary">Cierra {cierre}</span>}
-            {signup.availability === 'full' && <span className="text-[12px] text-cyan">Tu inscripción queda en lista de espera.</span>}
+  const completo = signup.availability === 'full';
+  const yaJuega = !!data?.in_tournament;
+  const boton = yaJuega ? (
+    <span className="inline-flex items-center gap-2 text-[14px] font-semibold text-green"><Check size={16} strokeWidth={2.6} aria-hidden="true" /> Ya jugás este torneo</span>
+  ) : (
+    <Btn variant="primary" full={!franja} className={`min-h-11 !rounded-xl ${franja ? 'shrink-0 !px-6' : ''}`}
+      onClick={() => (isLoggedIn ? setFlowOpen(true) : navigate(`/login?redirect=${encodeURIComponent(location.pathname)}`))}>
+      {completo ? 'Anotarme en lista de espera' : 'Inscribirme'}
+    </Btn>
+  );
+  const condiciones = [
+    !isLoggedIn && 'Necesitás una cuenta para anotarte.',
+    signup.online
+      ? (cuotas?.deposit && signup.deposit_refundable === false
+        ? 'Pagás al inscribirte. Si el organizador te rechaza, te devolvemos todo. Si cancelás vos, la seña no se devuelve.'
+        : 'Pagás al inscribirte. Si el organizador te rechaza o cancelás antes del cierre, te devolvemos lo que pagaste.')
+      : 'El organizador aprueba cada inscripción.',
+    signup.payment_note && `Otros medios de pago: ${signup.payment_note}`,
+  ].filter(Boolean).join(' ');
+  const formas = [
+    cuotas?.deposit && `Te anotás con una seña de ${pesos(cuotas.deposit.total)}. El resto, en el club.`,
+    cuotas?.club != null && `También podés pagar ${pesos(cuotas.club)} en el club: quedás en lista de espera.`,
+  ].filter(Boolean);
+  const formasDePago = formas.length > 0 && !yaJuega && (
+    <span className="flex flex-col gap-1 text-[13.5px] text-content leading-snug">{formas.map((f) => <span key={f}>{f}</span>)}</span>
+  );
+  const nivel = check?.issues.length > 0 && !yaJuega && (
+    <span className="flex items-start gap-2 text-[13px] text-amber-300 leading-snug"><AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden="true" /> {check.issues[0]}</span>
+  );
+  const enlaces = (contactos.length > 0 || rules) && (
+    <div className="flex gap-2 flex-wrap">
+      {contactos}
+      {rules && franja && (
+        <button type="button" onClick={() => setVerReglamento(true)}
+          className="inline-flex items-center gap-1.5 h-9 px-3 rounded-full border border-border-strong bg-transparent text-content text-[13px] font-sans cursor-pointer hover:border-soft hover:text-white transition-colors">
+          <FileText size={14} aria-hidden="true" /> Reglamento
+        </button>
+      )}
+    </div>
+  );
+  const cupo = disp && <span className={`shrink-0 text-[12px] font-bold px-2.5 py-0.5 rounded-full border whitespace-nowrap ${disp.color}`}>{disp.texto}</span>;
+
+  if (franja) {
+    return (
+      <section aria-label="Inscripción" className="mx-4 sm:mx-6 lg:mx-10 my-4 p-4 sm:px-5 bg-surface border border-border-mid rounded-2xl flex flex-col gap-3.5 lg:flex-row lg:items-center lg:gap-8">
+        <div className="flex-1 min-w-0 flex flex-col gap-1.5">
+          <div className="flex items-center gap-3 flex-wrap">
+            <span className="text-[15px] font-bold text-white">Inscripción abierta{precio ? `: ${precio}` : ''}</span>{cupo}
+            {signup.online && <PagasConMercadoPago />}
           </div>
-        )}
-
-        <div className="grid grid-cols-2 gap-2.5">
-          {precio && (
-            <div className="bg-surface-alt rounded-lg px-3 py-2.5">
-              <div className="text-[11px] tracking-wide text-dim font-semibold">PRECIO</div>
-              <div className="text-[15px] text-white font-bold mt-0.5">{online ? `${pesos(online.total)} por jugador` : precio}</div>
-              {online && (
-                <div className="text-[12px] text-secondary">
-                  {online.fee ? `Incluye ${pesos(online.fee)} de cargo de servicio. ` : ''}Se paga en la app.
-                </div>
-              )}
-            </div>
-          )}
-          {nivel && (
-            <div className="bg-surface-alt rounded-lg px-3 py-2.5">
-              <div className="text-[11px] tracking-wide text-dim font-semibold">CATEGORÍA</div>
-              <div className="text-[15px] text-white font-bold mt-0.5">{nivel}</div>
-              {isLoggedIn && check && (
-                check.issues.length === 0 && user?.category
-                  ? <div className="text-[12px] text-green inline-flex items-center gap-1"><Check size={12} strokeWidth={3} /> Tu categoría: {user.category}</div>
-                  : check.issues.length > 0
-                    ? <div className="text-[12px] text-amber-300 inline-flex items-start gap-1"><AlertTriangle size={12} className="mt-0.5 shrink-0" /> {check.issues[0]}</div>
-                    : null
-              )}
-            </div>
-          )}
+          <span className="text-[13px] text-secondary leading-relaxed max-w-[70ch]">{cierre ? `Cierra el ${cierre}. ` : ''}{condiciones}</span>
+          {formasDePago}
+          {nivel}
         </div>
+        {enlaces}
+        {boton}
+        {ventanas}
+      </section>
+    );
+  }
 
-        {isLoggedIn ? (
-          <Btn variant="primary" size="lg" full onClick={() => setFlowOpen(true)}>INSCRIBIRME</Btn>
-        ) : (
-          <Btn variant="primary" size="lg" full onClick={() => navigate(`/login?redirect=${encodeURIComponent(location.pathname)}`)}>
-            ENTRÁ PARA INSCRIBIRTE
-          </Btn>
-        )}
-        <p className="m-0 text-[12px] text-secondary text-center">
-          {online ? 'Pagás con Mercado Pago al inscribirte. Si el organizador la rechaza, te devolvemos todo.' : 'El organizador aprueba cada inscripción.'}
-        </p>
-        {signup.payment_note && <p className="m-0 text-[12px] text-secondary text-center">Otros medios de pago: {signup.payment_note}</p>}
-        {contactos.length > 0 && <div className="flex gap-2 flex-wrap justify-center">{contactos}</div>}
-        {rules && (
-          <button
-            type="button" onClick={() => setVerReglamento(true)}
-            className="self-center inline-flex items-center gap-1.5 min-h-[40px] px-3 bg-transparent border-0 text-[13px] text-brand font-semibold cursor-pointer hover:underline"
-          >
-            <FileText size={14} aria-hidden="true" /> Ver reglamento
-          </button>
-        )}
-        {verReglamento && <RulesModal rules={rules} tournamentName={tournament.name} onClose={() => setVerReglamento(false)} />}
-
-        {flow}
-      </div>
-    </details>
+  return (
+    <>
+      <div className="flex items-center justify-between gap-3"><Lbl>Inscripción</Lbl>{cupo}</div>
+      <Grande>{precio ? precio.replace(/ por .*/, '') : 'Abierta'}</Grande>
+      {(cierre || precio?.includes(' por ')) && (
+        <span className="text-[13px] text-soft -mt-2">
+          {[precio?.includes(' por ') && precio.replace(/^\S+ /, ''), cierre && `cierra el ${cierre}`].filter(Boolean).join(', ').replace(/^./, (c) => c.toUpperCase())}
+        </span>
+      )}
+      {formasDePago}
+      {nivel}
+      {boton}
+      {signup.online && <PagasConMercadoPago />}
+      <span className="text-[12.5px] text-secondary leading-relaxed">{condiciones}</span>
+      {enlaces}
+      {ventanas}
+    </>
   );
 }
