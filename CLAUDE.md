@@ -198,8 +198,11 @@ Rules that keep the three from drifting:
 ### En vivo
 
 - A match in play lives on the server (`tournament.live_match`, see the API's CLAUDE.md › En vivo). The browser keeps only drafts: the load forms of `Matches` and `Previa` (localStorage) before a match starts.
-- `useTournament` exposes `handleLiveStart`, `handleLiveOps` (optimistic: applies `utils/live.js#applyLiveOp`, the mirror of the API's `lib/live.js`, then takes the server's list), `handleLiveCancel` and `handleLiveFinish` (saves with `liveId`, the API removes the entry). `Main` passes them as `acciones.vivo`.
+- `useTournament` exposes `handleLiveStart`, `handleLiveOps` (sends a batch and answers `{ entry }`, `{ reintentar }` or `{ error }`; it never touches the local score), `handleLiveCancel` and `handleLiveFinish` (saves with `liveId`, the API removes the entry). `Main` passes them as `acciones.vivo`.
 - `components/Live/LiveMatchCard.jsx` is the one live card: number, phase, court, clock with pause, games per set and, with `canEdit`, the +/− buttons, pause, next set, finish and cancel. Liga and previa show it in "En juego" above the drafts; the bracket below the tree; the spectator in `SpectatorLive`.
+- **Taps never go out one by one.** `LiveMatchCard` keeps the unsent taps in `hooks/useLiveQueue.js` (pure rules and tests in `utils/liveQueue.js`): the card repaints alone, and the batch leaves 1.5 s after the last tap (at once for the clock, on finish, on unmount and when the tab hides), with one request in flight at most. Sending each tap let an old answer overwrite a newer score and repainted the whole tournament twice per tap. Without a connection the score stays and is resent every 5 s as absolute sets, so a lost answer never counts a game twice.
+- Server lists go through `fusionarVivos` (highest `version` per entry wins): a late poll can't bring back an old score.
+- The format (1 set / 3 sets) is chosen on the live card, in any tournament and bracket, only while the first set is in play: going back to 1 set would drop games. A set stops at 7 games (`MAX_GAMES`, mirrored in the API).
 - Starting: "Empezar" on a fixture match or on a draft (or its timer) calls `handleLiveStart`; in the bracket, "Empezar partido" on the match card. "Cargar resultado" still opens a draft for a match that was not followed live.
 - Whoever manages also refreshes every 30 s while there are live matches: another organizer or the live bar may change them.
 - At 3 sets, every surface shows the games of each set, never the sets won alone: `setsVivo(entry)` (closed sets with their winner, the one in play last) and `SetsLinea` ("4–6 6–3", the set in play in white). The card labels its columns S1, S2… with the set in play in red.
@@ -212,6 +215,13 @@ Rules that keep the three from drifting:
 - The start time is `started_at` (matches and bracket nodes, set by the API from the live entry). Older matches fall back to `created_at` minus the duration; older bracket nodes without a time go after everything, by round.
 - A live match is numbered by its start, so it keeps its number when it ends.
 - `MatchCard` computes its own number (`numeroDeMatch`, cached per tournament object) and exports `MatchNumber`, the left column. `BracketPlayedCard` uses the same column; the bracket tree shows `#n` in its header. Lists sort with `porNumeroDesc`.
+
+### Día y hora del partido
+
+- `utils/cuando.js` (tests in `test/cuando.test.js`) writes the text of every match card: "dom 20/12 · 18:00 h". Never format it by hand in a card.
+- **What the organizer scheduled always wins** (Fabrizio, 2026-12-20), before, during and after the match. The real start (`started_at`) shows only when nothing was scheduled.
+- `cuandoVivo` reads the fixture or the bracket node's `programado`. A played match carries its own `scheduled_date` and `scheduled_at`, because the fixture row is deleted on save.
+- `groupMatchesByDate` groups by that same day. The match number still follows the real order of play.
 
 ### Americano
 
@@ -226,7 +236,7 @@ Rules that keep the three from drifting:
 - Group tables use `copaStandings` (points → wins → set diff → game diff → games for → pair id), not `calcStandings`. `src/utils/copa.js` mirrors `src/lib/copa.js` in the API.
 - Playoffs: `ArmarCuadro` asks `POST /tournaments/:id/copa/cuadro` for a proposal (seeds, `pendientes`, `sin_grupo`), lets the organizer reorder, and confirms with `PUT`. The organizer reorders by dragging the grip (pointer events on `window`, auto-scroll near the edges) or with the arrow keys on it. The order is kept in localStorage (`padeleando:cuadro:<id>`) and reapplied while the proposal has the same pairs, because the API draws a new order on every POST: leaving the tab no longer re-draws. "Sortear de nuevo" / "Recalcular" and arming the bracket clear it. `crucesPrimeraRonda(n)` must match the API's `primeraRonda`. Once armed, the group phase is frozen (409).
 - The bracket tree sits on a dotted surface (`FONDO_CUADRO`, `background-attachment: local`); phase titles are chips so they don't band over the dots. On mobile a Lista / Cuadro completo toggle (remembered in `padeleando:cuadro-vista-movil`) switches between the round selector and the full tree, scrollable in both axes.
-- Played bracket matches show their duration, and their date when the bracket was played on more than one day: the day is `started_at`, or `programado.date` when the result was loaded by hand (`diaDeCruce`, `cuadroEnVariosDias`).
+- Every bracket match shows its day and time (see [Día y hora del partido](#día-y-hora-del-partido)); a played one also shows its duration.
 - `Bracket` takes `cup="plata"` for the consolation draw; every bracket endpoint selects it with `?copa=plata`. Bracket matches carry day, time and court in `programado`.
 - Per-player availability and WhatsApp live in `tournament_players` (one row per tournament), not `players`. The API filters them by viewer: organizer sees all, a player in the tournament sees visible WhatsApps, nobody else sees any.
 - Quota: free owners get 1 copa per month per category, and it also counts toward the 2 monthly tournaments.

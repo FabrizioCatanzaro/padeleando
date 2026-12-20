@@ -3,7 +3,8 @@ import { Link, matchPath, useLocation } from 'react-router-dom';
 import { ChevronDown, ChevronUp, ChevronRight, Play, X } from 'lucide-react';
 import { api } from '../../utils/api';
 import { canchaCorta, canchaNumero, courtIdDe, localDateStr } from '../../utils/helpers';
-import { applyLiveOp } from '../../utils/live';
+import { fusionarVivos } from '../../utils/live';
+import { esReintentable } from '../../utils/liveQueue';
 import { refreshSummary } from '../../hooks/useSummary';
 import { useToast } from '../../context/useToast';
 import LiveMatchCard, { LiveClock, SetsLinea } from '../Live/LiveMatchCard';
@@ -28,7 +29,9 @@ export default function LiveDock() {
   const [abierto, setAbierto] = useState(false);
   const [sel, setSel] = useState(null);
 
-  const cargar = useCallback(() => api.me.live().then(setTorneos).catch(() => {}), []);
+  const cargar = useCallback(() => api.me.live().then((rows) => setTorneos((prev) => rows.map((t) => ({
+    ...t, live_match: fusionarVivos(prev.find((p) => p.id === t.id)?.live_match, t.live_match),
+  })))).catch(() => {}), []);
   useEffect(() => {
     cargar();
     let id = setInterval(() => { if (!document.hidden) cargar(); }, POLL_MS);
@@ -55,14 +58,21 @@ export default function LiveDock() {
 
   if (entradas.length === 0) return null;
 
-  const reemplazar = (tid, list) => setTorneos((prev) => prev.map((t) => (t.id === tid ? { ...t, live_match: list ?? [] } : t)));
+  const reemplazar = (tid, list) => setTorneos((prev) => prev.map((t) => (t.id === tid ? { ...t, live_match: fusionarVivos(t.live_match, list) } : t)));
   const fallo = (err) => { showToast?.(err.message, 'error'); cargar(); };
 
   async function onOps(entryId, ops) {
     const t = torneos.find((x) => x.live_match.some((e) => e.id === entryId));
-    if (!t) return;
-    reemplazar(t.id, t.live_match.map((e) => (e.id === entryId ? ops.reduce((acc, op) => applyLiveOp(acc, op) ?? acc, e) : e)));
-    try { reemplazar(t.id, (await api.tournaments.liveOps(t.id, entryId, ops)).live_match); } catch (err) { fallo(err); }
+    if (!t) return { error: true };
+    try {
+      const res = await api.tournaments.liveOps(t.id, entryId, ops);
+      reemplazar(t.id, res.live_match);
+      return { entry: res.entry };
+    } catch (err) {
+      if (esReintentable(err)) return { reintentar: true };
+      fallo(err);
+      return { error: true };
+    }
   }
 
   async function onCancel(entry) {
@@ -135,7 +145,7 @@ export default function LiveDock() {
           })}
         </div>
       )}
-      <LiveMatchCard entry={elegida.e} tournament={elegida.t} numero={elegida.numero} canEdit grande
+      <LiveMatchCard key={elegida.e.id} entry={elegida.e} tournament={elegida.t} numero={elegida.numero} canEdit grande
         titulo={elegida.e.phase && elegida.e.phase !== 'previa' ? null : null}
         onOps={onOps} onFinish={onFinish} onCancel={onCancel} />
       {elegida.t.next && (

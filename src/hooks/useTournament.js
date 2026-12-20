@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { api } from '../utils/api';
 import { adaptTournament, adaptMatch, adaptScheduled, patchBracketNames, getTournamentWinnerLabel, courtIdDe, localDateStr } from '../utils/helpers';
-import { applyLiveOp } from '../utils/live';
+import { fusionarVivos } from '../utils/live';
+import { esReintentable } from '../utils/liveQueue';
 import { useAuth } from '../context/useAuth';
 import { useToast } from '../context/useToast';
 
@@ -38,7 +39,11 @@ export function useTournament(groupId, tournamentId) {
     if (!silent) setLoading(true);
     try {
       const t = await api.tournaments.get(tournamentId);
-      setTournament(adaptTournament(t));
+      setTournament((prev) => {
+        const nuevo = adaptTournament(t);
+        if (prev?.id !== nuevo.id || !Array.isArray(nuevo.live_match)) return nuevo;
+        return { ...nuevo, live_match: fusionarVivos(prev.live_match, nuevo.live_match) };
+      });
       setCanManage(t.can_manage ?? false);
       setGroupOwnerIsPremium(t.owner_is_premium ?? false);
       setGroupIdResolved(groupId ?? t.group_id ?? null);
@@ -500,7 +505,7 @@ export function useTournament(groupId, tournamentId) {
 
   // ── En vivo ─────────────────────────────────────────────────────────
   // El servidor es la fuente: cada respuesta trae la lista entera y reemplaza la local.
-  const setLive = (list) => setTournament((prev) => (prev ? { ...prev, live_match: list?.length ? list : null } : prev));
+  const setLive = (list) => setTournament((prev) => (prev ? { ...prev, live_match: list?.length ? fusionarVivos(prev.live_match, list) : null } : prev));
 
   async function handleLiveStart(body) {
     try {
@@ -513,21 +518,17 @@ export function useTournament(groupId, tournamentId) {
     }
   }
 
-  // Optimista: el +1 se ve al instante y la respuesta del servidor lo confirma.
+  // Recibe el lote de useLiveQueue: la tarjeta ya muestra los toques y acá solo llega lo confirmado.
   async function handleLiveOps(entryId, ops) {
-    setTournament((prev) => {
-      if (!prev) return prev;
-      const list = Array.isArray(prev.live_match) ? prev.live_match : [];
-      return { ...prev, live_match: list.map((e) => (e.id === entryId
-        ? ops.reduce((acc, op) => (acc ? applyLiveOp(acc, op) ?? acc : acc), e)
-        : e)) };
-    });
     try {
       const res = await api.tournaments.liveOps(tournament.id, entryId, ops);
       setLive(res.live_match);
+      return { entry: res.entry };
     } catch (err) {
+      if (esReintentable(err)) return { reintentar: true };
       showToast(err.message, 'error');
       reload(true);
+      return { error: true };
     }
   }
 

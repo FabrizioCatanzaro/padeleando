@@ -1,5 +1,6 @@
 // Espejo de lib/live.js de la API: las operaciones se aplican antes de que responda el servidor.
-export const MAX_GAMES = 20;
+// Un set de padel termina 7-5 o 7-6: nadie pasa de 7.
+export const MAX_GAMES = 7;
 
 export function setWinner(s) {
   if (!s || s.s1 === s.s2) return null;
@@ -18,6 +19,15 @@ export function setsVivo(entry) {
   const sets = entry?.sets?.length ? entry.sets : [{ s1: 0, s2: 0 }];
   const ultimo = sets.length - 1;
   return sets.map((s, i) => ({ s1: s.s1, s2: s.s2, actual: i === ultimo, gana: i === ultimo ? null : setWinner(s) }));
+}
+
+// Una respuesta vieja no pisa una más nueva: de cada partido queda la versión más alta.
+export function fusionarVivos(prev, next) {
+  const antes = new Map((Array.isArray(prev) ? prev : []).filter((e) => e?.id).map((e) => [e.id, e]));
+  return (Array.isArray(next) ? next : []).map((e) => {
+    const p = antes.get(e?.id);
+    return p && (p.version ?? 0) > (e.version ?? 0) ? p : e;
+  });
 }
 
 export const liveEntries = (t) => (Array.isArray(t?.live_match) ? t.live_match.filter((e) => e && e.id) : []);
