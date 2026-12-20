@@ -24,6 +24,7 @@ import ParaSumarte from './Inicio/ParaSumarte';
 import { useParaSumarte, useParaSeguir } from './Inicio/useInicio';
 import { StatRail, LiveBand } from './PanelBands';
 import Pendientes from './Inicio/Pendientes';
+import PerfilIncompleto from './Inicio/PerfilIncompleto';
 import Agenda from './Inicio/Agenda';
 import ResumenCard from './Inicio/ResumenCard';
 import ClubesCerca from './Inicio/ClubesCerca';
@@ -110,6 +111,12 @@ export default function HomeView() {
   const [pintado, setPintado] = useState(false);
   // Inicio se pinta entero cuando llegó lo de arriba (en vivo) y lo de la columna: así nada empuja.
   const [conColumna] = useState(() => typeof window !== 'undefined' && window.matchMedia?.('(min-width: 1280px)').matches);
+  // El aviso de perfil va arriba: espera el resumen (2 s como mucho) para no empujar al llegar.
+  const [sinResumen, setSinResumen] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setSinResumen(true), 2000);
+    return () => clearTimeout(id);
+  }, []);
   const sumarte = useParaSumarte();
   const seguir = useParaSeguir(isLoggedIn && conColumna);
 
@@ -351,7 +358,7 @@ export default function HomeView() {
   ].filter(Boolean).join(' · ') || 'Todo tranquilo por acá';
 
   // Una vez pintado no vuelve al esqueleto: después cada bloque se actualiza solo.
-  const faltaAlgo = isLoggedIn && !pintado && (!homeListo || !sumarte.listo || !seguir.listo || (conColumna && nearbyStatus === 'loading'));
+  const faltaAlgo = isLoggedIn && !pintado && (!homeListo || (!summary && !sinResumen) || !sumarte.listo || !seguir.listo || (conColumna && nearbyStatus === 'loading'));
   if (!loading && !faltaAlgo && isLoggedIn && !pintado) setPintado(true);
   const esperando = loading || faltaAlgo;
   if (esperando) return (
@@ -550,6 +557,7 @@ export default function HomeView() {
                     : firstSteps && <FirstSteps steps={firstSteps} onDismiss={handleDismissSteps} />
                 )}
 
+              <PerfilIncompleto profile={summary?.profile} />
               <Pendientes friendlies={agenda?.pending?.friendlies} registrations={agenda?.pending?.registrations} />
               <Agenda items={agenda?.items ?? null} />
 
