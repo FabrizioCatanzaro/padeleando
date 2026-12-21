@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { api } from '../../utils/api'
 import { useAuth } from '../../context/useAuth'
 import { useToast } from '../../context/useToast'
-import { groupBookings } from '../../utils/bookings'
+import { groupBookings, cancelPreview, pagoTexto } from '../../utils/bookings'
 import { formatMoney } from '../../utils/money'
 import { DAYS, dayGridIndex, todayLocalStr } from './scheduleGrid'
 
@@ -28,12 +28,14 @@ export default function ClubMyBookings({ club, refreshKey }) {
       .sort((a, b) => `${a.date} ${a.startTime}`.localeCompare(`${b.date} ${b.startTime}`))
   }, [rows, club.id])
 
-  async function cancel(groupId) {
-    setBusy(groupId)
+  async function cancel(g) {
+    const aviso = cancelPreview(g)
+    if (!window.confirm(`¿Cancelar el turno del ${g.date.slice(8)}/${Number(g.date.slice(5, 7))} a las ${g.startTime}?${aviso ? `\n\n${aviso}` : ''}`)) return
+    setBusy(g.group_id)
     try {
-      await api.bookings.cancelMine(groupId, {})
-      setRows((rs) => rs.map((r) => (r.group_id === groupId ? { ...r, status: 'rejected' } : r)))
-      showToast('Reserva cancelada. El club ya recibió el aviso.')
+      const res = await api.bookings.cancelMine(g.group_id, {})
+      setRows((rs) => rs.map((r) => (r.group_id === g.group_id ? { ...r, status: 'rejected' } : r)))
+      showToast(res.refund_amount > 0 ? `Reserva cancelada. Te devolvemos ${formatMoney(res.refund_amount)}.` : 'Reserva cancelada. El club ya recibió el aviso.')
     } catch (e) {
       showToast(e.message, 'error')
     } finally {
@@ -56,13 +58,20 @@ export default function ClubMyBookings({ club, refreshKey }) {
               <span className="block font-bold text-white text-sm">{g.startTime} a {g.endTime}{g.court_name ? ` · ${g.court_name}` : ''}</span>
               <span className={`flex items-center gap-1.5 text-[12px] mt-1 ${g.status === 'confirmed' ? 'text-green' : 'text-premium'}`}>
                 <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full ${g.status === 'confirmed' ? 'bg-green' : 'bg-premium'}`} />
-                {g.status === 'confirmed' ? 'Confirmada' : 'Esperando al club'}
+                {g.status === 'confirmed' ? 'Confirmada' : g.status === 'awaiting_payment' ? 'Falta pagar' : 'Esperando al club'}
                 {g.totalPrice != null && <span className="text-secondary"> · {formatMoney(g.totalPrice)}</span>}
               </span>
+              {pagoTexto(g) && g.status !== 'awaiting_payment' && <span className="block text-[12px] text-secondary mt-0.5">{pagoTexto(g)}</span>}
             </span>
-            <button type="button" onClick={() => cancel(g.group_id)} disabled={busy === g.group_id}
+            {g.status === 'awaiting_payment' && g.checkout_url && (
+              <a href={g.checkout_url}
+                className="shrink-0 min-h-10 px-3 inline-flex items-center rounded-lg bg-brand text-base text-[13px] font-bold no-underline">
+                Pagar
+              </a>
+            )}
+            <button type="button" onClick={() => cancel(g)} disabled={busy === g.group_id}
               className="shrink-0 min-h-10 px-3 rounded-lg border border-border-strong bg-transparent text-content text-[13px] font-semibold cursor-pointer hover:text-white disabled:opacity-50">
-              Cancelar
+              {g.status === 'awaiting_payment' ? 'Soltar' : 'Cancelar'}
             </button>
           </div>
         ))}

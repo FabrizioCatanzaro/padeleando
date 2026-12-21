@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { X } from 'lucide-react'
 import { api } from '../../utils/api'
 import { useToast } from '../../context/useToast'
-import { clubToForm, formToClub } from './clubForm'
+import { clubToForm, formToClub, hasPlace } from './clubForm'
 import ClubFormFields from './ClubFormFields'
 import Btn from '../shared/Btn'
 
@@ -24,6 +24,10 @@ export default function ClubRequestModal({ initialName = '', club = null, onClos
     }
     if (form.lat == null || form.lon == null) {
       setError('Marcá la ubicación del club en el mapa')
+      return
+    }
+    if (!isEdit && !hasPlace(form)) {
+      setError('Elegí la provincia y la localidad del club')
       return
     }
     setError(null)

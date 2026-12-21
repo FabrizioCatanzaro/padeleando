@@ -80,7 +80,7 @@ export default function Sidebar() {
           {clubs.map((c) => {
             const active = pathname === `/club/${c.id}`
             return (
-              <Link key={c.id} to={`/club/${c.id}`} title={c.name} aria-current={active ? 'page' : undefined}
+              <Link key={c.id} to={`/club/${c.id}/panel`} target="_blank" rel="noopener" title={`${c.name} · abre el panel en otra pestaña`} aria-current={active ? 'page' : undefined}
                 className={`${ITEM} justify-center xl:justify-start ${active ? 'bg-brand/10 text-brand font-bold' : 'text-content font-semibold hover:bg-surface-alt hover:text-white'}`}>
                 <Building2 size={20} className="shrink-0" />
                 <span className="hidden xl:inline truncate min-w-0">{c.name}</span>

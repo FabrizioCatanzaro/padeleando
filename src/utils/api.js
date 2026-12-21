@@ -77,6 +77,7 @@ function imageForm(file, extraFields = {}) {
 const copaQ = (cup) => (cup === 'plata' ? '?copa=plata' : '')
 
 const qs = (params) => new URLSearchParams(Object.entries(params).filter(([, v]) => v !== null && v !== undefined && v !== '')).toString()
+const placeQs = (place = {}) => (place?.province_id ? `&province_id=${place.province_id}${place.locality ? `&locality=${encodeURIComponent(place.locality)}` : ''}` : '')
 
 export const api = {
   auth: {
@@ -130,7 +131,7 @@ export const api = {
   clubs: {
     list:        (q = '')      => req('GET',    `/clubs?q=${encodeURIComponent(q)}`),
     nearby:      (lat, lon, radius = 20) => req('GET', `/clubs/nearby?lat=${lat}&lon=${lon}&radius=${radius}`),
-    browse:      (q = '')      => req('GET',    `/clubs?stats=1&limit=60&q=${encodeURIComponent(q)}`),
+    browse:      (q = '', place = {}) => req('GET', `/clubs?stats=1&limit=100&q=${encodeURIComponent(q)}${placeQs(place)}`),
     nearbyStats: (lat, lon)    => req('GET',    `/clubs/nearby?lat=${lat}&lon=${lon}&radius=20&stats=1`),
     get:         (id)          => req('GET',    `/clubs/${id}`),
     events:      (id)          => req('GET',    `/clubs/${id}/events`),
@@ -149,6 +150,7 @@ export const api = {
     unfollow: (id)             => req('DELETE', `/clubs/${id}/follow`),
     requests: {
       create:  (body)          => req('POST',  '/clubs/requests', body),
+      createWithClaim: (formData) => reqMultipart('POST', '/clubs/requests', formData),
       list:    (status = 'pending') => req('GET', `/clubs/requests?status=${status}`),
       respond: (id, action, extra) => req('PATCH', `/clubs/requests/${id}`, { action, ...(extra ?? {}) }),
     },
@@ -167,10 +169,33 @@ export const api = {
       remove: (clubId, courtId)     => req('DELETE', `/clubs/${clubId}/courts/${courtId}`),
       move:   (clubId, courtId, direction) => req('PATCH', `/clubs/${clubId}/courts/${courtId}/move`, { direction }),
     },
+    pricing: {
+      save: (clubId, body) => req('PUT', `/clubs/${clubId}/pricing`, body),
+    },
+    agenda:          (clubId, date) => req('GET',   `/clubs/${clubId}/agenda?date=${date}`),
+    bookingSettings: (clubId, body) => req('PATCH', `/clubs/${clubId}/booking-settings`, body),
+    fixedTurns: {
+      list:    (clubId)                       => req('GET',    `/clubs/${clubId}/fixed-turns`),
+      preview: (clubId, body)                 => req('POST',   `/clubs/${clubId}/fixed-turns`, { ...body, preview: true }),
+      create:  (clubId, body)                 => req('POST',   `/clubs/${clubId}/fixed-turns`, body),
+      update:  (clubId, turnId, body)         => req('PATCH',  `/clubs/${clubId}/fixed-turns/${turnId}`, body),
+      date:    (clubId, turnId, date, action) => req('POST',   `/clubs/${clubId}/fixed-turns/${turnId}/dates/${date}`, { action }),
+      end:     (clubId, turnId)               => req('DELETE', `/clubs/${clubId}/fixed-turns/${turnId}`),
+    },
+    staff: {
+      list:         (clubId)               => req('GET',    `/clubs/${clubId}/staff`),
+      invite:       (clubId, body)         => req('POST',   `/clubs/${clubId}/staff/invites`, body),
+      resend:       (clubId, inviteId)     => req('POST',   `/clubs/${clubId}/staff/invites/${inviteId}/resend`),
+      cancelInvite: (clubId, inviteId)     => req('DELETE', `/clubs/${clubId}/staff/invites/${inviteId}`),
+      update:       (clubId, userId, perms) => req('PATCH', `/clubs/${clubId}/staff/${userId}`, { perms }),
+      remove:       (clubId, userId)       => req('DELETE', `/clubs/${clubId}/staff/${userId}`),
+      respond:      (inviteId, action)     => req('PATCH',  `/club-staff-invites/${inviteId}`, { action }),
+    },
     bookings: {
       list:         (clubId, from, to) => req('GET',  `/clubs/${clubId}/bookings?from=${from}&to=${to}`),
       create:       (clubId, body)     => req('POST', `/clubs/${clubId}/bookings`, body),
       createManual: (clubId, body)     => req('POST', `/clubs/${clubId}/bookings/manual`, body),
+      markBalancePaid: (clubId, groupId) => req('PATCH', `/clubs/${clubId}/bookings/${groupId}`, { balance_paid: true }),
       manage:       (clubId)           => req('GET',   `/clubs/${clubId}/bookings/manage`),
       occupancy:    (clubId)           => req('GET',   `/clubs/${clubId}/bookings/occupancy`),
       decide:       (clubId, groupId, body) => req('PATCH', `/clubs/${clubId}/bookings/${groupId}`, body),
@@ -185,6 +210,9 @@ export const api = {
   bookings: {
     mine:       ()               => req('GET',   '/bookings/mine'),
     cancelMine: (groupId, body)  => req('PATCH', `/bookings/mine/${groupId}`, body),
+    fixed:       ()              => req('GET',    '/bookings/fixed'),
+    absence:     (turnId, date)  => req('POST',   `/bookings/fixed/${turnId}/absence`, { date }),
+    undoAbsence: (turnId, date)  => req('DELETE', `/bookings/fixed/${turnId}/absence/${date}`),
   },
   players: {
     search:               (q, groupId, mine) => req('GET', `/players?q=${encodeURIComponent(q)}${groupId ? `&groupId=${groupId}` : ''}${mine ? '&mine=true' : ''}`),
@@ -270,7 +298,7 @@ export const api = {
   },
   padeleros: {
     players:    ()         => req('GET', '/padeleros/players'),
-    organizers: (lat, lon) => req('GET', `/padeleros/organizers${lat != null ? `?lat=${lat}&lon=${lon}` : ''}`),
+    organizers: (lat, lon, place = {}) => req('GET', `/padeleros/organizers?${lat != null ? `lat=${lat}&lon=${lon}` : ''}${placeQs(place)}`),
   },
 
   follows: {
@@ -301,6 +329,10 @@ export const api = {
     user:          (id)                     => req('GET',  `/admin/users/${id}`),
     tournaments:   (params = {})            => req('GET',  `/admin/tournaments?${qs(params)}`),
     clubs:         (params = {})            => req('GET',  `/admin/clubs?${qs(params)}`),
+    clubLocations: ()                       => req('GET',  '/admin/clubs/locations'),
+    saveClubLocations: (items)              => req('PATCH', '/admin/clubs/locations', { items }),
+    confirmClubLocations: (ids)             => req('POST', '/admin/clubs/locations/confirm', ids ? { ids } : {}),
+    setClubLocation: (id, place)            => req('PATCH', `/admin/clubs/${id}/location`, place),
     grantPremium:  (userId, duration_days, preapproval_id, plan) => req('POST', `/admin/users/${userId}/grant-premium`, { duration_days, preapproval_id, plan }),
     extendPlan:    (userId, days)           => req('POST', `/admin/users/${userId}/extend-plan`, { days }),
     revokePremium: (userId)                 => req('POST', `/admin/users/${userId}/revoke-premium`),

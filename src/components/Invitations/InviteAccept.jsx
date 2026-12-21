@@ -5,6 +5,7 @@ import { useAuth } from '../../context/useAuth';
 import { useToast } from '../../context/useToast';
 import Btn from '../shared/Btn';
 import Loader from '../Loader/Loader';
+import { permsTexto } from '../../utils/clubStaff';
 import { Users, ArrowLeftRight, ChevronLeft, UserCheck, CheckCheck } from 'lucide-react';
 
 export default function InviteAccept() {
@@ -43,9 +44,10 @@ export default function InviteAccept() {
       showToast(
         res.kind === 'transfer' ? '¡Ahora sos el dueño!'
         : res.kind === 'player' ? '¡Listo! Ya estás vinculado.'
+        : res.kind === 'club_staff' ? '¡Ya sos encargado del club!'
         : '¡Ya sos co-organizador!'
       );
-      navigate(`/cat/${res.group_id}`);
+      navigate(res.kind === 'club_staff' ? `/club/${res.club_id}` : `/cat/${res.group_id}`);
     } catch (e) {
       // Perdió la carrera: alguien aceptó entre que se abrió la pantalla y el
       // clic. Es el mismo desenlace que un link ya usado, así que se muestra
@@ -119,6 +121,7 @@ export default function InviteAccept() {
 
   const isTransfer = info.kind === 'transfer';
   const isPlayer   = info.kind === 'player';
+  const isStaff    = info.kind === 'club_staff';
   const Icon = isTransfer ? ArrowLeftRight : isPlayer ? UserCheck : Users;
 
   return (
@@ -130,12 +133,15 @@ export default function InviteAccept() {
         <div className="font-condensed font-bold text-2xl text-white tracking-wide mb-1">
           {isTransfer ? 'Transferencia de propiedad'
             : isPlayer ? 'Invitación a jugar'
+            : isStaff ? 'Invitación a un club'
             : 'Invitación a co-organizar'}
         </div>
         <div className="text-secondary text-sm leading-relaxed">
           <span className="text-white font-semibold">@{info.from?.username ?? info.from?.name ?? 'Alguien'}</span>
           {isTransfer
             ? <> quiere transferirte la propiedad de <span className="text-brand font-semibold">{info.group?.name}</span>.</>
+            : isStaff
+              ? <> te invitó a ser encargado de <span className="text-brand font-semibold">{info.club?.name}</span>: {permsTexto(info.perms)}.</>
             : isPlayer
               ? <> te invitó a jugar en <span className="text-brand font-semibold">{info.group?.name}</span> como <span className="text-brand font-semibold">{info.player?.name}</span>.</>
               : <> te invitó a co-organizar <span className="text-brand font-semibold">{info.group?.name}</span>.</>}

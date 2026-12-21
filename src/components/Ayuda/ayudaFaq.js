@@ -30,6 +30,11 @@ export const GRUPOS = [
         a: 'Un partido de 2 contra 2 fuera de un torneo. Podés crear uno abierto para que se sume gente, o cargar uno que ya jugaste. Cuenta en tu perfil cuando la pareja rival confirma el resultado.',
       },
       {
+        id: 'club-nuevo',
+        q: 'Mi club no aparece. ¿Cómo lo sumo?',
+        a: 'En Padeleros › Clubes tocá Solicitar club. Marcá el club en el mapa y revisá la provincia y la localidad. Si sos el dueño o el encargado, prendé esa opción y subí 3 fotos: así el club queda a tu nombre cuando lo aprobemos. Te avisamos por notificación y por mail.',
+      },
+      {
         id: 'seguir-torneo',
         q: '¿Puedo seguir un torneo sin jugarlo?',
         a: 'Sí. Cada torneo tiene un link público con los resultados en vivo. No hace falta tener cuenta para verlo.',

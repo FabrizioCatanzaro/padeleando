@@ -42,15 +42,12 @@ function mapsUrl(club) {
 }
 
 const ClubBooking = lazy(() => import('./ClubBooking'))
-const ClubBookingManage = lazy(() => import('./ClubBookingManage'))
 
 const BASE_TABS = [
   { id: 'resumen',  label: 'Resumen' },
   { id: 'reservar', label: 'Reservar' },
 ]
-// Solo quien gestiona las reservas ve la pestaña de gestión
-const MANAGE_TAB = { id: 'gestion', label: 'Gestión de reservas' }
-const TAB_IDS = ['resumen', 'reservar', 'fotos', 'gestion']
+const TAB_IDS = ['resumen', 'reservar', 'fotos']
 
 export default function ClubProfileView() {
   const { id } = useParams()
@@ -71,23 +68,18 @@ export default function ClubProfileView() {
   const [showClaim, setShowClaim] = useState(false)
   const [showMpPremium, setShowMpPremium] = useState(false)
 
-  const handlePendingBookingsChange = useCallback((pending_bookings_count) => {
-    setClub((c) => (c && c.pending_bookings_count !== pending_bookings_count ? { ...c, pending_bookings_count } : c))
-  }, [])
-
   // El dueño verificado edita directo como un admin; el resto solo sugiere cambios
-  const canManage = isAdmin || !!club?.is_owner
+  const canManage = isAdmin || !!club?.is_owner || !!club?.can_manage
   // Lo calcula el back (can_manage_bookings): el admin solo gestiona clubes sin dueño
   const canManageBookings = !!club?.can_manage_bookings
   const photoCount = club?.photos?.length ?? 0
   const tabs = useMemo(() => [
     ...BASE_TABS,
     ...(photoCount ? [{ id: 'fotos', label: 'Fotos' }] : []),
-    ...(canManageBookings ? [MANAGE_TAB] : []),
-  ], [canManageBookings, photoCount])
+  ], [photoCount])
   const grid = useMemo(() => parseScheduleToGrid(club?.schedule), [club?.schedule])
   function handlePedir() {
-    if (canManage) { navigate(`/club/${id}/editar`); return }
+    if (canManage) { navigate(`/club/${id}/panel?tab=config&sec=datos`); return }
     if (!isLoggedIn) { navigate('/login'); return }
     setShowEditRequest(true)
   }
@@ -120,6 +112,11 @@ export default function ClubProfileView() {
     fetchData(id, { silent: true })
   }, [viewerKey, id, fetchData])
 
+  // La gestión de reservas vive en el panel: los links viejos con ?tab=gestion van ahí
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('tab') === 'gestion') navigate(`/club/${id}/panel`, { replace: true })
+  }, [id, navigate])
+
   // Vuelta de Mercado Pago: OAuth Connect (?mp=) o pago de una reserva (?pago=).
   // Se limpia el query param para no repetir el toast si recargan la página.
   useEffect(() => {
@@ -131,8 +128,9 @@ export default function ClubProfileView() {
     else if (mp === 'error') showToast('No se pudo vincular Mercado Pago. Probá de nuevo.', 'error')
     else if (pago === 'exito') showToast('Pago recibido. Tu turno se confirma en cuanto Mercado Pago lo acredite.')
     else if (pago === 'pendiente') showToast('Tu pago quedó pendiente en Mercado Pago.')
-    else if (pago === 'error') showToast('El pago no se pudo completar.', 'error')
-    navigate(`/club/${id}`, { replace: true })
+    else if (pago === 'error') showToast('El pago no se completó. El turno sigue guardado unos minutos: reintentalo desde Tus reservas.', 'error', 6000)
+    const tab = params.get('tab')
+    navigate(`/club/${id}${tab ? `?tab=${tab}` : ''}`, { replace: true })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id])
 
@@ -193,7 +191,7 @@ export default function ClubProfileView() {
   return (
     <div className="bg-base text-content font-sans pb-15">
       <ClubHero club={club} maps={maps} status={status} price={priceFrom(activeCourts)}
-        canManage={canManage} bookable={bookable} onReservar={goReservar}
+        canManage={canManage} canPanel={canManageBookings || canManage} bookable={bookable} onReservar={goReservar}
         follow={canManage ? null : <ClubFollowButton club={club} onChange={(st) => setClub((c) => ({ ...c, ...st }))} />} />
 
       <div className="grid grid-cols-3 sm:grid-cols-6 border-b border-border">
@@ -214,11 +212,6 @@ export default function ClubProfileView() {
             {t.label}
             {t.id === 'fotos' && (
               <span className={`font-sans text-[11px] rounded px-1.5 py-0.5 ${tab === t.id ? 'bg-brand text-base' : 'bg-border-mid text-secondary'}`}>{photoCount}</span>
-            )}
-            {t.id === 'gestion' && club.pending_bookings_count > 0 && (
-              <span className={`font-sans text-[11px] rounded px-1.5 py-0.5 ${tab === t.id ? 'bg-brand text-base' : 'bg-border-mid text-secondary'}`}>
-                {club.pending_bookings_count}
-              </span>
             )}
           </button>
         ))}
@@ -269,7 +262,6 @@ export default function ClubProfileView() {
               <div className="mt-10 flex justify-center"><div className="w-full max-w-[300px]"><AdBanner /></div></div>
             </>
           )}
-          {tab === 'gestion' && canManageBookings && <ClubBookingManage club={club} onPendingCountChange={handlePendingBookingsChange} />}
         </Suspense>
       </div>
 

@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { ubicacionDesdeMapa } from '../../utils/georef'
+import { ZonaSelects } from '../shared/ZonaFiltro'
 import { MapPin, Instagram, Facebook, Globe, Phone, MessageCircle, Check } from 'lucide-react'
 import MapPicker from '../shared/MapPicker'
 import ClubScheduleFields from './ClubScheduleFields'
@@ -10,9 +12,24 @@ const inputCls = 'w-full bg-surface border border-border-mid text-white px-3 py-
 export default function ClubFormFields({ form, patch, realCourtsCount = 0 }) {
   const [showMap, setShowMap] = useState(false)
 
+  const [detecting, setDetecting] = useState(false)
+
   function onMapConfirm(lat, lon, displayName) {
     patch({ lat, lon, ...(displayName ? { location_name: displayName } : {}) })
     setShowMap(false)
+    setDetecting(true)
+    ubicacionDesdeMapa(lat, lon)
+      .then((u) => { if (u?.province_id) patch({ ...u, placeFromMap: true }) })
+      .catch(() => {})
+      .finally(() => setDetecting(false))
+  }
+
+  function onPlace(z) {
+    const sameProvince = z?.province_id === form.province_id
+    patch({
+      province_id: z?.province_id ?? null, province: z?.province ?? null, locality: z?.locality ?? null,
+      department: sameProvince ? form.department : null, placeFromMap: false,
+    })
   }
 
   return (
@@ -38,6 +55,18 @@ export default function ClubFormFields({ form, patch, realCourtsCount = 0 }) {
           {form.lat
             ? <><Check size={11} strokeWidth={3} className="shrink-0 mt-px" />Ubicación marcada en el mapa</>
             : 'Marcá la ubicación en el mapa (obligatorio para que aparezca en clubes cercanos).'}
+        </p>
+      </div>
+
+      <div>
+        <div className="grid grid-cols-2 gap-3">
+          <ZonaSelects zona={form.province_id ? { province_id: form.province_id, province: form.province, locality: form.locality } : null}
+            onChange={onPlace} buttonClass={inputCls} />
+        </div>
+        <p className="text-[10px] font-mono mt-1.5 text-muted">
+          {detecting ? 'Buscando la provincia y la localidad del mapa…'
+            : form.placeFromMap ? 'Provincia y localidad desde el mapa. Si no son correctas, cambialas.'
+              : 'Provincia y localidad (*): se completan al marcar el mapa.'}
         </p>
       </div>
 

@@ -97,6 +97,8 @@ const BY_TYPE = {
   join_request:       (n) => `${actor(n)} solicitó unirse a ${torneoConCategoria(n)}`,
   join_request_decided: claimText,
   collab_invite:      (n) => `${actor(n)} te invitó a co-organizar ${grupo(n)}`,
+  club_staff_invite:  (n) => `${actor(n)} te invitó a ser encargado de ${n.body ?? 'un club'}`,
+  club_staff_joined:  (n) => `${actor(n)} ahora es encargado de tu club: ${n.body ?? ''}`.trim(),
   ownership_transfer: (n) => `${actor(n)} quiere transferirte ${grupo(n)}`,
   ownership_received: (n) => `Ahora sos el dueño de ${grupo(n)}`,
   player_unlinked:    (n) => `${actor(n)} te desvinculó de ${grupo(n)}`,
@@ -108,6 +110,8 @@ const BY_TYPE = {
   admin_message:      (n) => n.body ?? 'Mensaje del equipo',
   booking_decided:    (n) => n.body ?? 'Novedades sobre tu turno',
   booking_requested:  (n) => n.body ?? 'Nueva solicitud de turno',
+  fixed_turn_created: (n) => n.body ?? 'Tenés un turno fijo nuevo',
+  fixed_turn_absence: (n) => n.body ?? 'Un turno fijo avisó que no viene',
   booking_cancelled:  (n) => n.body ?? 'Se canceló una reserva',
   ...Object.fromEntries(Object.keys(FRIENDLY_TEXT).map((t) => [t, friendlyText])),
 };
@@ -132,3 +136,7 @@ export function notifSummary(n) {
   const fn = BY_TYPE[n.type];
   return clip(fn ? fn(n) : 'Tenés una notificación nueva');
 }
+
+// Avisos para quien gestiona el club van al panel; los del jugador, al club
+const PANEL_TYPES = new Set(['booking_requested', 'booking_cancelled', 'fixed_turn_absence'])
+export const bookingNotifHref = (n) => (PANEL_TYPES.has(n.type) ? `/club/${n.entity_id}/panel` : `/club/${n.entity_id}?tab=reservar`)

@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
-import { isSlotTaken, pendingGroupIdsFor } from './bookingAvailability'
+import { MoonStar } from 'lucide-react'
+import { isSlotTaken, isSlotDark, isSlotFixed, pendingGroupIdsFor } from './bookingAvailability'
 import { shortDayLabel } from './scheduleGrid'
 import SlotSelectionPanel from './SlotSelectionPanel'
 
@@ -23,7 +24,7 @@ export default function BookingGridDesktop({
 }) {
   const now = nowKey()
   const hasHighDemand = useMemo(
-    () => slots.some((s) => courts.some((c) => !isSlotTaken(bookings, c.id, s) && pendingGroupIdsFor(bookings, c.id, [s]).size > 0)),
+    () => slots.some((s) => courts.some((c) => !isSlotTaken(bookings, c, s) && pendingGroupIdsFor(bookings, c.id, [s]).size > 0)),
     [slots, courts, bookings],
   )
   const headerGroups = useMemo(() => buildHeaderGroups(slots), [slots])
@@ -46,7 +47,7 @@ export default function BookingGridDesktop({
           ))}
           {courts.map((court) => (
             <CourtRow key={court.id ?? 'default'} court={court} slots={slots} bookings={bookings}
-              selection={selection} onSelect={onSelect} onCancelSelection={onCancelSelection} now={now} />
+              selection={selection} onSelect={onSelect} onCancelSelection={onCancelSelection} now={now} canManage={canManage} />
           ))}
         </div>
         <p className="m-0 px-4 py-3 text-[12px] text-dim">
@@ -108,7 +109,7 @@ function computePopoverStyle(rect) {
 
 // Pasados y ocupados seguidos se funden en un bloque; los libres van de a media hora
 function buildSegments(court, slots, bookings, now) {
-  const kind = (s) => (keyOf(s) <= now ? 'past' : isSlotTaken(bookings, court.id, s) ? 'taken' : 'free')
+  const kind = (s) => (keyOf(s) <= now ? 'past' : isSlotDark(court, s) ? 'dark' : isSlotFixed(bookings, court.id, s) ? 'fixed' : isSlotTaken(bookings, court, s) ? 'taken' : 'free')
   const segments = []
   let i = 0
   while (i < slots.length) {
@@ -122,7 +123,7 @@ function buildSegments(court, slots, bookings, now) {
   return segments
 }
 
-function CourtRow({ court, slots, bookings, selection, onSelect, onCancelSelection, now }) {
+function CourtRow({ court, slots, bookings, selection, onSelect, onCancelSelection, now, canManage }) {
   const segments = useMemo(() => buildSegments(court, slots, bookings, now), [court, slots, bookings, now])
   const mine = selection?.courtId === court.id
   return (
@@ -142,11 +143,23 @@ function CourtRow({ court, slots, bookings, selection, onSelect, onCancelSelecti
           return <div key={`p-${seg.startIndex}`} aria-hidden="true" className={`border-b border-border ${edge}`}
             style={{ gridColumn: `span ${seg.count}`, background: 'repeating-linear-gradient(135deg, var(--color-surface) 0 6px, var(--color-surface-alt) 6px 12px)' }} />
         }
-        if (seg.type === 'taken') {
+        if (seg.type === 'dark') {
+          return (
+            <div key={`d-${seg.startIndex}`} style={{ gridColumn: `span ${seg.count}` }} className={`border-b border-border py-2 px-0.5 ${edge}`}>
+              <span className="h-full min-h-12 rounded-md border border-dashed border-border-mid flex items-center gap-1 px-2 text-[11px] text-dim overflow-hidden whitespace-nowrap">
+                {seg.count >= 3 && <><MoonStar size={12} aria-hidden="true" />Sin luz</>}
+              </span>
+            </div>
+          )
+        }
+        if (seg.type === 'taken' || seg.type === 'fixed') {
+          const fijo = seg.type === 'fixed'
           return (
             <div key={`t-${seg.startIndex}`} style={{ gridColumn: `span ${seg.count}` }} className={`border-b border-border py-2 px-0.5 ${edge}`}>
-              <span className="h-full min-h-12 rounded-md bg-border-mid flex items-center px-2 text-[11px] text-dim overflow-hidden whitespace-nowrap">
-                {seg.count >= 3 ? 'Ocupado' : ''}
+              <span className={`h-full min-h-12 rounded-md flex items-center px-2 text-[11px] overflow-hidden whitespace-nowrap ${
+                fijo ? 'bg-cyan/15 border border-cyan/50 text-cyan font-semibold' : 'bg-border-mid text-dim'
+              }`}>
+                {seg.count >= 2 ? (fijo ? 'Fijo' : canManage ? 'Eventual' : 'Ocupado') : ''}
               </span>
             </div>
           )

@@ -4,6 +4,9 @@ import { MapPin } from 'lucide-react'
 import { api } from '../../utils/api'
 import { useAuth } from '../../context/useAuth'
 import { useGeolocation } from '../../hooks/useGeolocation'
+import { useZona } from '../../hooks/useZona'
+import { placeLabel, placeParams } from '../../utils/ubicacion'
+import ZonaFiltro from '../shared/ZonaFiltro'
 import PlayerAvatar from '../shared/PlayerAvatar'
 import { shortDay, dayKey } from '../../utils/agenda'
 import { FollowButton, Spinner, SECTION_TITLE } from './parts'
@@ -43,15 +46,17 @@ function OrganizerCard({ o, canFollow, today }) {
 export default function Organizadores() {
   const { isLoggedIn } = useAuth()
   const [geo, locate] = useGeolocation()
+  const { zona, setZona, perfilZona } = useZona()
   const [near, setNear] = useState(false)
   const [result, setResult] = useState({ key: null, rows: null })
   const coords = near && geo.status === 'done' ? geo.coords : null
-  const key = coords ? `${coords.lat},${coords.lon}` : 'all'
+  const place = near ? null : zona
+  const key = JSON.stringify(coords ? { near: [coords.lat, coords.lon] } : placeParams(place))
 
   useEffect(() => {
     let cancelled = false
-    const [lat, lon] = key === 'all' ? [] : key.split(',')
-    api.padeleros.organizers(lat, lon)
+    const k = JSON.parse(key)
+    api.padeleros.organizers(k.near?.[0], k.near?.[1], k)
       .then((rows) => { if (!cancelled) setResult({ key, rows }) })
       .catch(() => { if (!cancelled) setResult({ key, rows: [] }) })
     return () => { cancelled = true }
@@ -63,6 +68,11 @@ export default function Organizadores() {
     if (next && geo.status !== 'done') locate()
   }
 
+  function elegirZona(z) {
+    setZona(z)
+    setNear(false)
+  }
+
   const rows = result.key === key ? result.rows : null
   const today = dayKey()
 
@@ -70,6 +80,7 @@ export default function Organizadores() {
     <AdRail>
       <div className="flex flex-col gap-6">
         <div className="flex flex-wrap items-center gap-2.5">
+          <div className="w-full sm:w-auto sm:max-w-64"><ZonaFiltro zona={zona} onChange={elegirZona} perfilZona={perfilZona} off={near} /></div>
           <button type="button" aria-pressed={near} onClick={toggleNear}
             className={`h-10 px-3.5 rounded-lg font-sans text-[12.5px] font-bold cursor-pointer inline-flex items-center gap-1.5 transition-colors ${near ? 'border border-brand/50 bg-brand/10 text-brand' : 'border border-border-mid bg-surface text-content hover:text-white'}`}>
             <MapPin size={14} />Cerca de mí
@@ -79,9 +90,9 @@ export default function Organizadores() {
           <span className="sm:ml-auto font-sans text-[12px] text-secondary">Con categorías públicas y un torneo en los últimos 90 días</span>
         </div>
         <section aria-labelledby="pd-orgs">
-          <h2 id="pd-orgs" className={`${SECTION_TITLE} mb-3`}>{coords ? 'ORGANIZADORES CERCA' : 'ORGANIZADORES ACTIVOS'}</h2>
+          <h2 id="pd-orgs" className={`${SECTION_TITLE} mb-3`}>{coords ? 'ORGANIZADORES CERCA' : place ? `ORGANIZADORES EN ${placeLabel(place).toUpperCase()}` : 'ORGANIZADORES ACTIVOS'}</h2>
           {rows === null && <Spinner />}
-          {rows?.length === 0 && <p className="m-0 font-sans text-[13px] text-secondary">No hay organizadores activos en los últimos 90 días.</p>}
+          {rows?.length === 0 && <p className="m-0 font-sans text-[13px] text-secondary">{place ? 'No hay organizadores activos en esta zona en los últimos 90 días.' : 'No hay organizadores activos en los últimos 90 días.'}</p>}
           {rows?.length > 0 && (
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {rows.map((o) => <OrganizerCard key={o.id} o={o} canFollow={isLoggedIn} today={today} />)}

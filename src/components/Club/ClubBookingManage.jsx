@@ -4,19 +4,23 @@ import { MessageCircle, Phone } from 'lucide-react'
 import { api } from '../../utils/api'
 import { whatsappLink } from './clubForm'
 import { formatMoney } from '../../utils/money'
-import { fmtDate, fmtDateTime, groupBookings } from '../../utils/bookings'
+import { fmtDate, fmtDateTime, groupBookings, historial } from '../../utils/bookings'
 import { useToast } from '../../context/useToast'
+import { useAuth } from '../../context/useAuth'
 import Btn from '../shared/Btn'
+import TurnosFijos from './TurnosFijos/TurnosFijos'
 
 const FILTERS = [
   { id: 'pending',   label: 'PENDIENTES' },
   { id: 'confirmed', label: 'CONFIRMADAS' },
   { id: 'rejected',  label: 'RECHAZADAS' },
+  { id: 'fixed',     label: 'TURNOS FIJOS' },
 ]
 
 // Gestión del dueño: aprobar, rechazar y liberar; cada decisión se aplica al estado local
 export default function ClubBookingManage({ club, onPendingCountChange }) {
   const { showToast } = useToast()
+  const { user } = useAuth()
   const [rows, setRows]       = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError]     = useState(null)
@@ -36,7 +40,7 @@ export default function ClubBookingManage({ club, onPendingCountChange }) {
     const groups = groupBookings(rows)
     const byKey = (g) => `${g.date} ${g.startTime}`
     return {
-      pending:   groups.filter((g) => g.status === 'pending').sort((a, b) => byKey(a).localeCompare(byKey(b))),
+      pending:   groups.filter((g) => g.status === 'pending' || g.status === 'awaiting_payment').sort((a, b) => byKey(a).localeCompare(byKey(b))),
       confirmed: groups.filter((g) => g.status === 'confirmed').sort((a, b) => byKey(a).localeCompare(byKey(b))),
       rejected:  groups.filter((g) => g.status === 'rejected').sort((a, b) => (b.decided_at ?? '').localeCompare(a.decided_at ?? '')),
     }
@@ -48,6 +52,12 @@ export default function ClubBookingManage({ club, onPendingCountChange }) {
     onPendingCountChange?.(pendingCount)
   }, [pendingCount, onPendingCountChange])
 
+  async function markBalance(groupId) {
+    const res = await api.clubs.bookings.markBalancePaid(club.id, groupId)
+    setRows((rs) => rs.map((r) => (r.group_id === groupId ? { ...r, balance_paid_at: res.balance_paid_at, balance_paid_by_name: res.balance_paid_by_name } : r)))
+    showToast('Saldo marcado como cobrado')
+  }
+
   async function decide(groupId, status, decisionReason) {
     const result = await api.clubs.bookings.decide(club.id, groupId, { status, decision_reason: decisionReason })
     const bumped = new Set(result?.bumped_group_ids ?? [])
@@ -55,12 +65,18 @@ export default function ClubBookingManage({ club, onPendingCountChange }) {
     const bumpedReason = 'El club confirmó otra reserva para este mismo horario.'
     setRows((rs) => rs.map((r) => (
       r.group_id === groupId
-        ? { ...r, status, decision_reason: decisionReason ?? null, decided_at: decidedAt }
+        ? { ...r, status, decision_reason: decisionReason ?? null, decided_at: decidedAt, decided_by_name: user?.name ?? null,
+            refund_status: result?.refund_status ?? r.refund_status, refund_amount: result?.refund_amount ?? r.refund_amount }
         : bumped.has(r.group_id)
-          ? { ...r, status: 'rejected', decision_reason: bumpedReason, decided_at: decidedAt }
+          ? { ...r, status: 'rejected', decision_reason: bumpedReason, decided_at: decidedAt, decided_by_name: user?.name ?? null }
           : r
     )))
+    if (result?.refund_status === 'refund_failed') {
+      showToast('El turno se liberó, pero Mercado Pago no hizo el reintegro. Devolvelo desde tu cuenta.', 'error', 7000)
+      return
+    }
     showToast(
+      result?.refund_status === 'refunded' ? `Turno liberado. Se devolvieron ${formatMoney(result.refund_amount)}.` :
       status === 'confirmed' && bumped.size > 0
         ? `Turno confirmado. Se rechazaron ${bumped.size} solicitud${bumped.size === 1 ? '' : 'es'} pendiente${bumped.size === 1 ? '' : 's'} que se superponían, y se les avisó.`
         : status === 'confirmed' ? 'Turno confirmado' : 'Turno actualizado'
@@ -70,7 +86,7 @@ export default function ClubBookingManage({ club, onPendingCountChange }) {
   if (loading) return <p className="text-xs font-mono text-dim">Cargando reservas...</p>
   if (error)   return <p className="text-xs font-mono text-danger">{error}</p>
 
-  const list = byStatus[filter]
+  const list = byStatus[filter] ?? []
 
   return (
     <div>
@@ -80,12 +96,14 @@ export default function ClubBookingManage({ club, onPendingCountChange }) {
             className={`shrink-0 px-3 py-1.5 rounded-lg text-[11px] font-condensed font-bold tracking-wide border cursor-pointer transition-colors ${
               filter === f.id ? 'bg-brand text-base border-brand' : 'bg-transparent text-muted border-border-mid hover:text-white'
             }`}>
-            {f.label}{byStatus[f.id].length > 0 ? ` (${byStatus[f.id].length})` : ''}
+            {f.label}{byStatus[f.id]?.length > 0 ? ` (${byStatus[f.id].length})` : ''}
           </button>
         ))}
       </div>
 
-      {list.length === 0 && (
+      {filter === 'fixed' && <TurnosFijos club={club} />}
+
+      {filter !== 'fixed' && list.length === 0 && (
         <p className="text-[12.5px] text-dim">
           No hay reservas {filter === 'pending' ? 'pendientes' : filter === 'confirmed' ? 'confirmadas' : 'rechazadas'}.
         </p>
@@ -93,14 +111,49 @@ export default function ClubBookingManage({ club, onPendingCountChange }) {
 
       <div className="flex flex-col gap-2.5">
         {list.map((g) => (
-          <BookingCard key={g.group_id} g={g} onDecide={decide} showToast={showToast} />
+          <BookingCard key={g.group_id} g={g} onDecide={decide} onBalance={markBalance} showToast={showToast} />
         ))}
       </div>
     </div>
   )
 }
 
-function BookingCard({ g, onDecide, showToast }) {
+// Cómo pagó y qué falta cobrar
+function PagoResumen({ g, onBalance, showToast }) {
+  const [busy, setBusy] = useState(false)
+  if (g.status === 'awaiting_payment') {
+    return <p className="m-0 mt-2 text-[12px] text-premium">Pagando con Mercado Pago. El turno queda guardado hasta que pague o pasen 10 minutos.</p>
+  }
+  const total = g.totalPrice
+  const paid = g.amount_paid ?? 0
+  const saldo = g.pay_mode === 'club' ? total : g.balance_amount ?? (paid ? Math.max(0, (total ?? 0) - paid) : total)
+  const linea = g.pay_mode === 'deposit' && paid ? `Seña por Mercado Pago ${formatMoney(paid)}`
+    : paid ? `Pagado por Mercado Pago ${formatMoney(paid)}`
+      : g.pay_mode === 'club' ? 'Paga en el club' : null
+  async function mark() {
+    setBusy(true)
+    try { await onBalance(g.group_id) } catch (e) { showToast(e.message, 'error') } finally { setBusy(false) }
+  }
+  return (
+    <div className="mt-2 rounded-md border border-border-mid px-2.5 py-2 text-[12px] text-secondary flex flex-col gap-1">
+      {linea && <span>{linea}</span>}
+      {g.status === 'confirmed' && saldo > 0 && (
+        g.balance_paid_at
+          ? <span className="text-green">Saldo de {formatMoney(saldo)} cobrado{g.balance_paid_by_name ? ` por ${g.balance_paid_by_name}` : ''} el {fmtDateTime(g.balance_paid_at)}</span>
+          : (
+            <span className="flex items-center justify-between gap-2 flex-wrap">
+              <span>Saldo en el club <span className="text-white font-semibold">{formatMoney(saldo)}</span></span>
+              <Btn size="sm" onClick={mark} loading={busy}>Marcar el saldo como cobrado</Btn>
+            </span>
+          )
+      )}
+      {g.refund_status === 'refunded' && <span>Se devolvieron {formatMoney(g.refund_amount)}.</span>}
+      {g.refund_status === 'refund_failed' && <span className="text-danger">No se pudieron devolver {formatMoney(g.refund_amount)}. Hacelo desde tu cuenta de Mercado Pago.</span>}
+    </div>
+  )
+}
+
+function BookingCard({ g, onDecide, onBalance, showToast }) {
   const [busy, setBusy]           = useState(false)
   const [rejecting, setRejecting] = useState(false)
   const [reason, setReason]       = useState('')
@@ -158,10 +211,11 @@ function BookingCard({ g, onDecide, showToast }) {
           </>
         )}
       </div>
-      <div className="text-[10.5px] font-mono text-dim mt-1">
-        Solicitado el {fmtDateTime(g.created_at)}
-        {g.decided_at && ` · Decidido el ${fmtDateTime(g.decided_at)}`}
-      </div>
+      <ul className="list-none m-0 p-0 mt-1.5 flex flex-col gap-0.5 text-[12px] text-secondary">
+        {historial(g).map((l) => <li key={l}>{l}</li>)}
+      </ul>
+      {(g.pay_mode || g.amount_paid || g.refund_status) && <PagoResumen g={g} onBalance={onBalance} showToast={showToast} />}
+
       {g.status === 'rejected' && g.decision_reason && (
         <div className="text-[11px] font-mono text-dim mt-1.5">Motivo: {g.decision_reason}</div>
       )}
@@ -192,6 +246,9 @@ function BookingCard({ g, onDecide, showToast }) {
           <label className="block text-[10px] font-mono tracking-widest text-muted mb-1.5">
             {g.status === 'confirmed' ? 'MOTIVO DE LA LIBERACIÓN (*)' : 'MOTIVO DEL RECHAZO (*)'}
           </label>
+          {g.amount_paid > 0 && (
+            <p className="m-0 mb-2 text-[12px] text-secondary">Se le devuelven {formatMoney(g.amount_paid)} por Mercado Pago.</p>
+          )}
           <textarea
             className="w-full bg-surface border border-border-mid text-white px-3 py-2 rounded-sm text-sm outline-none font-sans"
             rows={2} value={reason} maxLength={200}

@@ -13,7 +13,7 @@ import logoTxtUrl from '../../assets/padeleando-txt.webp'
 import PlayerAvatar from './PlayerAvatar'
 import { useAlerts } from '../../context/useAlerts'
 import { playTone, TONES } from '../../utils/sound'
-import { notifTitle, notifSummary, registrationText, registrationHref, isRegistrationNotif, torneoConCategoria, isFriendlyNotif, friendlyText, friendlyHref, isClaimNotif, claimText, claimHref } from '../../utils/notifText'
+import { notifTitle, notifSummary, registrationText, registrationHref, isRegistrationNotif, torneoConCategoria, isFriendlyNotif, friendlyText, friendlyHref, isClaimNotif, claimText, claimHref, bookingNotifHref } from '../../utils/notifText'
 import ShareAppModal from './ShareAppModal'
 import HeaderSearch from './HeaderSearch'
 import { useSummary } from '../../hooks/useSummary'
@@ -136,8 +136,11 @@ function NotifItemText({ n, onNavigate }) {
   if (n.type === 'premium_claim') return <>{actor} {n.body}</>;
   // El body viene armado del back: sin rama propia notifSummary lo recortaba a 120 caracteres
   if (n.type === 'booking_requested') return <>{n.body}</>;
+  if (n.type === 'club_staff_invite') return <>{actor} te invitó a ser encargado de <span className="text-white font-semibold">{n.body ?? 'un club'}</span></>;
+  if (n.type === 'club_staff_joined') return <>{actor} ahora es encargado de tu club: {n.body}</>;
   if (n.type === 'booking_decided')   return <>{n.body}</>;
   if (n.type === 'booking_cancelled') return <>{n.body}</>;
+  if (n.type === 'fixed_turn_created' || n.type === 'fixed_turn_absence') return <>{n.body}</>;
   if (isRegistrationNotif(n)) return <>{registrationText(n)}</>;
   if (isFriendlyNotif(n)) return <>{friendlyText(n)}</>;
   if (isClaimNotif(n)) return <>{claimText(n)}</>;
@@ -289,8 +292,14 @@ export default function Header() {
 
   async function handleCollabInvite(n, action) {
     try {
-      await api.collaborators.respondInvite(n.entity_id, action);
-      updateNotif(n.id, { collab_status: action === 'accept' ? 'accepted' : 'rejected' });
+      const status = action === 'accept' ? 'accepted' : 'rejected';
+      if (n.type === 'club_staff_invite') {
+        await api.clubs.staff.respond(n.entity_id, action);
+        updateNotif(n.id, { staff_invite_status: status });
+      } else {
+        await api.collaborators.respondInvite(n.entity_id, action);
+        updateNotif(n.id, { collab_status: status });
+      }
     } catch { /* ignore */ }
   }
 
@@ -345,7 +354,7 @@ export default function Header() {
             <div className="py-1 border-b border-border-mid lg:hidden">
               <div className="px-4 pt-2 pb-1 font-sans text-[10px] font-bold tracking-[2px] text-muted">TUS CLUBES</div>
               {user.owned_clubs.map((c) => (
-                <button key={c.id} onClick={() => go(`/club/${c.id}`)}
+                <button key={c.id} onClick={() => window.open(`/club/${c.id}/panel`, '_blank', 'noopener')}
                   className={`${MENU_ITEM} text-content hover:text-white`}>
                   <Building2 size={MENU_ITEM_ICON} className="shrink-0" />
                   <span className="truncate min-w-0">{c.name}</span>
@@ -574,6 +583,8 @@ export default function Header() {
   )
 }
 
+const inviteStatus = (n) => (n.type === 'club_staff_invite' ? n.staff_invite_status : n.collab_status);
+
 function DropdownNotifItem({ n, onNavigate, onFollow, onInvitation, onJoinRequest, onCollabInvite, onTransfer }) {
   const [busy, setBusy] = useState(false);
   const [acceptModal, setAcceptModal] = useState(null); // { players: [], selectedId: '' } | null
@@ -607,13 +618,13 @@ function DropdownNotifItem({ n, onNavigate, onFollow, onInvitation, onJoinReques
 
   return (
     <div
-      className={`flex items-start gap-3 px-4 py-3 border-b border-border-mid last:border-b-0 transition-colors ${unread ? 'bg-brand/5' : ''} ${(n.type === 'admin_message' || n.type === 'premium_claim' || (n.type === 'booking_requested' || n.type === 'booking_decided' || n.type === 'booking_cancelled') || ((n.type === 'club_request' || n.type === 'club_claim') && isAdminViewer) || (isRegistrationNotif(n) && registrationHref(n)) || isFriendlyNotif(n) || (isClaimNotif(n) && claimHref(n)) || n.type === 'commission_due') ? 'cursor-pointer hover:bg-white/5' : ''}`}
+      className={`flex items-start gap-3 px-4 py-3 border-b border-border-mid last:border-b-0 transition-colors ${unread ? 'bg-brand/5' : ''} ${(n.type === 'admin_message' || n.type === 'premium_claim' || (n.type === 'booking_requested' || n.type === 'booking_decided' || n.type === 'booking_cancelled' || n.type === 'fixed_turn_created' || n.type === 'fixed_turn_absence') || ((n.type === 'club_request' || n.type === 'club_claim') && isAdminViewer) || (isRegistrationNotif(n) && registrationHref(n)) || isFriendlyNotif(n) || (isClaimNotif(n) && claimHref(n)) || n.type === 'commission_due') ? 'cursor-pointer hover:bg-white/5' : ''}`}
       onClick={
         n.type === 'admin_message' ? () => onNavigate('/notifications')
           : n.type === 'club_request' && isAdminViewer ? () => onNavigate('/admin/clubs/requests')
           : n.type === 'club_claim' && isAdminViewer ? () => onNavigate('/admin/clubs/claims')
           // entity_id es el club: lleva directo a su ficha
-          : (n.type === 'booking_requested' || n.type === 'booking_decided' || n.type === 'booking_cancelled') ? () => onNavigate(`/club/${n.entity_id}`)
+          : (n.type === 'booking_requested' || n.type === 'booking_decided' || n.type === 'booking_cancelled' || n.type === 'fixed_turn_created' || n.type === 'fixed_turn_absence') ? () => onNavigate(bookingNotifHref(n))
           : n.type === 'premium_claim' ? () => onNavigate('/admin/users')
           : isRegistrationNotif(n) && registrationHref(n) ? () => onNavigate(registrationHref(n))
           : isFriendlyNotif(n) ? () => onNavigate(friendlyHref(n))
@@ -730,12 +741,12 @@ function DropdownNotifItem({ n, onNavigate, onFollow, onInvitation, onJoinReques
           ) : null
         )}
 
-        {n.type === 'collab_invite' && (
-          n.collab_status === 'accepted' ? (
+        {(n.type === 'collab_invite' || n.type === 'club_staff_invite') && (
+          inviteStatus(n) === 'accepted' ? (
             <div className="mt-1.5 text-[10px] font-mono text-green flex items-center gap-1"><Check size={11} strokeWidth={3} /> Aceptada</div>
-          ) : n.collab_status === 'rejected' ? (
+          ) : inviteStatus(n) === 'rejected' ? (
             <div className="mt-1.5 text-[10px] font-mono text-dim">Rechazada</div>
-          ) : n.collab_status === 'pending' ? (
+          ) : inviteStatus(n) === 'pending' ? (
             <div className="mt-1.5 flex gap-1.5">
               <button onClick={() => wrap(() => onCollabInvite('accept'))} disabled={busy}
                 className="text-[10px] font-mono px-2.5 py-0.5 rounded border border-brand/60 text-brand hover:bg-brand hover:text-base cursor-pointer transition-colors disabled:opacity-40">

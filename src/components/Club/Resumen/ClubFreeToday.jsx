@@ -21,8 +21,7 @@ export default function ClubFreeToday({ club, grid, courts, onReservar }) {
 
   const free = useMemo(() => {
     if (!bookings) return null
-    const ids = courts.map((c) => ({ id: c.id }))
-    return freeStartTimes(businessDaySlots(grid, day, club.slot_minutes), ids, bookings)
+    return freeStartTimes(businessDaySlots(grid, day, club.slot_minutes), courts, bookings)
   }, [bookings, grid, day, club.slot_minutes, courts])
 
   return (

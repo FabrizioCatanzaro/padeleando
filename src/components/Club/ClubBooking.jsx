@@ -8,10 +8,23 @@ import BookingFormModal from './BookingFormModal'
 import BookingManualBlockModal from './BookingManualBlockModal'
 import { courtSummary, courtFloorColor, courtWallColor } from '../../utils/clubProfile'
 import ClubMyBookings from './ClubMyBookings'
+import OtraFecha from './OtraFecha'
+import { payConfig, payOptions } from '../../utils/bookingPolicy'
 
-const HORIZON_DAYS = 7
+const STRIP_DAYS = 7
+const MANAGER_HORIZON_DAYS = 180
 const MAX_SLOTS_PER_BOOKING = 8 // igual al tope del backend (routes/clubs.js)
 
+// Cómo se paga y se confirma en este club, en una o dos líneas
+function comoFunciona(club) {
+  const cfg = payConfig(club)
+  const opts = payOptions(cfg, { online: !!club.mp_connected && !!club.can_collect_online, hasPrice: true })
+  const pago = opts.length > 1 ? 'Elegís si pagás online con Mercado Pago o en el club.'
+    : opts[0] === 'club' ? 'Pagás en el club.' : 'Pagás online con Mercado Pago al reservar.'
+  const confirma = opts[0] !== 'club' || cfg.autoConfirm ? 'El turno se confirma al instante.' : 'El club confirma tu pedido y te avisamos por la app.'
+  const cancela = cfg.cancelHours > 0 ? `Si cancelás hasta ${cfg.cancelHours} h antes, se devuelve todo lo pagado.` : 'Podés cancelar con reintegro hasta que empiece el turno.'
+  return [`${pago} ${confirma}`, cancela]
+}
 
 function dayLongLabel(dateStr, i) {
   const name = DAYS[dayGridIndex(dateStr)].label
@@ -22,10 +35,11 @@ function dayLongLabel(dateStr, i) {
 // Reserva pública: requiere horario en grilla; escritorio usa grilla y mobile dos pasos
 export default function ClubBooking({ club, canManage = false }) {
   const grid = useMemo(() => parseScheduleToGrid(club.schedule), [club.schedule])
+  const horizon = canManage ? MANAGER_HORIZON_DAYS : (club.booking_horizon_days ?? 14)
   const dates = useMemo(() => {
     const first = businessToday(grid)
-    return Array.from({ length: HORIZON_DAYS }, (_, i) => addDaysStr(first, i))
-  }, [grid])
+    return Array.from({ length: horizon }, (_, i) => addDaysStr(first, i))
+  }, [grid, horizon])
   const courts = useMemo(() => (club.courts_list ?? []).filter((c) => c.active), [club.courts_list])
 
   // Forma común de las dos vistas; sin canchas cargadas hay una fila genérica con name null
@@ -37,6 +51,7 @@ export default function ClubBooking({ club, canManage = false }) {
         displayName: c.name,
         price_30: c.price_30,
         price_60: c.price_60,
+        no_light_from: c.no_light_from,
         // El precio no va acá: se muestra en el botón o panel de selección
         summary: courtSummary(c).join(' · '),
         floorColor: courtFloorColor(c),
@@ -67,23 +82,24 @@ export default function ClubBooking({ club, canManage = false }) {
   }, [])
 
   const [selectedDate, setSelectedDate] = useState(dates[0])
-  const [bookings, setBookings]         = useState([])
-  const [loading, setLoading]           = useState(true)
-  const [error, setError]               = useState(null)
+  const [fetched, setFetched]           = useState({ key: null, rows: [], error: null })
   const [selection, setSelection]       = useState(null) // { courtId, startIndex, count }
   const [confirming, setConfirming]     = useState(false)
   const [bookedCount, setBookedCount]   = useState(0)
 
+  // Los turnos de la madrugada caen en el día siguiente: se pide hasta ahí
+  const fetchKey = `${selectedDate}|${bookedCount}`
   useEffect(() => {
     let cancelled = false
-    setLoading(true)
-    api.clubs.bookings.list(club.id, dates[0], addDaysStr(dates[dates.length - 1], 1))
-      .then((rows) => { if (!cancelled) { setBookings(rows); setError(null) } })
-      .catch((e) => { if (!cancelled) setError(e.message) })
-      .finally(() => { if (!cancelled) setLoading(false) })
+    api.clubs.bookings.list(club.id, selectedDate, addDaysStr(selectedDate, 1))
+      .then((rows) => { if (!cancelled) setFetched({ key: fetchKey, rows, error: null }) })
+      .catch((e) => { if (!cancelled) setFetched({ key: fetchKey, rows: [], error: e.message }) })
     return () => { cancelled = true }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [club.id])
+  }, [club.id, selectedDate, fetchKey])
+  // Tras reservar se vuelve a pedir el día sin tapar la grilla
+  const loading = !fetched.key?.startsWith(`${selectedDate}|`)
+  const bookings = loading ? [] : fetched.rows
+  const error = loading ? null : fetched.error
 
   // Sin dueño verificado nadie puede aprobar pedidos: se muestra un cartel para reclamar el club
   if (!club.has_owner && !canManage) {
@@ -123,7 +139,7 @@ export default function ClubBooking({ club, canManage = false }) {
   function handleConfirmRequest() { setConfirming(true) }
 
   function handleBooked(created) {
-    setBookings((bs) => [...bs, ...created])
+    setFetched((f) => ({ ...f, rows: [...f.rows, ...created] }))
     setBookedCount((n) => n + 1)
     setSelection(null)
     setConfirming(false)
@@ -154,8 +170,9 @@ export default function ClubBooking({ club, canManage = false }) {
   return (
     <div>
       <div className="flex justify-between items-end gap-4 flex-wrap mb-4">
-        <div role="tablist" aria-label="Día" className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
-          {dates.map((dt, i) => {
+        <div className="flex gap-1.5 items-stretch min-w-0 max-w-full">
+        <div role="tablist" aria-label="Día" className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1 min-w-0">
+          {dates.slice(0, STRIP_DAYS).map((dt, i) => {
             const on = selectedDate === dt
             return (
               <button key={dt} type="button" role="tab" aria-selected={on} onClick={() => selectDate(dt)}
@@ -168,9 +185,16 @@ export default function ClubBooking({ club, canManage = false }) {
             )
           })}
         </div>
+        {dates.length > STRIP_DAYS && (
+          <div className="pb-1">
+            <OtraFecha dates={dates} selected={selectedDate} onSelect={selectDate} isOpenDay={(dt) => grid[dayGridIndex(dt)].open} />
+          </div>
+        )}
+        </div>
         <div className="hidden md:flex gap-3.5 flex-wrap text-[12px] text-soft" aria-hidden="true">
           <span className="inline-flex items-center gap-1.5"><span className="w-3.5 h-3.5 rounded-sm border border-border-strong bg-surface" />Libre</span>
-          <span className="inline-flex items-center gap-1.5"><span className="w-3.5 h-3.5 rounded-sm bg-border-mid" />Ocupado</span>
+          <span className="inline-flex items-center gap-1.5"><span className="w-3.5 h-3.5 rounded-sm bg-cyan/15 border border-cyan/50" />Fijo</span>
+          <span className="inline-flex items-center gap-1.5"><span className="w-3.5 h-3.5 rounded-sm bg-border-mid" />{canManage ? 'Eventual' : 'Ocupado'}</span>
           <span className="inline-flex items-center gap-1.5"><span className="w-3.5 h-3.5 rounded-sm bg-brand" />{canManage ? 'A bloquear' : 'Tu turno'}</span>
         </div>
       </div>
@@ -225,8 +249,8 @@ export default function ClubBooking({ club, canManage = false }) {
         <section aria-labelledby="bk-how" className="flex-[1_1_360px] rounded-xl border border-border-mid bg-surface p-4 sm:p-5">
           <h2 id="bk-how" className="m-0 mb-3 font-condensed font-bold text-[15px] text-white">Cómo funciona</h2>
           <ul className="m-0 pl-4.5 list-disc flex flex-col gap-1.5 text-sm text-soft leading-relaxed">
-            <li>{club.mp_connected ? 'Pagás online con Mercado Pago al reservar. El turno se confirma solo.' : 'Pedís el turno y el club lo confirma. Te avisamos por la app.'}</li>
-            <li>Podés reservar hasta {MAX_SLOTS_PER_BOOKING / 2} h seguidas, con {HORIZON_DAYS} días de anticipación.</li>
+            {comoFunciona(club).map((t) => <li key={t}>{t}</li>)}
+            <li>Podés reservar hasta {MAX_SLOTS_PER_BOOKING / 2} h seguidas, con hasta {club.booking_horizon_days ?? 14} días de anticipación.</li>
             {grid.some((d) => d.open && d.to <= d.from) && <li>Los turnos después de medianoche aparecen en el día del club.</li>}
             <li>Si cancelás, el club recibe el aviso al instante.</li>
           </ul>

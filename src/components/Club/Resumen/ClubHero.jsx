@@ -1,5 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom'
-import { Building2, ChevronLeft, MapPin, Navigation, MessageCircle, Phone, Camera, Pencil } from 'lucide-react'
+import { Building2, ChevronLeft, MapPin, Navigation, MessageCircle, Phone, Camera, Pencil, LayoutDashboard } from 'lucide-react'
 import { whatsappLink } from '../clubForm'
 import { formatMoney } from '../../../utils/money'
 import courtBg from '../../../assets/padelcourt.webp'
@@ -7,7 +7,7 @@ import courtBg from '../../../assets/padelcourt.webp'
 const ghost = 'shrink-0 inline-flex items-center justify-center gap-2 border border-photo-ink/35 text-photo-ink rounded-[10px] text-sm font-semibold no-underline hover:bg-photo-shade/40 transition-colors'
 
 // Portada del club: foto propia o la predeterminada, con lo que la gente viene a hacer
-export default function ClubHero({ club, maps, status, price, canManage, onReservar, bookable, follow = null }) {
+export default function ClubHero({ club, maps, status, price, canManage, canPanel = false, onReservar, bookable, follow = null }) {
   const navigate = useNavigate()
   return (
     <section aria-label="Portada" className="relative overflow-hidden border-b border-border min-h-[300px] sm:min-h-[340px] flex items-end">
@@ -21,15 +21,24 @@ export default function ClubHero({ club, maps, status, price, canManage, onReser
           className="inline-flex items-center gap-1 bg-photo-shade/55 text-photo-ink text-[13px] px-3 py-2 rounded-lg border-0 cursor-pointer hover:bg-photo-shade/75">
           <ChevronLeft size={14} /> Volver
         </button>
-        {canManage && (
+        {(canManage || canPanel) && (
           <div className="flex gap-2 flex-wrap justify-end">
-            <Link to={`/club/${club.id}/editar#portada`} aria-label="Cambiar portada" className={`${ghost} bg-photo-shade/55 px-3 py-2 text-[13px]`}>
-              <Camera size={14} /><span className="hidden sm:inline">Cambiar portada</span>
-            </Link>
-            <Link to={`/club/${club.id}/editar`}
-              className="inline-flex items-center gap-2 bg-brand text-base rounded-lg px-3 py-2 text-[13px] font-bold no-underline">
-              <Pencil size={14} /> Editar club
-            </Link>
+            {canPanel && (
+              <a href={`/club/${club.id}/panel`} target="_blank" rel="noopener"
+                className="inline-flex items-center gap-2 bg-brand text-base rounded-lg px-3 py-2 text-[13px] font-bold no-underline">
+                <LayoutDashboard size={14} /> Abrir panel
+              </a>
+            )}
+            {canManage && (
+              <>
+                <Link to={`/club/${club.id}/editar#portada`} aria-label="Cambiar portada" className={`${ghost} bg-photo-shade/55 px-3 py-2 text-[13px]`}>
+                  <Camera size={14} /><span className="hidden sm:inline">Cambiar portada</span>
+                </Link>
+                <Link to={`/club/${club.id}/panel?tab=config&sec=datos`} aria-label="Editar club" className={`${ghost} bg-photo-shade/55 px-3 py-2 text-[13px]`}>
+                  <Pencil size={14} /><span className="hidden sm:inline">Editar club</span>
+                </Link>
+              </>
+            )}
           </div>
         )}
       </div>

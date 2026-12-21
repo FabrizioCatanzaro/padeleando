@@ -8,6 +8,8 @@ PADELEANDO is a full-stack web app for managing padel tennis tournaments. It sup
 
 ## Current Status (updated 2026-12-20)
 
+- **In progress: Clubes base** — branch `feat/clubes-base` (both repos), stage A of the plan Club (Project doc `claude/plan-club.md`). Province and locality for clubs, the location filter, "Solicitar club" with the owner claim and the admin location review (see [Clubes y ubicación](#clubes-y-ubicación)). Mockup: https://claude.ai/artifact/6UySQdZE4u4ReJxggKXUxW. Pending: the real test, and "Completar con Georef" once in Admin › Clubes › Ubicaciones after the deploy.
+- **In progress: Reservas v2** — branch `feat/reservas-v2` (both repos), stage B of the club plan (Project doc `claude/plan-club.md`). B1 and B2 done: price bands, courts without light and the light fee (see [Precios de reservas](#precios-de-reservas)); club staff with permissions by area (see [Encargados de club](#encargados-de-club)). B3 done: online full payment, deposit or pay at the club, 10-min hold, cancellation deadline and refunds (see [Cobro de reservas](#cobro-de-reservas)). B4 done: weekly fixed turns (see [Turnos fijos](#turnos-fijos)). B5 done: booking mails, 24 h reminder and daily agenda (sent by the API). B6 done: club panel (see [Panel del club](#panel-del-club)).
 - **In progress: Panel de admin** — branch `feat/admin` (both repos). Administración is a module with Resumen · Usuarios · Torneos · Clubes · Notificaciones (see [Administración](#administración)). Plan: Project doc `claude/admin-plan.md`. Mockup: https://claude.ai/artifact/LZVgbwzhvAVnmdGcDLRwLT
 - **In progress: Ayuda** — branch `feat/ayuda` (front only). The footer keeps only the logo, "© year Padeleando" and the version; its links moved to `/ayuda`, which replaces the tutorial with screenshots and the old FAQ (see [Ayuda](#ayuda)).
 - **In progress: Editar categoría** — branch `feat/categoria-editar` (front only, no API change). The category edit moved to its own page, `/cat/:id/editar`, and every on/off setting uses one switch (see [Editar categoría](#editar-categoría)).
@@ -292,7 +294,7 @@ Rules that keep the three from drifting:
 - Resumen (`components/Club/Resumen/`): `ClubNextUp`, `ClubEvents` (3 tournaments, open friendlies, canchas abiertas "Pronto"), `ClubFreeToday`, `ClubActivityCharts` (CSS bars; the owner also sees the occupancy heatmap from `GET /clubs/:id/bookings/occupancy`), `ClubCourts`, `ClubChampions`, the gallery and ranking "Próximamente". `ClubAside` carries hours, contact, services, how to get there, Mercado Pago, owner and the change request.
 - Everything the Resumen shows comes in `GET /clubs/:id/events` (`friendlies`, `champions`, `activity`) and `GET /clubs/:id`. "Jugadores" is `activity.jugadores_total`: people by identity, not `players` rows.
 - `/club/:id/torneos` (`ClubTournamentsView`) replaces the old Agenda and Categorías tabs: state chips with counts, format, category, organizer and year, grouped by month, 10 at a time. Pure filters in `utils/clubTournaments.js`.
-- `/club/:id/editar` (`ClubEdit/ClubEditView`) replaces the edit and courts modals for the owner and the admin; `ClubEditModal` is only the admin's "new club". It hides the bottom nav. Courts and photos save on the spot; the rest with the save bar.
+- The club's data (cover, logo, data, services, courts, photos, visibility) is edited in the panel's Configuración › Datos del club (`ClubEdit/ClubDatosForm.jsx`). `/club/:id/editar` only redirects there; `ClubEditModal` is only the admin's "new club". Courts and photos save on the spot; the rest with the sticky save bar, which compares against the loaded data. A court carries no price: it is loaded in Configuración › Precios.
 - Services are a fixed catalog (`AMENITIES` in `utils/clubProfile.js`, mirror of the API's `lib/clubProfile.js`, icons in `amenityIcons.js`) plus free text. `courtSummary`, `courtFloorColor` and `priceFrom` live there too: never duplicate the court labels again.
 - Floor color: 6 quick swatches or the system picker. Without one, the floor type decides. `CourtGlyph` draws the court.
 - Gallery: 4 photos free, 16 with the Club plan (the category owner rule, here the club owner). While the Club plan is disabled everyone has 4. A downgrade keeps the photos.
@@ -367,8 +369,56 @@ Rules that keep the three from drifting:
 - Resumen reads `GET /admin/overview` in one request: "Para revisar" (club requests, claims, failed refunds, overdue settlements), "Ahora", totals, plans by role, online payments of the month and the latest activity. The chart reads `/admin/timeseries` on its own.
 - Usuarios, Torneos and Clubes keep their filters in the URL (`?q`, `?filter`, `?status`, `?sort`, `?page`). `?u=<id>` opens the user sheet (`UserSheet`): a right column from 1280 px, a bottom sheet below.
 - A tournament opens with `useTournamentPath()`: the admin who doesn't manage it lands on `/view/:id`.
-- Clubs edit at `/club/:id/editar`; `ClubEditModal` is only for a new club.
+- Clubs edit in their panel (`/club/:id/panel?tab=config&sec=datos`); `ClubEditModal` is only for a new club.
 - Notificaciones: recipients by segment (todos, plan, rol, personas), the count comes from `POST /admin/broadcast/estimate`, "Enviarme una prueba" sends only to the admin, and sending asks for confirmation. The history shows how many read it (only broadcasts sent after `broadcast_id` existed).
+
+### Clubes y ubicación
+
+- A club carries `province_id`, `province`, `department` and `locality` from Georef. `utils/georef.js#ubicacionDesdeMapa(lat, lon)` gives the province and partido of the point and the locality of that partido with the closest centroid (`utils/ubicacion.js#localidadMasCercana`, tested). Locality names always go through `prettyName`, so the filter, the forms and the backfill write the same text.
+- **Zona** (`hooks/useZona.js`): the last province/locality picked, in localStorage (`padeleando:zona`, "todo el país" is `{ todo: true }`), or else the user's own from `summary.zone` (country AR only, never the address). Shared by Padeleros › Clubes, Padeleros › Organizadores and Partidos.
+- `shared/ZonaFiltro.jsx`: a chip that opens a panel (a sheet below 640 px); with `inline`, the two selects show from 640 px. `ZonaSelects` is the pair of selects, reused by the club forms and the admin. "Cerca" and the zona exclude each other: picking one turns the other off, the zona stays stored.
+- `/clubes/solicitar` (`Club/SolicitarClubView.jsx`, hides the bottom nav): name, map, province and locality (required, filled from the map), optional data, and "Soy el dueño o encargado" with relationship, phone and the 3 claim photos (multipart, `api.clubs.requests.createWithClaim`). `?nombre=` prefills the name: the empty search and the "¿No encontrás tu club?" card send it.
+- `ClubFormFields` shows the province and locality under the address, filled when the map is confirmed. `ClubRequestModal` requires them for a new club.
+- Admin › Clubes › Ubicaciones (`Admin/ClubUbicaciones.jsx`): "Completar con Georef" runs in the admin's browser, like every Georef call, 4 at a time, and saves in batches of 100. The API marks for review the clubs whose address doesn't name the detected locality; the admin confirms or corrects them. Solicitudes approve with or without owner when the request carries a claim.
+
+### Precios de reservas
+
+- Every booking price goes through `utils/bookingPrice.js` (mirror of the API's `lib/bookingPrice.js`, tests in `test/bookingPrice.test.js`): `priceForSlots(court, club.price_bands, slots)`. Never price a booking from the court alone.
+- `Club/Precios/PreciosEditor.jsx` edits the bands and the light fee, with "Probá un precio". It lives in the panel's Configuración › Precios.
+- `isSlotTaken(bookings, court, slot)` takes the whole court: a court without light (`no_light_from`) counts as taken from that time, and the desktop grid shows it as "Sin luz".
+- The light fee (`club.light_fee`) is charged by hand at the club; the booking only says "Incluye luz" when a band has `with_light`.
+- `club.booking_horizon_days` (7, 14, 21, 30, 60 or 90; edited in the panel's Configuración › Reservas) limits how far ahead a player books. `ClubBooking` shows 7 days and an "Otra fecha" select for the rest; managers get 180 days. Bookings are fetched one day at a time (plus the early morning of the next).
+- `ClubBookingManage` shows who blocked, confirmed, rejected or freed each booking (`created_by_name`, `decided_by_name`; no name and a paid booking = "por el pago online").
+
+### Encargados de club
+
+- `club_staff` (club, user, `perms`) and `club_staff_invitations` (by user, email or single-use link, like co-organizers). Perms: `reservas`, `caja`, `stock`, `config` (`utils/clubStaff.js`, mirror of the API's `lib/clubStaff.js`).
+- `GET /clubs/:id` returns `can_manage` (owner, admin or `config`), `viewer_perms` and `can_manage_bookings` (also `reservas`). Use those, never `is_owner`, to show management UI. Mercado Pago and the owner's visibility stay owner-only.
+- `user.owned_clubs` includes the clubs where the user is staff (`is_owner`, `perms`), so "Tus clubes" lists them too.
+- `Club/Encargados/EncargadosEditor.jsx` lives in the panel's Configuración › Encargados. Invites arrive as `club_staff_invite` notifications (accept/reject like `collab_invite`) or through `/invitacion/:token` (`kind: 'club_staff'`).
+
+### Cobro de reservas
+
+- `utils/bookingPolicy.js` mirrors the API's `lib/bookingPolicy.js`; use `payConfig(club)` and `payOptions(...)` instead of reading `club.mp_connected` to decide how a player pays.
+- `BookingFormModal` lets the player pick "Pagar todo ahora", "Pagar una seña" or "Pagar en el club" (only when there is more than one), shows the cancellation rule and goes to `checkout_url` with `window.location.assign`.
+- Editar perfil › Avisos turns off the player's booking mails (`mail_bookings`) and the 24 h reminder (`mail_reminders`). The link in each mail lands on `/mails/baja` (`Mail/MailBajaView.jsx`, public).
+- `Club/ReservasConfig/` is the panel's Configuración › Reservas (confirmation, ways to pay, deposit, horizon, cancellation deadline and mail notices: daily agenda and one mail per booking), saved with `PATCH /clubs/:id/booking-settings`. Helpers in `reservasForm.js`.
+- `ClubBookingManage` shows how each booking was paid, the balance with "Marcar el saldo como cobrado", refunds, and `awaiting_payment` as "Pagando". The player's lists show `pagoTexto(g)`, a "Pagar" link while the hold lasts and `cancelPreview(g)` before cancelling (`utils/bookings.js`).
+
+### Turnos fijos
+
+- **Mis reservas** (`Club/MyBookingsView.jsx`, the profile's Reservas tab, own profile only): Próximas (pending, waiting for payment or confirmed, not over yet, by date) and Historial (the rest, newest first). Each card: a date block, the time, one status pill, the club, and one line with court and payment; Pagar and Cancelar are full-size buttons. Rules in `utils/bookings.js` (`yaPaso`, `partirMisReservas`, `estadoMiReserva`, `pagoCorto`, tests in `test/myBookings.test.js`). Keep the card to those lines: the request and decision dates live only in the club's panel.
+- `Club/TurnosFijos/`: `TurnosFijos` (panel › Reservas › TURNOS FIJOS: next dates with Saltear / Liberar / Sumar, the player's absence notices and Terminar), `TurnoFijoModal` (client with or without account, court, day, start, duration, from and until, price, next dates with their clashes) and `MisTurnosFijos` (top of the player's bookings: 4 dates and "Ver las N fechas", "No voy" with a confirmation `Modal` and "Voy igual"). Shared texts in `fijos.js`.
+- `TurnoFijoModal` also edits a turn (`turn` prop): a started turn changes from today. The public bookings list brings fixed turns as `confirmed` rows with `fixed: true`. Everyone sees them as "Fijo" in `cyan` ("Turno fijo" on mobile); other taken slots read "Eventual" for managers and "Ocupado" for players.
+
+### Panel del club
+
+- `/club/:id/panel` (`ClubPanel/ClubPanelView.jsx`) lives outside the Layout: its own sidebar (from 1024 px) or top bar with tabs, no ads, no bottom nav. Sections by permission: Agenda and Reservas (`can_manage_bookings`), Configuración (`can_manage` or admin); Caja, Bar, Stock and Reportes show "Pronto". `?tab=` and `?sec=` keep the place.
+- Agenda (`Agenda.jsx`, one `GET /clubs/:id/agenda` per day): day strip and `OtraFecha` (180 days), KPIs (turns, occupancy, pending, collected by the app), a timeline per court from 1024 px (blocks Fijo / Eventual / Por confirmar / Pagando, past and "Sin luz" shaded, free half hours open "Marcar como reservado") and a list below. Right column: Por confirmar and Avisos de falta. Pure rules in `agendaBlocks.js` (tests in `test/clubPanelAgenda.test.js`): never name a file in that folder like a component in lowercase (`agenda.js` next to `Agenda.jsx` breaks the import on Windows).
+- `ReservaDetalle.jsx` is the side sheet of a booking (player, WhatsApp, payment and balance, cancellation, history, confirm, reject or free) or of a fixed-turn date (skip or release). `NuevaReservaModal.jsx` picks court, start and duration before the manual block.
+- Reservas reuses `ClubBookingManage` (lists and TURNOS FIJOS). Configuración has Reservas (`PATCH /booking-settings`), Precios (`PreciosEditor`: the base price of each court, the bands, the light fee and "Probá un precio", one save button), Encargados and Datos del club (`ClubDatosForm`).
+- Every form in the panel saves with `ClubPanel/SaveBar.jsx`: a floating bar fixed to the bottom with "Cambios sin guardar", Descartar and Guardar, like Editar perfil. It reports the unsaved state through `panelGuard.js`: leaving the section, the tab or the panel asks first (`Modal`), and closing the page warns with `beforeunload`. A new form in the panel uses the same bar.
+- The public profile has no management tab anymore: owner and staff get "Abrir panel" (new tab) in the hero, `?tab=gestion` redirects to the panel, "Tus clubes" opens the panel in a new tab, and manager notifications (`booking_requested`, `booking_cancelled`, `fixed_turn_absence`) open it (`bookingNotifHref`). The hero's "Editar club" and the admin's Clubes open Configuración › Datos del club.
 
 ### Interruptores
 
