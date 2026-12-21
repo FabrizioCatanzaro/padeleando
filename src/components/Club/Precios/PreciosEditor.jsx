@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ChevronDown, ChevronUp, Lightbulb, Pencil, Plus, Trash2 } from 'lucide-react'
 import { api } from '../../../utils/api'
 import { useToast } from '../../../context/useToast'
@@ -26,8 +26,8 @@ const canchasTexto = (ids, courts) => {
 }
 const precio = (v) => (v != null ? formatMoney(v) : '—')
 
-// Franjas de precio y adicional de luz; se guardan juntas con un botón propio
-export default function PreciosEditor({ club, courts, onSaved }) {
+// Franjas de precio y adicional de luz; con saveRef las guarda la barra de la página
+export default function PreciosEditor({ club, courts, onSaved, saveRef }) {
   const { showToast } = useToast()
   const [bands, setBands] = useState(() => (club.price_bands ?? []).map(aBorrador))
   const [lightFee, setLightFee] = useState(club.light_fee != null ? String(Math.round(club.light_fee)) : '')
@@ -45,7 +45,13 @@ export default function PreciosEditor({ club, courts, onSaved }) {
   const remove = (i) => { change((bs) => bs.filter((_, j) => j !== i)); setEditing(null) }
   const add = () => { change((bs) => [...bs, nuevaFranja()]); setEditing(bands.length) }
 
-  async function save() {
+  useEffect(() => {
+    if (!saveRef) return
+    saveRef.current = dirty ? () => save({ rethrow: true }) : null
+    return () => { saveRef.current = null }
+  })
+
+  async function save({ rethrow = false } = {}) {
     setSaving(true); setError(null)
     try {
       const body = { bands: bands.map(aFranja), light_fee: lightFee === '' ? null : Number(lightFee) }
@@ -53,9 +59,10 @@ export default function PreciosEditor({ club, courts, onSaved }) {
       setBands(res.price_bands.map(aBorrador)); setLightFee(res.light_fee != null ? String(Math.round(res.light_fee)) : '')
       setDirty(false); setEditing(null)
       onSaved?.(res)
-      showToast('Precios guardados')
+      if (!saveRef) showToast('Precios guardados')
     } catch (e) {
       setError(e.message)
+      if (rethrow) throw e
     } finally {
       setSaving(false)
     }
@@ -119,11 +126,13 @@ export default function PreciosEditor({ club, courts, onSaved }) {
 
       <Probador courts={courts} bands={bands.map(aFranja)} />
 
-      <div className="flex items-center gap-3 flex-wrap border-t border-border-mid pt-4">
-        <Btn variant="primary" onClick={save} disabled={!dirty || saving}>{saving ? 'Guardando…' : 'Guardar precios'}</Btn>
-        <span className="text-[13px] text-secondary">{dirty ? 'Cambios sin guardar' : 'Todo guardado'}</span>
-        {error && <span role="alert" className="text-[13px] text-danger">{error}</span>}
-      </div>
+      {(!saveRef || error) && (
+        <div className="flex items-center gap-3 flex-wrap border-t border-border-mid pt-4">
+          {!saveRef && <Btn variant="primary" onClick={() => save()} disabled={!dirty || saving}>{saving ? 'Guardando…' : 'Guardar precios'}</Btn>}
+          {!saveRef && <span className="text-[13px] text-secondary">{dirty ? 'Cambios sin guardar' : 'Todo guardado'}</span>}
+          {error && <span role="alert" className="text-[13px] text-danger">{error}</span>}
+        </div>
+      )}
     </div>
   )
 }

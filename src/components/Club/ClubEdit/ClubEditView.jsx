@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams, Link } from 'react-router-dom'
 import { ChevronLeft, Upload, Image as ImageIcon, Check } from 'lucide-react'
 import { api } from '../../../utils/api'
@@ -73,6 +73,7 @@ export default function ClubEditView() {
   const [amenitiesOther, setAmenitiesOther] = useState('')
   const [email, setEmail] = useState('')
   const [saving, setSaving] = useState(false)
+  const savePrecios = useRef(null)
   const [saveError, setSaveError] = useState(null)
   const header = useImageField(null)
   const photo = useImageField(null)
@@ -117,6 +118,7 @@ export default function ClubEditView() {
     setSaveError(null)
     setSaving(true)
     try {
+      if (savePrecios.current) await savePrecios.current()
       const saved = await api.clubs.update(club.id, {
         ...formToClub(form),
         amenities,
@@ -225,8 +227,8 @@ export default function ClubEditView() {
         </Card>
 
         {(club.courts_list ?? []).length > 0 && (
-          <Card id="precios" title="Franjas de precio" hint="Precios por día y horario, y el adicional de luz. Se guardan con su propio botón.">
-            <PreciosEditor club={club} courts={(club.courts_list ?? []).filter((c) => c.active)}
+          <Card id="precios" title="Franjas de precio" hint="Precios por día y horario, y el adicional de luz.">
+            <PreciosEditor club={club} courts={(club.courts_list ?? []).filter((c) => c.active)} saveRef={savePrecios}
               onSaved={(p) => setClub((c) => ({ ...c, ...p }))} />
           </Card>
         )}
