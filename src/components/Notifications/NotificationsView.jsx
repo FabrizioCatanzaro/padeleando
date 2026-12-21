@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Check, AlarmClock } from 'lucide-react';
 import { api } from '../../utils/api';
 import { renderRichText } from '../../utils/richText';
-import { notifSummary, registrationText, registrationHref, isRegistrationNotif, torneoConCategoria, isFriendlyNotif, friendlyText, friendlyHref, isClaimNotif, claimText, claimHref } from '../../utils/notifText';
+import { notifSummary, registrationText, registrationHref, isRegistrationNotif, torneoConCategoria, isFriendlyNotif, friendlyText, friendlyHref, isClaimNotif, claimText, claimHref, bookingNotifHref } from '../../utils/notifText';
 import { useAuth } from '../../context/useAuth';
 import PlayerAvatar from '../shared/PlayerAvatar';
 import Loader from '../Loader/Loader';
@@ -460,7 +460,7 @@ function NotifText({ n, navigate }) {
       <div className="text-[13px] text-secondary">
         {n.body}{' '}
         <button
-          onClick={() => navigate(`/club/${n.entity_id}`)}
+          onClick={() => navigate(bookingNotifHref(n))}
           className="text-brand hover:underline bg-transparent border-none cursor-pointer p-0 font-mono text-[12px]"
         >
           Ver club →

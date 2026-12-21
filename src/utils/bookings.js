@@ -1,5 +1,5 @@
 import { refundOnCancel } from './bookingPolicy.js'
-import { addMinutes } from '../components/Club/scheduleGrid'
+import { addMinutes } from '../components/Club/scheduleGrid.js'
 
 // Helpers compartidos por ClubBookingManage y MyBookingsView
 
@@ -27,12 +27,14 @@ export function groupBookings(rows) {
         club_id: r.club_id,
         club_name: r.club_name,
         club_photo_url: r.club_photo_url,
+        court_id: r.court_id ?? null,
         court_name: r.court_name,
         date: r.date,
         guest_name: r.guest_name,
         guest_contact: r.guest_contact,
         user_id: r.user_id,
         user_username: r.user_username,
+        user_avatar_url: r.user_avatar_url ?? null,
         decision_reason: r.decision_reason,
         decided_at: r.decided_at,
         created_at: r.created_at,
@@ -102,3 +104,14 @@ export function pagoTexto(g) {
 }
 
 const formatPesos = (n) => `$${Math.round(Number(n)).toLocaleString('es-AR')}`
+
+// Quién pidió o bloqueó el turno, y quién lo decidió
+export function historial(g) {
+  const lines = [`${g.created_by_name ? `Bloqueado por ${g.created_by_name}` : 'Pedido'} el ${fmtDateTime(g.created_at)}`]
+  if (g.decided_at) {
+    const accion = g.status === 'confirmed' ? 'Confirmado' : g.created_by_name ? 'Liberado' : 'Rechazado'
+    const quien = g.decided_by_name ? ` por ${g.decided_by_name}` : g.payment_status === 'approved' ? ' por el pago online' : ''
+    lines.push(`${accion}${quien} el ${fmtDateTime(g.decided_at)}`)
+  }
+  return lines
+}

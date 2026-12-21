@@ -4,7 +4,7 @@ import { MessageCircle, Phone } from 'lucide-react'
 import { api } from '../../utils/api'
 import { whatsappLink } from './clubForm'
 import { formatMoney } from '../../utils/money'
-import { fmtDate, fmtDateTime, groupBookings } from '../../utils/bookings'
+import { fmtDate, fmtDateTime, groupBookings, historial } from '../../utils/bookings'
 import { useToast } from '../../context/useToast'
 import { useAuth } from '../../context/useAuth'
 import Btn from '../shared/Btn'
@@ -116,17 +116,6 @@ export default function ClubBookingManage({ club, onPendingCountChange }) {
       </div>
     </div>
   )
-}
-
-// Quién pidió o bloqueó el turno, y quién lo decidió
-function historial(g) {
-  const lines = [`${g.created_by_name ? `Bloqueado por ${g.created_by_name}` : 'Pedido'} el ${fmtDateTime(g.created_at)}`]
-  if (g.decided_at) {
-    const accion = g.status === 'confirmed' ? 'Confirmado' : g.created_by_name ? 'Liberado' : 'Rechazado'
-    const quien = g.decided_by_name ? ` por ${g.decided_by_name}` : g.payment_status === 'approved' ? ' por el pago online' : ''
-    lines.push(`${accion}${quien} el ${fmtDateTime(g.decided_at)}`)
-  }
-  return lines
 }
 
 // Cómo pagó y qué falta cobrar

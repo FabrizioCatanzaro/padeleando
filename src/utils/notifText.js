@@ -136,3 +136,7 @@ export function notifSummary(n) {
   const fn = BY_TYPE[n.type];
   return clip(fn ? fn(n) : 'Tenés una notificación nueva');
 }
+
+// Avisos para quien gestiona el club van al panel; los del jugador, al club
+const PANEL_TYPES = new Set(['booking_requested', 'booking_cancelled', 'fixed_turn_absence'])
+export const bookingNotifHref = (n) => (PANEL_TYPES.has(n.type) ? `/club/${n.entity_id}/panel` : `/club/${n.entity_id}?tab=reservar`)

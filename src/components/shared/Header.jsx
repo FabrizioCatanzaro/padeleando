@@ -13,7 +13,7 @@ import logoTxtUrl from '../../assets/padeleando-txt.webp'
 import PlayerAvatar from './PlayerAvatar'
 import { useAlerts } from '../../context/useAlerts'
 import { playTone, TONES } from '../../utils/sound'
-import { notifTitle, notifSummary, registrationText, registrationHref, isRegistrationNotif, torneoConCategoria, isFriendlyNotif, friendlyText, friendlyHref, isClaimNotif, claimText, claimHref } from '../../utils/notifText'
+import { notifTitle, notifSummary, registrationText, registrationHref, isRegistrationNotif, torneoConCategoria, isFriendlyNotif, friendlyText, friendlyHref, isClaimNotif, claimText, claimHref, bookingNotifHref } from '../../utils/notifText'
 import ShareAppModal from './ShareAppModal'
 import HeaderSearch from './HeaderSearch'
 import { useSummary } from '../../hooks/useSummary'
@@ -354,7 +354,7 @@ export default function Header() {
             <div className="py-1 border-b border-border-mid lg:hidden">
               <div className="px-4 pt-2 pb-1 font-sans text-[10px] font-bold tracking-[2px] text-muted">TUS CLUBES</div>
               {user.owned_clubs.map((c) => (
-                <button key={c.id} onClick={() => go(`/club/${c.id}`)}
+                <button key={c.id} onClick={() => window.open(`/club/${c.id}/panel`, '_blank', 'noopener')}
                   className={`${MENU_ITEM} text-content hover:text-white`}>
                   <Building2 size={MENU_ITEM_ICON} className="shrink-0" />
                   <span className="truncate min-w-0">{c.name}</span>
@@ -624,7 +624,7 @@ function DropdownNotifItem({ n, onNavigate, onFollow, onInvitation, onJoinReques
           : n.type === 'club_request' && isAdminViewer ? () => onNavigate('/admin/clubs/requests')
           : n.type === 'club_claim' && isAdminViewer ? () => onNavigate('/admin/clubs/claims')
           // entity_id es el club: lleva directo a su ficha
-          : (n.type === 'booking_requested' || n.type === 'booking_decided' || n.type === 'booking_cancelled' || n.type === 'fixed_turn_created' || n.type === 'fixed_turn_absence') ? () => onNavigate(`/club/${n.entity_id}`)
+          : (n.type === 'booking_requested' || n.type === 'booking_decided' || n.type === 'booking_cancelled' || n.type === 'fixed_turn_created' || n.type === 'fixed_turn_absence') ? () => onNavigate(bookingNotifHref(n))
           : n.type === 'premium_claim' ? () => onNavigate('/admin/users')
           : isRegistrationNotif(n) && registrationHref(n) ? () => onNavigate(registrationHref(n))
           : isFriendlyNotif(n) ? () => onNavigate(friendlyHref(n))

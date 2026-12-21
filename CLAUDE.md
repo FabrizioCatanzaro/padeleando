@@ -9,7 +9,7 @@ PADELEANDO is a full-stack web app for managing padel tennis tournaments. It sup
 ## Current Status (updated 2026-12-20)
 
 - **In progress: Clubes base** — branch `feat/clubes-base` (both repos), stage A of the plan Club (Project doc `claude/plan-club.md`). Province and locality for clubs, the location filter, "Solicitar club" with the owner claim and the admin location review (see [Clubes y ubicación](#clubes-y-ubicación)). Mockup: https://claude.ai/artifact/6UySQdZE4u4ReJxggKXUxW. Pending: the real test, and "Completar con Georef" once in Admin › Clubes › Ubicaciones after the deploy.
-- **In progress: Reservas v2** — branch `feat/reservas-v2` (both repos), stage B of the club plan (Project doc `claude/plan-club.md`). B1 and B2 done: price bands, courts without light and the light fee (see [Precios de reservas](#precios-de-reservas)); club staff with permissions by area (see [Encargados de club](#encargados-de-club)). B3 done: online full payment, deposit or pay at the club, 10-min hold, cancellation deadline and refunds (see [Cobro de reservas](#cobro-de-reservas)). B4 done: weekly fixed turns (see [Turnos fijos](#turnos-fijos)). B5 done: booking mails, 24 h reminder and daily agenda (sent by the API).
+- **In progress: Reservas v2** — branch `feat/reservas-v2` (both repos), stage B of the club plan (Project doc `claude/plan-club.md`). B1 and B2 done: price bands, courts without light and the light fee (see [Precios de reservas](#precios-de-reservas)); club staff with permissions by area (see [Encargados de club](#encargados-de-club)). B3 done: online full payment, deposit or pay at the club, 10-min hold, cancellation deadline and refunds (see [Cobro de reservas](#cobro-de-reservas)). B4 done: weekly fixed turns (see [Turnos fijos](#turnos-fijos)). B5 done: booking mails, 24 h reminder and daily agenda (sent by the API). B6 done: club panel (see [Panel del club](#panel-del-club)).
 - **In progress: Panel de admin** — branch `feat/admin` (both repos). Administración is a module with Resumen · Usuarios · Torneos · Clubes · Notificaciones (see [Administración](#administración)). Plan: Project doc `claude/admin-plan.md`. Mockup: https://claude.ai/artifact/LZVgbwzhvAVnmdGcDLRwLT
 - **In progress: Ayuda** — branch `feat/ayuda` (front only). The footer keeps only the logo, "© year Padeleando" and the version; its links moved to `/ayuda`, which replaces the tutorial with screenshots and the old FAQ (see [Ayuda](#ayuda)).
 - **In progress: Editar categoría** — branch `feat/categoria-editar` (front only, no API change). The category edit moved to its own page, `/cat/:id/editar`, and every on/off setting uses one switch (see [Editar categoría](#editar-categoría)).
@@ -384,7 +384,7 @@ Rules that keep the three from drifting:
 ### Precios de reservas
 
 - Every booking price goes through `utils/bookingPrice.js` (mirror of the API's `lib/bookingPrice.js`, tests in `test/bookingPrice.test.js`): `priceForSlots(court, club.price_bands, slots)`. Never price a booking from the court alone.
-- `Club/Precios/PreciosEditor.jsx` edits the bands and the light fee, with "Probá un precio". It lives in `/club/:id/editar` until the club panel exists.
+- `Club/Precios/PreciosEditor.jsx` edits the bands and the light fee, with "Probá un precio". It lives in the panel's Configuración › Precios.
 - `isSlotTaken(bookings, court, slot)` takes the whole court: a court without light (`no_light_from`) counts as taken from that time, and the desktop grid shows it as "Sin luz".
 - The light fee (`club.light_fee`) is charged by hand at the club; the booking only says "Incluye luz" when a band has `with_light`.
 - `club.booking_horizon_days` (7, 14, 21, 30, 60 or 90; edited in the Reservas card of `/club/:id/editar`) limits how far ahead a player books. `ClubBooking` shows 7 days and an "Otra fecha" select for the rest; managers get 180 days. Bookings are fetched one day at a time (plus the early morning of the next).
@@ -395,20 +395,28 @@ Rules that keep the three from drifting:
 - `club_staff` (club, user, `perms`) and `club_staff_invitations` (by user, email or single-use link, like co-organizers). Perms: `reservas`, `caja`, `stock`, `config` (`utils/clubStaff.js`, mirror of the API's `lib/clubStaff.js`).
 - `GET /clubs/:id` returns `can_manage` (owner, admin or `config`), `viewer_perms` and `can_manage_bookings` (also `reservas`). Use those, never `is_owner`, to show management UI. Mercado Pago and the owner's visibility stay owner-only.
 - `user.owned_clubs` includes the clubs where the user is staff (`is_owner`, `perms`), so "Tus clubes" lists them too.
-- `Club/Encargados/EncargadosEditor.jsx` lives in `/club/:id/editar` until the club panel exists. Invites arrive as `club_staff_invite` notifications (accept/reject like `collab_invite`) or through `/invitacion/:token` (`kind: 'club_staff'`).
+- `Club/Encargados/EncargadosEditor.jsx` lives in the panel's Configuración › Encargados. Invites arrive as `club_staff_invite` notifications (accept/reject like `collab_invite`) or through `/invitacion/:token` (`kind: 'club_staff'`).
 
 ### Cobro de reservas
 
 - `utils/bookingPolicy.js` mirrors the API's `lib/bookingPolicy.js`; use `payConfig(club)` and `payOptions(...)` instead of reading `club.mp_connected` to decide how a player pays.
 - `BookingFormModal` lets the player pick "Pagar todo ahora", "Pagar una seña" or "Pagar en el club" (only when there is more than one), shows the cancellation rule and goes to `checkout_url` with `window.location.assign`.
 - Editar perfil › Avisos turns off the player's booking mails (`mail_bookings`) and the 24 h reminder (`mail_reminders`). The link in each mail lands on `/mails/baja` (`Mail/MailBajaView.jsx`, public).
-- `Club/ReservasConfig/` is the Reservas card of `/club/:id/editar` (confirmation, ways to pay, deposit, horizon, cancellation deadline and mail notices: daily agenda and one mail per booking), saved with the page bar. Helpers in `reservasForm.js`.
+- `Club/ReservasConfig/` is the panel's Configuración › Reservas (confirmation, ways to pay, deposit, horizon, cancellation deadline and mail notices: daily agenda and one mail per booking), saved with `PATCH /clubs/:id/booking-settings`. Helpers in `reservasForm.js`.
 - `ClubBookingManage` shows how each booking was paid, the balance with "Marcar el saldo como cobrado", refunds, and `awaiting_payment` as "Pagando". The player's lists show `pagoTexto(g)`, a "Pagar" link while the hold lasts and `cancelPreview(g)` before cancelling (`utils/bookings.js`).
 
 ### Turnos fijos
 
-- `Club/TurnosFijos/`: `TurnosFijos` (Gestión de reservas › TURNOS FIJOS: next dates with Saltear / Liberar / Sumar, the player's absence notices and Terminar), `TurnoFijoModal` (client with or without account, court, day, start, duration, from and until, price, next dates with their clashes) and `MisTurnosFijos` (top of the player's bookings, with "No voy" and "Deshacer"). Shared texts in `fijos.js`.
+- `Club/TurnosFijos/`: `TurnosFijos` (panel › Reservas › TURNOS FIJOS: next dates with Saltear / Liberar / Sumar, the player's absence notices and Terminar), `TurnoFijoModal` (client with or without account, court, day, start, duration, from and until, price, next dates with their clashes) and `MisTurnosFijos` (top of the player's bookings, with "No voy" and "Deshacer"). Shared texts in `fijos.js`.
 - `TurnoFijoModal` also edits a turn (`turn` prop): a started turn changes from today. The public bookings list brings fixed turns as `confirmed` rows with `fixed: true`. Everyone sees them as "Fijo" in `cyan` ("Turno fijo" on mobile); other taken slots read "Eventual" for managers and "Ocupado" for players.
+
+### Panel del club
+
+- `/club/:id/panel` (`ClubPanel/ClubPanelView.jsx`) lives outside the Layout: its own sidebar (from 1024 px) or top bar with tabs, no ads, no bottom nav. Sections by permission: Agenda and Reservas (`can_manage_bookings`), Configuración (`can_manage` or admin); Caja, Bar, Stock and Reportes show "Pronto". `?tab=` and `?sec=` keep the place.
+- Agenda (`Agenda.jsx`, one `GET /clubs/:id/agenda` per day): day strip and `OtraFecha` (180 days), KPIs (turns, occupancy, pending, collected by the app), a timeline per court from 1024 px (blocks Fijo / Eventual / Por confirmar / Pagando, past and "Sin luz" shaded, free half hours open "Marcar como reservado") and a list below. Right column: Por confirmar and Avisos de falta. Pure rules in `agendaBlocks.js` (tests in `test/clubPanelAgenda.test.js`): never name a file in that folder like a component in lowercase (`agenda.js` next to `Agenda.jsx` breaks the import on Windows).
+- `ReservaDetalle.jsx` is the side sheet of a booking (player, WhatsApp, payment and balance, cancellation, history, confirm, reject or free) or of a fixed-turn date (skip or release). `NuevaReservaModal.jsx` picks court, start and duration before the manual block.
+- Reservas reuses `ClubBookingManage` (lists and TURNOS FIJOS). Configuración has Reservas (`PATCH /booking-settings`), Precios (`PreciosEditor` with its own button), Encargados and a link to `/club/:id/editar` for the club's data.
+- The public profile has no management tab anymore: owner and staff get "Abrir panel" (new tab) in the hero, `?tab=gestion` redirects to the panel, "Tus clubes" opens the panel in a new tab, and manager notifications (`booking_requested`, `booking_cancelled`, `fixed_turn_absence`) open it (`bookingNotifHref`). `/club/:id/editar` keeps the club's data and links to the panel for the rest.
 
 ### Interruptores
 

@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useParams, Link } from 'react-router-dom'
-import { ChevronLeft, Upload, Image as ImageIcon, Check } from 'lucide-react'
+import { ChevronLeft, Upload, Image as ImageIcon, Check, LayoutDashboard } from 'lucide-react'
 import { api } from '../../../utils/api'
 import { useAuth } from '../../../context/useAuth'
 import { useToast } from '../../../context/useToast'
@@ -11,10 +11,6 @@ import { clubToForm, formToClub } from '../clubForm'
 import { AMENITY_ICON } from '../amenityIcons'
 import ClubFormFields from '../ClubFormFields'
 import ClubCourtsManager from '../ClubCourtsManager'
-import PreciosEditor from '../Precios/PreciosEditor'
-import EncargadosEditor from '../Encargados/EncargadosEditor'
-import ReservasConfig from '../ReservasConfig/ReservasConfig'
-import { reservasForm, reservasPayload, reservasError } from '../ReservasConfig/reservasForm'
 import ClubPhotosEditor from './ClubPhotosEditor'
 import courtBg from '../../../assets/padelcourt.webp'
 import Loader from '../../Loader/Loader'
@@ -74,9 +70,7 @@ export default function ClubEditView() {
   const [amenities, setAmenities] = useState([])
   const [amenitiesOther, setAmenitiesOther] = useState('')
   const [email, setEmail] = useState('')
-  const [reservas, setReservas] = useState(null)
   const [saving, setSaving] = useState(false)
-  const savePrecios = useRef(null)
   const [saveError, setSaveError] = useState(null)
   const header = useImageField(null)
   const photo = useImageField(null)
@@ -94,7 +88,6 @@ export default function ClubEditView() {
         setAmenities(c.amenities ?? [])
         setAmenitiesOther(c.amenities_other ?? '')
         setEmail(c.contact_email ?? '')
-        setReservas(reservasForm(c))
         resetHeader(c.header_url ?? null)
         resetPhoto(c.photo_url ?? null)
       })
@@ -119,18 +112,14 @@ export default function ClubEditView() {
   async function save() {
     if (!form.name.trim() || form.name.trim().length < 2) { setSaveError('El nombre del club debe tener más de 2 caracteres'); return }
     if (form.lat == null || form.lon == null) { setSaveError('Marcá la ubicación del club en el mapa'); return }
-    const errReservas = reservas && reservasError(reservas)
-    if (errReservas) { setSaveError(errReservas); return }
     setSaveError(null)
     setSaving(true)
     try {
-      if (savePrecios.current) await savePrecios.current()
       const saved = await api.clubs.update(club.id, {
         ...formToClub(form),
         amenities,
         amenities_other: amenitiesOther.trim() || null,
         contact_email: email.trim() || null,
-        ...(reservas ? reservasPayload(reservas) : {}),
       })
       if (photo.file) await api.clubs.uploadPhoto(club.id, photo.file)
       else if (photo.removed && club.photo_url) await api.clubs.deletePhoto(club.id)
@@ -233,22 +222,12 @@ export default function ClubEditView() {
           <ClubCourtsManager clubId={club.id} onCourtsChange={handleCourtsChange} />
         </Card>
 
-        {reservas && (
-          <Card id="reservas" title="Reservas" hint="Cómo se confirma y se paga un turno, hasta cuándo se reserva y qué pasa si se cancela.">
-            <ReservasConfig club={club} form={reservas} onChange={setReservas} />
-          </Card>
-        )}
-
-        {(club.courts_list ?? []).length > 0 && (
-          <Card id="precios" title="Franjas de precio" hint="Precios por día y horario, y el adicional de luz.">
-            <PreciosEditor club={club} courts={(club.courts_list ?? []).filter((c) => c.active)} saveRef={savePrecios}
-              onSaved={(p) => setClub((c) => ({ ...c, ...p }))} />
-          </Card>
-        )}
-
-        {club.has_owner && (
-          <Card id="encargados" title="Encargados" hint="Sumá a tu equipo y elegí qué puede hacer cada uno.">
-            <EncargadosEditor club={club} me={user} />
+        {(club.can_manage_bookings || club.can_manage) && (
+          <Card id="panel" title="Reservas, precios y encargados" hint="Se configuran en el panel del club, junto con la agenda.">
+            <a href={`/club/${club.id}/panel?tab=config`} target="_blank" rel="noopener"
+              className="inline-flex items-center gap-2 min-h-10 px-4 rounded-lg bg-brand text-base text-[14px] font-bold no-underline">
+              <LayoutDashboard size={15} aria-hidden="true" /> Abrir el panel
+            </a>
           </Card>
         )}
 

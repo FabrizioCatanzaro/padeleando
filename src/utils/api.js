@@ -172,6 +172,8 @@ export const api = {
     pricing: {
       save: (clubId, body) => req('PUT', `/clubs/${clubId}/pricing`, body),
     },
+    agenda:          (clubId, date) => req('GET',   `/clubs/${clubId}/agenda?date=${date}`),
+    bookingSettings: (clubId, body) => req('PATCH', `/clubs/${clubId}/booking-settings`, body),
     fixedTurns: {
       list:    (clubId)                       => req('GET',    `/clubs/${clubId}/fixed-turns`),
       preview: (clubId, body)                 => req('POST',   `/clubs/${clubId}/fixed-turns`, { ...body, preview: true }),

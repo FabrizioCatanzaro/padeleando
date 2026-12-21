@@ -54,6 +54,7 @@ const PadelerosView   = lazy(() => import('./components/Padeleros/PadelerosView'
 const AyudaView      = lazy(() => import('./components/Ayuda/AyudaView'))
 const AboutView    = lazy(() => import('./components/Legal/AboutView'))
 const MailBajaView = lazy(() => import('./components/Mail/MailBajaView'))
+const ClubPanelView = lazy(() => import('./components/ClubPanel/ClubPanelView'))
 const ContactView  = lazy(() => import('./components/Legal/ContactView'))
 const TermsView    = lazy(() => import('./components/Legal/TermsView'))
 const PrivacyView  = lazy(() => import('./components/Legal/PrivacyView'))
@@ -131,6 +132,7 @@ function AdminRoute({ children }) {
 export default function App() {
   return (
     <Routes>
+      <Route path="/club/:id/panel" element={<PrivateRoute><Suspense fallback={null}><ClubPanelView /></Suspense></PrivateRoute>} />
       <Route element={<Layout />}>
         {/* Las rutas con título fijo lo declaran acá con <Titled>. Las que
             dependen de datos (perfil, categoría, torneo, club) lo fijan desde
