@@ -6,12 +6,14 @@ import { clubPhotoUrl } from '../../../../utils/clubPhotos'
 import { stockState } from '../../../../utils/clubShop'
 import { addLine, productsFor, replaceLine, saleCount, saleTotal, salePayload, salePayments, setQty } from '../../../../utils/sale'
 import { useToast } from '../../../../context/useToast'
+import { isNetworkError, newClientId } from '../../../../utils/cashQueue'
 import Btn from '../../../shared/Btn'
 import Adicionales from './Adicionales'
 import ProductoLibre from './ProductoLibre'
 import Ticket from './Ticket'
 import { chip } from './styles'
 
+const salePayloadLabel = (lines) => lines.map((l) => `${l.qty} ${l.name}`).join(', ').slice(0, 120)
 const readJSON = (store, key, fallback) => { try { return JSON.parse(store.getItem(key)) ?? fallback } catch { return fallback } }
 const writeJSON = (store, key, v) => { try { store.setItem(key, JSON.stringify(v)) } catch { /* sin almacenamiento */ } }
 
@@ -24,10 +26,11 @@ function tileSub(p, conAdicionales) {
 }
 
 // Venta de mostrador: catálogo de la caja a la izquierda, la venta y el cobro a la derecha
-export default function Venta({ club, register, methods, canSaveProducts, onBack, onSold }) {
+export default function Venta({ club, register, methods, canSaveProducts, online, queued, onQueue, onOffline, onBack, onSold }) {
   const { showToast } = useToast()
   const ticketKey = `padeleando:venta:${register.id}`
   const hintsKey = `padeleando:quitar:${club.id}`
+  const shopKey = `padeleando:catalogo:${club.id}`
   const [shop, setShop] = useState(null)
   const [error, setError] = useState(null)
   const [cat, setCat] = useState('todo')
@@ -43,9 +46,15 @@ export default function Venta({ club, register, methods, canSaveProducts, onBack
 
   useEffect(() => {
     let alive = true
-    api.clubs.shop(club.id).then((s) => { if (alive) setShop(s) }).catch((e) => { if (alive) setError(e.message) })
+    api.clubs.shop(club.id)
+      .then((s) => { if (alive) { setShop(s); writeJSON(localStorage, shopKey, s) } })
+      .catch((e) => {
+        if (!alive) return
+        const cached = isNetworkError(e, navigator.onLine) && readJSON(localStorage, shopKey, null)
+        if (cached) { setShop(cached); onOffline?.(false) } else setError(e.message)
+      })
     return () => { alive = false }
-  }, [club.id])
+  }, [club.id, shopKey, onOffline])
   useEffect(() => { writeJSON(sessionStorage, ticketKey, lines) }, [ticketKey, lines])
 
   const extrasCats = useMemo(() => new Set((shop?.categories ?? []).filter((c) => c.extras).map((c) => c.id)), [shop])
@@ -67,18 +76,39 @@ export default function Venta({ club, register, methods, canSaveProducts, onBack
     setHints(next); writeJSON(localStorage, hintsKey, next)
   }
 
+  function limpiar() {
+    setLines([]); setHoja(false); setVentas((n) => n + 1); setPay((p) => ({ ...p, split: false, method2: null, amount2: '' }))
+  }
+  function bajarStock(rows) {
+    setShop((s) => {
+      const st = new Map(rows.map((x) => [x.id, x.stock_qty]))
+      const next = { ...s, products: s.products.map((p) => (st.has(p.id) ? { ...p, stock_qty: st.get(p.id) } : p)) }
+      writeJSON(localStorage, shopKey, next)
+      return next
+    })
+  }
+
   async function cobrar() {
     setCharging(true); setSaleError(null)
+    const clientId = newClientId()
+    const body = { ...salePayload(lines, { sessionId: register.session.id, payments: salePayments({ total, ...pay }) }), client_id: clientId }
+    const local = lines.filter((l) => byId.get(l.product_id)?.track_stock).map((l) => ({ id: l.product_id, qty: l.qty }))
     try {
-      const r = await api.clubs.cash.sale(club.id, salePayload(lines, { sessionId: register.session.id, payments: salePayments({ total, ...pay }) }))
-      setShop((s) => {
-        const st = new Map(r.stock.map((x) => [x.id, x.stock_qty]))
-        return { ...s, products: s.products.map((p) => (st.has(p.id) ? { ...p, stock_qty: st.get(p.id) } : p)) }
-      })
-      setLines([]); setHoja(false); setVentas((n) => n + 1); setPay((p) => ({ ...p, split: false, method2: null, amount2: '' }))
+      const r = await api.clubs.cash.sale(club.id, body)
+      bajarStock(r.stock)
+      limpiar()
       onSold(r)
       showToast(`Venta cobrada · ${formatMoney(r.sale.total)}`)
     } catch (e) {
+      if (isNetworkError(e, navigator.onLine)) {
+        onQueue({ id: clientId, type: 'sale', label: salePayloadLabel(lines), body: { ...body, queued_at: new Date().toISOString() } })
+        const resta = new Map()
+        local.forEach((x) => resta.set(x.id, (resta.get(x.id) ?? 0) + x.qty))
+        bajarStock([...resta].map(([id, qty]) => ({ id, stock_qty: byId.get(id).stock_qty - qty })))
+        limpiar()
+        showToast('Sin conexión: la venta quedó en cola')
+        return
+      }
       setSaleError(e.message)
       if (e.data?.code === 'price_changed') api.clubs.shop(club.id).then(setShop).catch(() => {})
     } finally { setCharging(false) }
@@ -87,7 +117,7 @@ export default function Venta({ club, register, methods, canSaveProducts, onBack
   if (error) return <p className="m-0 text-sm text-danger">{error}</p>
 
   const ticket = (
-    <Ticket key={ventas} lines={lines} products={productos} methods={methods} pay={pay} setPay={setPay}
+    <Ticket key={ventas} sheet={hoja} lines={lines} products={productos} methods={methods} pay={pay} setPay={setPay}
       onQty={(k, n) => cambiar((l) => setQty(l, k, n))}
       canEdit={(l) => l.product_id && byId.has(l.product_id) && extrasCats.has(byId.get(l.product_id).category_id)}
       onEdit={(l) => setModal({ kind: 'extras', product: byId.get(l.product_id), line: l })}
@@ -100,7 +130,7 @@ export default function Venta({ club, register, methods, canSaveProducts, onBack
         <button type="button" onClick={onBack} aria-label="Volver a la caja" className="w-10 h-10 rounded-lg border border-border-strong bg-transparent text-content cursor-pointer flex items-center justify-center hover:text-white"><ArrowLeft size={17} /></button>
         <div className="min-w-0">
           <h1 className="m-0 font-condensed font-bold text-[24px] text-white leading-tight">Vender</h1>
-          <p className="m-0 text-[14px] text-secondary">Caja {register.name}</p>
+          <p className="m-0 text-[14px] text-secondary">Caja {register.name}{!online && <span className="text-premium font-semibold"> · Sin conexión{queued ? `, ${queued} en cola` : ''}</span>}</p>
         </div>
       </div>
 
@@ -166,7 +196,7 @@ export default function Venta({ club, register, methods, canSaveProducts, onBack
       )}
       {hoja && (
         <div className="lg:hidden fixed inset-0 z-900 flex items-end bg-photo-shade/75" onClick={(e) => { if (e.target === e.currentTarget) setHoja(false) }}>
-          <section role="dialog" aria-modal="true" aria-label="Venta" className="w-full max-h-[92vh] overflow-y-auto bg-surface border-t border-border-mid rounded-t-2xl p-4 pb-[calc(16px+env(safe-area-inset-bottom))]">
+          <section role="dialog" aria-modal="true" aria-label="Venta" className="w-full max-h-[92vh] overflow-y-auto bg-surface border-t border-border-mid rounded-t-2xl px-4 pt-4">
             <div className="flex items-center justify-between mb-3">
               <h2 className="m-0 text-[17px] font-bold text-white">Venta · {saleCount(lines)}</h2>
               <Btn size="sm" onClick={() => setHoja(false)}>Seguir sumando</Btn>

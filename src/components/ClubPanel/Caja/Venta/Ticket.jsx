@@ -23,7 +23,7 @@ function Money({ id, label, value, onChange }) {
 }
 
 // Lista de la venta, medio de pago y cobro
-export default function Ticket({ lines, products, methods, pay, setPay, onQty, canEdit, onEdit, onClear, onCharge, charging, error }) {
+export default function Ticket({ sheet = false, lines, products, methods, pay, setPay, onQty, canEdit, onEdit, onClear, onCharge, charging, error }) {
   const [recibe, setRecibe] = useState('')
   const total = saleTotal(lines)
   const m = methods.find((x) => x.id === pay.method)
@@ -113,15 +113,17 @@ export default function Ticket({ lines, products, methods, pay, setPay, onQty, c
         </div>
       )}
 
-      {error && <p role="alert" className="m-0 text-[13px] text-danger">{error}</p>}
-      <Btn variant="primary" className="min-h-13 text-[16px]" loading={charging} disabled={!!errPago} onClick={onCharge}>Cobrar {formatMoney(total)}</Btn>
-      {(errPago && pay.split) && <p className="m-0 -mt-2 text-[13px] text-secondary text-center">{errPago}</p>}
-      {(nota || libres > 0) && (
-        <p className="m-0 -mt-2 text-[13px] text-secondary text-center">
-          {nota}{nota && libres ? '. ' : ''}{libres ? `${libres === 1 ? 'Un producto sin cargar' : `${libres} productos sin cargar`} no mueve el stock.` : ''}
-        </p>
-      )}
       <button type="button" onClick={onClear} className="self-center bg-transparent border-0 text-[13px] text-secondary underline cursor-pointer hover:text-white">Vaciar la venta</button>
+      <div className={`flex flex-col gap-2 ${sheet ? 'sticky bottom-0 -mx-4 px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] bg-surface border-t border-border' : ''}`}>
+        {error && <p role="alert" className="m-0 text-[13px] text-danger">{error}</p>}
+        <Btn variant="primary" className="min-h-13 text-[16px]" loading={charging} disabled={!!errPago} onClick={onCharge}>Cobrar {formatMoney(total)}</Btn>
+        {(errPago && pay.split) && <p className="m-0 text-[13px] text-secondary text-center">{errPago}</p>}
+        {(nota || libres > 0) && (
+          <p className="m-0 text-[13px] text-secondary text-center">
+            {nota}{nota && libres ? '. ' : ''}{libres ? `${libres === 1 ? 'Un producto sin cargar' : `${libres} productos sin cargar`} no mueve el stock.` : ''}
+          </p>
+        )}
+      </div>
     </div>
   )
 }

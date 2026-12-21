@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { api } from '../../../utils/api'
 import { IN_REASONS, OUT_REASONS } from '../../../utils/cash'
+import { isNetworkError, newClientId } from '../../../utils/cashQueue'
 import { INPUT } from '../../ProfileEdit/fields'
 import { MoneyInput } from '../../Friendly/parts'
 import Btn from '../../shared/Btn'
@@ -9,7 +10,7 @@ import ModalShell from './ModalShell'
 const chip = (on) => `min-h-10 px-3.5 rounded-full border text-[14px] font-semibold cursor-pointer ${on ? 'bg-brand text-base border-brand' : 'bg-transparent text-content border-border-strong hover:border-soft'}`
 
 // Ingreso o egreso a mano: monto, medio, motivo y nota
-export default function Movimiento({ club, register, kind, methods, onClose, onDone }) {
+export default function Movimiento({ club, register, kind, methods, onClose, onDone, onQueue }) {
   const reasons = kind === 'in' ? IN_REASONS : OUT_REASONS
   const activos = methods.filter((m) => m.active && m.kind !== 'account')
   const [amount, setAmount] = useState('')
@@ -18,14 +19,21 @@ export default function Movimiento({ club, register, kind, methods, onClose, onD
   const [note, setNote] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
+  const [clientId] = useState(newClientId)
 
   async function submit(e) {
     e.preventDefault()
     setSaving(true); setError(null)
+    const body = { session_id: register.session.id, kind, amount: amount === '' ? 0 : Number(amount), method_id: method, reason, note, client_id: clientId }
     try {
-      const body = { session_id: register.session.id, kind, amount: amount === '' ? 0 : Number(amount), method_id: method, reason, note }
       onDone(await api.clubs.cash.movement(club.id, body), kind === 'in' ? 'Ingreso registrado' : 'Egreso registrado')
-    } catch (e2) { setError(e2.message); setSaving(false) }
+    } catch (e2) {
+      if (isNetworkError(e2, navigator.onLine) && reason && Number(amount) > 0) {
+        onQueue({ id: clientId, type: 'movement', body: { ...body, note: note.trim() || null, queued_at: new Date().toISOString() } }, 'Sin conexión: quedó en cola')
+        return
+      }
+      setError(e2.message); setSaving(false)
+    }
   }
 
   return (

@@ -1,11 +1,13 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { ArrowDownLeft, ArrowUpRight, Lock, LockOpen, Package, Receipt, ShoppingCart } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, CloudOff, Lock, LockOpen, Package, Receipt, RotateCw, ShoppingCart, Trash2 } from 'lucide-react'
 import { api } from '../../../utils/api'
 import { formatMoney } from '../../../utils/money'
 import { cashMethods, movementAmount, movementText, timeText, whenText } from '../../../utils/cash'
 import { useToast } from '../../../context/useToast'
 import { useAuth } from '../../../context/useAuth'
 import { shopPerms } from '../../../utils/clubShop'
+import { mergeExpected, pendingOf, queueBanner, queuedExpected, queuedRows } from '../../../utils/cashQueue'
+import useCashQueue from '../../../hooks/useCashQueue'
 import Btn from '../../shared/Btn'
 import AbrirCaja from './AbrirCaja'
 import Movimiento from './Movimiento'
@@ -15,6 +17,8 @@ import Historial from './Historial'
 const Venta = lazy(() => import('./Venta/Venta'))
 
 const chip = (on) => `shrink-0 min-h-10 px-3.5 rounded-full border text-[14px] font-semibold cursor-pointer inline-flex items-center gap-2 ${on ? 'bg-brand text-base border-brand' : 'bg-transparent text-content border-border-strong hover:border-soft'}`
+const pick = (r) => ({ registers: r.registers, payment_methods: r.payment_methods, low_stock: r.low_stock })
+const TONE = { danger: 'border-danger/50 bg-danger/10', premium: 'border-premium/50 bg-premium/10', secondary: 'border-border-mid bg-surface' }
 const tabCls = (on) => `px-1 h-11 border-0 border-b-2 bg-transparent text-[14px] cursor-pointer ${on ? 'border-brand text-white font-bold' : 'border-transparent text-secondary font-semibold'}`
 
 // Panel › Caja: turno de cada caja, movimientos y arqueo
@@ -26,6 +30,7 @@ export default function Caja({ club }) {
   const [regId, setRegId] = useState(null)
   const [vista, setVista] = useState('hoy')
   const [modal, setModal] = useState(null)
+  const queue = useCashQueue(club.id, (r) => setCash(pick(r)))
 
   useEffect(() => {
     let alive = true
@@ -38,23 +43,30 @@ export default function Caja({ club }) {
 
   const reg = cash.registers.find((r) => r.id === regId) ?? cash.registers.find((r) => r.session) ?? cash.registers[0]
   const s = reg?.session
-  const metodos = s ? cashMethods(cash.payment_methods, s.expected).filter((m) => m.kind !== 'account' || s.expected[m.id]) : []
-  const total = s ? Object.values(s.expected).reduce((a, n) => a + n, 0) : 0
+  const enCola = s ? pendingOf(queue.items, s.id) : []
+  const esperado = s ? mergeExpected(s.expected, queuedExpected(enCola)) : {}
+  const metodos = s ? cashMethods(cash.payment_methods, esperado).filter((m) => m.kind !== 'account' || esperado[m.id]) : []
+  const total = Object.values(esperado).reduce((a, n) => a + n, 0)
+  const movimientos = s ? [...queuedRows(enCola), ...s.movements] : []
   const nombre = new Map(cash.payment_methods.map((m) => [m.id, m.name]))
-  const hecho = (c, msg) => { setCash(c); setModal(null); showToast(msg) }
+  const hecho = (c, msg) => { if (c) setCash(pick(c)); setModal(null); showToast(msg) }
+  const encolar = (entry, msg) => { queue.enqueue(entry); setModal(null); showToast(msg) }
+  const banner = queueBanner({ online: queue.online, pending: queue.pending, errors: queue.errors, sending: queue.sending })
+  const colaPendiente = enCola.filter((i) => !i.error).length
 
   if (vista === 'vender' && s) {
     return (
       <Suspense fallback={<div className="min-h-[60vh]" />}>
         <Venta club={club} register={reg} methods={cash.payment_methods.filter((m) => m.active && m.kind !== 'account')}
-          canSaveProducts={shopPerms(club, user?.role === 'admin').stock}
-          onBack={() => setVista('hoy')} onSold={(r) => setCash({ registers: r.registers, payment_methods: r.payment_methods, low_stock: r.low_stock })} />
+          canSaveProducts={shopPerms(club, user?.role === 'admin').stock} online={queue.online} queued={enCola.length}
+          onQueue={queue.enqueue} onOffline={queue.setOnline}
+          onBack={() => setVista('hoy')} onSold={(r) => setCash(pick(r))} />
       </Suspense>
     )
   }
 
   return (
-    <div>
+    <div className={s && vista === 'hoy' ? 'pb-24 sm:pb-0' : ''}>
       <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
         <div>
           <h1 className="m-0 font-condensed font-bold text-[24px] text-white">Caja</h1>
@@ -63,14 +75,25 @@ export default function Caja({ club }) {
           </p>
         </div>
         {s && vista === 'hoy' && (
-          <div className="grid grid-cols-2 gap-2 w-full sm:flex sm:w-auto">
-            <Btn className="min-h-11" onClick={() => setModal('in')}><ArrowDownLeft size={16} aria-hidden="true" /> Ingreso</Btn>
-            <Btn className="min-h-11" onClick={() => setModal('out')}><ArrowUpRight size={16} aria-hidden="true" /> Egreso</Btn>
-            <Btn className="min-h-11" onClick={() => setModal('close')}><Lock size={16} aria-hidden="true" /> Cerrar caja</Btn>
-            <Btn variant="primary" className="min-h-11" onClick={() => setVista('vender')}><ShoppingCart size={16} aria-hidden="true" /> Vender</Btn>
+          <div className="grid grid-cols-3 gap-2 w-full sm:flex sm:w-auto">
+            <Btn className="min-h-11 px-2!" onClick={() => setModal('in')}><ArrowDownLeft size={16} aria-hidden="true" /> Ingreso</Btn>
+            <Btn className="min-h-11 px-2!" onClick={() => setModal('out')}><ArrowUpRight size={16} aria-hidden="true" /> Egreso</Btn>
+            <Btn className="min-h-11 px-2!" disabled={!queue.online || colaPendiente > 0} onClick={() => setModal('close')}><Lock size={16} aria-hidden="true" /> Cerrar<span className="hidden sm:inline">&nbsp;caja</span></Btn>
+            <Btn variant="primary" className="max-sm:hidden min-h-11" onClick={() => setVista('vender')}><ShoppingCart size={16} aria-hidden="true" /> Vender</Btn>
           </div>
         )}
       </div>
+
+      {banner && (
+        <div role="status" className={`rounded-xl border px-4 py-3 mb-4 flex gap-3 items-start ${TONE[banner.tone]}`}>
+          <CloudOff size={18} className={`shrink-0 mt-0.5 ${banner.tone === 'danger' ? 'text-danger' : banner.tone === 'premium' ? 'text-premium' : 'text-secondary'}`} aria-hidden="true" />
+          <span className="min-w-0">
+            <span className="block text-[15px] font-bold text-white">{banner.title}</span>
+            <span className="block text-[14px] text-content">{banner.text}</span>
+            {s && colaPendiente > 0 && <span className="block text-[13px] text-secondary mt-1">Para cerrar la caja, esperá a que se manden.</span>}
+          </span>
+        </div>
+      )}
 
       {cash.registers.length > 1 && (
         <div className="flex gap-1.5 overflow-x-auto pb-1 mb-3 [scrollbar-width:none]" role="group" aria-label="Cajas">
@@ -94,7 +117,7 @@ export default function Caja({ club }) {
           <h2 className="m-0 font-condensed font-bold text-[20px] text-white">{reg.name} está cerrada</h2>
           <p className="m-0 mt-2 text-[15px] text-content leading-relaxed">Abrila para registrar ingresos, egresos y, más adelante, las ventas del bar.</p>
           {reg.suggested_float > 0 && <p className="m-0 mt-2 text-[14px] text-secondary">Quedó un fondo de {formatMoney(reg.suggested_float)} del último cierre.</p>}
-          <Btn variant="primary" className="mt-5 min-h-12 w-full sm:w-auto" onClick={() => setModal('open')}>Abrir caja</Btn>
+          <Btn variant="primary" className="mt-5 min-h-12 w-full sm:w-auto" disabled={!queue.online} onClick={() => setModal('open')}>Abrir caja</Btn>
         </div>
       ) : (
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_300px] items-start">
@@ -105,26 +128,36 @@ export default function Caja({ club }) {
                 <span className="block mt-1 font-condensed font-bold text-[28px] text-white tabular-nums">{formatMoney(total)}</span>
               </div>
               {metodos.map((m) => (
-                <div key={m.id} className="rounded-xl border border-border-mid bg-surface px-3.5 py-3 sm:p-4 min-w-0">
+                <div key={m.id} className={`rounded-xl border border-border-mid bg-surface px-3.5 py-3 sm:p-4 min-w-0 ${!esperado[m.id] && m.kind !== 'cash' ? 'hidden md:block' : ''}`}>
                   <span className="block text-[12px] font-bold tracking-wider uppercase text-secondary truncate">{m.name}</span>
-                  <span className="block mt-1 font-condensed font-bold text-[19px] sm:text-[22px] text-white tabular-nums">{formatMoney(s.expected[m.id] ?? 0)}</span>
+                  <span className="block mt-1 font-condensed font-bold text-[19px] sm:text-[22px] text-white tabular-nums">{formatMoney(esperado[m.id] ?? 0)}</span>
                 </div>
               ))}
             </div>
 
             <section aria-labelledby="mov-t" className="rounded-2xl border border-border-mid bg-surface overflow-hidden">
-              <h2 id="mov-t" className="m-0 px-4 py-3.5 border-b border-border text-[15px] font-bold text-white">Movimientos <span className="text-secondary font-semibold">· {s.movements.length}</span></h2>
+              <h2 id="mov-t" className="m-0 px-4 py-3.5 border-b border-border text-[15px] font-bold text-white">Movimientos <span className="text-secondary font-semibold">· {movimientos.length}</span></h2>
               <ul className="list-none m-0 p-0">
-                {s.movements.map((m) => {
+                {movimientos.map((m) => {
                   const t = movementText(m)
                   return (
-                    <li key={m.id} className="grid grid-cols-[3.25rem_minmax(0,1fr)_auto] gap-3 items-center px-4 py-3 border-t border-border first:border-t-0">
+                    <li key={m.id} className={`grid grid-cols-[3.25rem_minmax(0,1fr)_auto] gap-x-3 gap-y-2 items-center px-4 py-3 border-t border-border first:border-t-0 ${m.queued ? 'bg-premium/5' : ''}`}>
                       <span className="text-[14px] text-secondary tabular-nums">{timeText(m.created_at)}</span>
                       <span className="min-w-0">
                         <span className="block text-[15px] font-semibold text-white truncate">{t.title}{t.sub && <span className="font-normal text-secondary"> · {t.sub}</span>}</span>
-                        <span className="block text-[13px] text-secondary truncate">{nombre.get(m.method_id)}{m.created_by_name ? ` · ${m.created_by_name}` : ''}</span>
+                        <span className="block text-[13px] text-secondary truncate">
+                          {m.queued && <span className={`font-bold ${m.error ? 'text-danger' : 'text-premium'}`}>{m.error ? 'No se mandó' : 'En cola'} · </span>}
+                          {nombre.get(m.method_id)}{m.created_by_name ? ` · ${m.created_by_name}` : ''}
+                        </span>
                       </span>
-                      <span className={`text-[15px] font-bold tabular-nums text-right ${m.kind === 'out' ? 'text-danger' : m.kind === 'opening' ? 'text-content' : 'text-green'}`}>{movementAmount(m)}</span>
+                      <span className={`text-[15px] font-bold tabular-nums text-right ${m.error ? 'text-secondary line-through' : m.kind === 'out' ? 'text-danger' : m.kind === 'opening' || m.queued ? 'text-content' : 'text-green'}`}>{movementAmount(m)}</span>
+                      {m.error && !m.id.endsWith('-1') && (
+                        <span className="col-start-2 col-span-2 flex flex-wrap items-center gap-2">
+                          <span className="text-[13px] text-danger mr-auto">{m.error}</span>
+                          <Btn size="sm" onClick={() => queue.retry(m.queueId)}><RotateCw size={13} aria-hidden="true" /> Reintentar</Btn>
+                          <Btn size="sm" variant="danger" onClick={() => queue.discard(m.queueId)}><Trash2 size={13} aria-hidden="true" /> Descartar</Btn>
+                        </span>
+                      )}
                     </li>
                   )
                 })}
@@ -154,8 +187,13 @@ export default function Caja({ club }) {
         </div>
       )}
 
+      {s && vista === 'hoy' && (
+        <div className="sm:hidden fixed inset-x-0 bottom-0 z-40 p-3 pb-[calc(12px+env(safe-area-inset-bottom))] bg-base/95 backdrop-blur border-t border-border">
+          <Btn variant="primary" full className="min-h-13 text-[16px]" onClick={() => setVista('vender')}><ShoppingCart size={17} aria-hidden="true" /> Vender</Btn>
+        </div>
+      )}
       {modal === 'open' && <AbrirCaja club={club} register={reg} onClose={() => setModal(null)} onDone={hecho} />}
-      {(modal === 'in' || modal === 'out') && <Movimiento club={club} register={reg} kind={modal} methods={cash.payment_methods} onClose={() => setModal(null)} onDone={hecho} />}
+      {(modal === 'in' || modal === 'out') && <Movimiento club={club} register={reg} kind={modal} methods={cash.payment_methods} onClose={() => setModal(null)} onDone={hecho} onQueue={encolar} />}
       {modal === 'close' && <Cierre club={club} register={reg} methods={cash.payment_methods} onClose={() => setModal(null)} onDone={hecho} />}
     </div>
   )
