@@ -97,6 +97,8 @@ const BY_TYPE = {
   join_request:       (n) => `${actor(n)} solicitó unirse a ${torneoConCategoria(n)}`,
   join_request_decided: claimText,
   collab_invite:      (n) => `${actor(n)} te invitó a co-organizar ${grupo(n)}`,
+  club_staff_invite:  (n) => `${actor(n)} te invitó a ser encargado de ${n.body ?? 'un club'}`,
+  club_staff_joined:  (n) => `${actor(n)} ahora es encargado de tu club: ${n.body ?? ''}`.trim(),
   ownership_transfer: (n) => `${actor(n)} quiere transferirte ${grupo(n)}`,
   ownership_received: (n) => `Ahora sos el dueño de ${grupo(n)}`,
   player_unlinked:    (n) => `${actor(n)} te desvinculó de ${grupo(n)}`,

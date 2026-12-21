@@ -9,7 +9,7 @@ PADELEANDO is a full-stack web app for managing padel tennis tournaments. It sup
 ## Current Status (updated 2026-12-20)
 
 - **In progress: Clubes base** — branch `feat/clubes-base` (both repos), stage A of the plan Club (Project doc `claude/plan-club.md`). Province and locality for clubs, the location filter, "Solicitar club" with the owner claim and the admin location review (see [Clubes y ubicación](#clubes-y-ubicación)). Mockup: https://claude.ai/artifact/6UySQdZE4u4ReJxggKXUxW. Pending: the real test, and "Completar con Georef" once in Admin › Clubes › Ubicaciones after the deploy.
-- **In progress: Reservas v2** — branch `feat/reservas-v2` (both repos), stage B of the club plan (Project doc `claude/plan-club.md`). B1 done: price bands, courts without light and the light fee (see [Precios de reservas](#precios-de-reservas)).
+- **In progress: Reservas v2** — branch `feat/reservas-v2` (both repos), stage B of the club plan (Project doc `claude/plan-club.md`). B1 and B2 done: price bands, courts without light and the light fee (see [Precios de reservas](#precios-de-reservas)); club staff with permissions by area (see [Encargados de club](#encargados-de-club)).
 - **In progress: Panel de admin** — branch `feat/admin` (both repos). Administración is a module with Resumen · Usuarios · Torneos · Clubes · Notificaciones (see [Administración](#administración)). Plan: Project doc `claude/admin-plan.md`. Mockup: https://claude.ai/artifact/LZVgbwzhvAVnmdGcDLRwLT
 - **In progress: Ayuda** — branch `feat/ayuda` (front only). The footer keeps only the logo, "© year Padeleando" and the version; its links moved to `/ayuda`, which replaces the tutorial with screenshots and the old FAQ (see [Ayuda](#ayuda)).
 - **In progress: Editar categoría** — branch `feat/categoria-editar` (front only, no API change). The category edit moved to its own page, `/cat/:id/editar`, and every on/off setting uses one switch (see [Editar categoría](#editar-categoría)).
@@ -387,6 +387,13 @@ Rules that keep the three from drifting:
 - `Club/Precios/PreciosEditor.jsx` edits the bands and the light fee, with "Probá un precio". It lives in `/club/:id/editar` until the club panel exists.
 - `isSlotTaken(bookings, court, slot)` takes the whole court: a court without light (`no_light_from`) counts as taken from that time, and the desktop grid shows it as "Sin luz".
 - The light fee (`club.light_fee`) is charged by hand at the club; the booking only says "Incluye luz" when a band has `with_light`.
+
+### Encargados de club
+
+- `club_staff` (club, user, `perms`) and `club_staff_invitations` (by user, email or single-use link, like co-organizers). Perms: `reservas`, `caja`, `stock`, `config` (`utils/clubStaff.js`, mirror of the API's `lib/clubStaff.js`).
+- `GET /clubs/:id` returns `can_manage` (owner, admin or `config`), `viewer_perms` and `can_manage_bookings` (also `reservas`). Use those, never `is_owner`, to show management UI. Mercado Pago and the owner's visibility stay owner-only.
+- `user.owned_clubs` includes the clubs where the user is staff (`is_owner`, `perms`), so "Tus clubes" lists them too.
+- `Club/Encargados/EncargadosEditor.jsx` lives in `/club/:id/editar` until the club panel exists. Invites arrive as `club_staff_invite` notifications (accept/reject like `collab_invite`) or through `/invitacion/:token` (`kind: 'club_staff'`).
 
 ### Interruptores
 

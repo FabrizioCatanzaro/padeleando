@@ -172,6 +172,15 @@ export const api = {
     pricing: {
       save: (clubId, body) => req('PUT', `/clubs/${clubId}/pricing`, body),
     },
+    staff: {
+      list:         (clubId)               => req('GET',    `/clubs/${clubId}/staff`),
+      invite:       (clubId, body)         => req('POST',   `/clubs/${clubId}/staff/invites`, body),
+      resend:       (clubId, inviteId)     => req('POST',   `/clubs/${clubId}/staff/invites/${inviteId}/resend`),
+      cancelInvite: (clubId, inviteId)     => req('DELETE', `/clubs/${clubId}/staff/invites/${inviteId}`),
+      update:       (clubId, userId, perms) => req('PATCH', `/clubs/${clubId}/staff/${userId}`, { perms }),
+      remove:       (clubId, userId)       => req('DELETE', `/clubs/${clubId}/staff/${userId}`),
+      respond:      (inviteId, action)     => req('PATCH',  `/club-staff-invites/${inviteId}`, { action }),
+    },
     bookings: {
       list:         (clubId, from, to) => req('GET',  `/clubs/${clubId}/bookings?from=${from}&to=${to}`),
       create:       (clubId, body)     => req('POST', `/clubs/${clubId}/bookings`, body),

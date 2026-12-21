@@ -103,8 +103,14 @@ export default function NotificationsView() {
 
   async function handleCollabInvite(n, action) {
     try {
-      await api.collaborators.respondInvite(n.entity_id, action);
-      updateItem(n.id, { collab_status: action === 'accept' ? 'accepted' : 'rejected' });
+      const status = action === 'accept' ? 'accepted' : 'rejected';
+      if (n.type === 'club_staff_invite') {
+        await api.clubs.staff.respond(n.entity_id, action);
+        updateItem(n.id, { staff_invite_status: status });
+      } else {
+        await api.collaborators.respondInvite(n.entity_id, action);
+        updateItem(n.id, { collab_status: status });
+      }
     } catch {
       //
     }
@@ -436,6 +442,18 @@ function NotifText({ n, navigate }) {
       </div>
     );
   }
+  if (n.type === 'club_staff_invite' || n.type === 'club_staff_joined') {
+    const clubId = n.type === 'club_staff_invite' ? n.staff_club_id : n.entity_id;
+    return (
+      <div className="text-[13px] text-secondary">
+        {actorEl}{n.type === 'club_staff_invite' ? ' te invitó a ser encargado de ' : ' ahora es encargado de tu club: '}
+        <span onClick={() => clubId && navigate(`/club/${clubId}`)}
+          className="text-white font-semibold cursor-pointer hover:text-brand transition-colors">
+          {n.type === 'club_staff_invite' ? (n.body ?? 'un club') : (n.body ?? 'sus permisos')}
+        </span>
+      </div>
+    );
+  }
   if (n.type === 'booking_requested' || n.type === 'booking_decided' || n.type === 'booking_cancelled') {
     // El body ya viene armado del back: sin esta rama notifSummary lo recortaba a 120 caracteres
     return (
@@ -658,10 +676,11 @@ function NotifActions({ n, onFollow, onInvitation, onJoinRequest, onCollabInvite
     }
   }
 
-  if (n.type === 'collab_invite') {
-    if (n.collab_status === 'accepted') return <div className="mt-2 text-[11px] font-mono text-green flex items-center gap-1"><Check size={12} strokeWidth={3} /> Aceptada</div>;
-    if (n.collab_status === 'rejected') return <div className="mt-2 text-[11px] font-mono text-dim">Rechazada</div>;
-    if (n.collab_status === 'pending') {
+  if (n.type === 'collab_invite' || n.type === 'club_staff_invite') {
+    const st = n.type === 'club_staff_invite' ? n.staff_invite_status : n.collab_status;
+    if (st === 'accepted') return <div className="mt-2 text-[11px] font-mono text-green flex items-center gap-1"><Check size={12} strokeWidth={3} /> Aceptada</div>;
+    if (st === 'rejected') return <div className="mt-2 text-[11px] font-mono text-dim">Rechazada</div>;
+    if (st === 'pending') {
       return (
         <div className="mt-2 flex gap-2">
           <button onClick={() => wrap(() => onCollabInvite('accept'))} disabled={busy}

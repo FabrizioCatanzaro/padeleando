@@ -12,6 +12,7 @@ import { AMENITY_ICON } from '../amenityIcons'
 import ClubFormFields from '../ClubFormFields'
 import ClubCourtsManager from '../ClubCourtsManager'
 import PreciosEditor from '../Precios/PreciosEditor'
+import EncargadosEditor from '../Encargados/EncargadosEditor'
 import ClubPhotosEditor from './ClubPhotosEditor'
 import courtBg from '../../../assets/padelcourt.webp'
 import Loader from '../../Loader/Loader'
@@ -83,7 +84,7 @@ export default function ClubEditView() {
     api.clubs.get(id)
       .then((c) => {
         if (cancelled) return
-        if (!c.is_owner && !isAdmin) { navigate(`/club/${id}`, { replace: true }); return }
+        if (!c.can_manage && !isAdmin) { navigate(`/club/${id}`, { replace: true }); return }
         setClub(c)
         setForm(clubToForm(c))
         setAmenities(c.amenities ?? [])
@@ -230,11 +231,17 @@ export default function ClubEditView() {
           </Card>
         )}
 
+        {club.has_owner && (
+          <Card id="encargados" title="Encargados" hint="Sumá a tu equipo y elegí qué puede hacer cada uno.">
+            <EncargadosEditor club={club} me={user} />
+          </Card>
+        )}
+
         <Card id="fotos" title="Fotos del club" hint="Mostrá el lugar: las canchas, el buffet, los vestuarios. Se suben y se borran en el momento.">
           <ClubPhotosEditor club={club} onChange={(photos) => setClub((c) => ({ ...c, photos }))} />
         </Card>
 
-        {club.has_owner && (
+        {club.has_owner && (club.is_owner || isAdmin) && (
           <Card id="visibilidad" title="Visibilidad">
             <label className="flex items-start gap-2.5 cursor-pointer select-none">
               <input type="checkbox" className="mt-0.5" checked={!!form.owner_visible} onChange={(e) => patch({ owner_visible: e.target.checked })} />

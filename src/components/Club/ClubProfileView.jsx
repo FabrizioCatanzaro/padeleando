@@ -76,7 +76,7 @@ export default function ClubProfileView() {
   }, [])
 
   // El dueño verificado edita directo como un admin; el resto solo sugiere cambios
-  const canManage = isAdmin || !!club?.is_owner
+  const canManage = isAdmin || !!club?.is_owner || !!club?.can_manage
   // Lo calcula el back (can_manage_bookings): el admin solo gestiona clubes sin dueño
   const canManageBookings = !!club?.can_manage_bookings
   const photoCount = club?.photos?.length ?? 0
