@@ -20,6 +20,10 @@ import LazyNotFound from '../../NotFound/LazyNotFound'
 import Btn from '../../shared/Btn'
 
 const ACCEPT = 'image/jpeg,image/png,image/webp'
+const ANTICIPACION = [
+  { days: 7, label: '1 semana' }, { days: 14, label: '2 semanas' }, { days: 21, label: '3 semanas' },
+  { days: 30, label: '1 mes' }, { days: 60, label: '2 meses' }, { days: 90, label: '3 meses' },
+]
 
 function Card({ id, title, hint, children }) {
   return (
@@ -72,6 +76,7 @@ export default function ClubEditView() {
   const [amenities, setAmenities] = useState([])
   const [amenitiesOther, setAmenitiesOther] = useState('')
   const [email, setEmail] = useState('')
+  const [horizon, setHorizon] = useState(14)
   const [saving, setSaving] = useState(false)
   const savePrecios = useRef(null)
   const [saveError, setSaveError] = useState(null)
@@ -91,6 +96,7 @@ export default function ClubEditView() {
         setAmenities(c.amenities ?? [])
         setAmenitiesOther(c.amenities_other ?? '')
         setEmail(c.contact_email ?? '')
+        setHorizon(c.booking_horizon_days ?? 14)
         resetHeader(c.header_url ?? null)
         resetPhoto(c.photo_url ?? null)
       })
@@ -124,6 +130,7 @@ export default function ClubEditView() {
         amenities,
         amenities_other: amenitiesOther.trim() || null,
         contact_email: email.trim() || null,
+        booking_horizon_days: horizon,
       })
       if (photo.file) await api.clubs.uploadPhoto(club.id, photo.file)
       else if (photo.removed && club.photo_url) await api.clubs.deletePhoto(club.id)
@@ -224,6 +231,15 @@ export default function ClubEditView() {
 
         <Card id="canchas" title="Canchas" hint="Cada cancha se guarda apenas la confirmás. El material, el color y la descripción se ven en el perfil y al reservar.">
           <ClubCourtsManager clubId={club.id} onCourtsChange={handleCourtsChange} />
+        </Card>
+
+        <Card id="reservas" title="Reservas" hint="Hasta cuándo pueden reservar los jugadores desde la app. Vos y tus encargados pueden bloquear turnos más adelante.">
+          <label className="block max-w-[280px]">
+            <span className="block text-[12px] text-soft mb-1.5">Anticipación máxima</span>
+            <select className={INPUT} value={horizon} onChange={(e) => setHorizon(Number(e.target.value))}>
+              {ANTICIPACION.map((o) => <option key={o.days} value={o.days}>{o.label}</option>)}
+            </select>
+          </label>
         </Card>
 
         {(club.courts_list ?? []).length > 0 && (

@@ -387,6 +387,8 @@ Rules that keep the three from drifting:
 - `Club/Precios/PreciosEditor.jsx` edits the bands and the light fee, with "Probá un precio". It lives in `/club/:id/editar` until the club panel exists.
 - `isSlotTaken(bookings, court, slot)` takes the whole court: a court without light (`no_light_from`) counts as taken from that time, and the desktop grid shows it as "Sin luz".
 - The light fee (`club.light_fee`) is charged by hand at the club; the booking only says "Incluye luz" when a band has `with_light`.
+- `club.booking_horizon_days` (7, 14, 21, 30, 60 or 90; edited in the Reservas card of `/club/:id/editar`) limits how far ahead a player books. `ClubBooking` shows 7 days and an "Otra fecha" select for the rest; managers get 180 days. Bookings are fetched one day at a time (plus the early morning of the next).
+- `ClubBookingManage` shows who blocked, confirmed, rejected or freed each booking (`created_by_name`, `decided_by_name`; no name and a paid booking = "por el pago online").
 
 ### Encargados de club
 

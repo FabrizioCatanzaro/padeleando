@@ -6,6 +6,7 @@ import { whatsappLink } from './clubForm'
 import { formatMoney } from '../../utils/money'
 import { fmtDate, fmtDateTime, groupBookings } from '../../utils/bookings'
 import { useToast } from '../../context/useToast'
+import { useAuth } from '../../context/useAuth'
 import Btn from '../shared/Btn'
 
 const FILTERS = [
@@ -17,6 +18,7 @@ const FILTERS = [
 // Gestión del dueño: aprobar, rechazar y liberar; cada decisión se aplica al estado local
 export default function ClubBookingManage({ club, onPendingCountChange }) {
   const { showToast } = useToast()
+  const { user } = useAuth()
   const [rows, setRows]       = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError]     = useState(null)
@@ -55,9 +57,9 @@ export default function ClubBookingManage({ club, onPendingCountChange }) {
     const bumpedReason = 'El club confirmó otra reserva para este mismo horario.'
     setRows((rs) => rs.map((r) => (
       r.group_id === groupId
-        ? { ...r, status, decision_reason: decisionReason ?? null, decided_at: decidedAt }
+        ? { ...r, status, decision_reason: decisionReason ?? null, decided_at: decidedAt, decided_by_name: user?.name ?? null }
         : bumped.has(r.group_id)
-          ? { ...r, status: 'rejected', decision_reason: bumpedReason, decided_at: decidedAt }
+          ? { ...r, status: 'rejected', decision_reason: bumpedReason, decided_at: decidedAt, decided_by_name: user?.name ?? null }
           : r
     )))
     showToast(
@@ -98,6 +100,17 @@ export default function ClubBookingManage({ club, onPendingCountChange }) {
       </div>
     </div>
   )
+}
+
+// Quién pidió o bloqueó el turno, y quién lo decidió
+function historial(g) {
+  const lines = [`${g.created_by_name ? `Bloqueado por ${g.created_by_name}` : 'Pedido'} el ${fmtDateTime(g.created_at)}`]
+  if (g.decided_at) {
+    const accion = g.status === 'confirmed' ? 'Confirmado' : g.created_by_name ? 'Liberado' : 'Rechazado'
+    const quien = g.decided_by_name ? ` por ${g.decided_by_name}` : g.payment_status === 'approved' ? ' por el pago online' : ''
+    lines.push(`${accion}${quien} el ${fmtDateTime(g.decided_at)}`)
+  }
+  return lines
 }
 
 function BookingCard({ g, onDecide, showToast }) {
@@ -158,10 +171,9 @@ function BookingCard({ g, onDecide, showToast }) {
           </>
         )}
       </div>
-      <div className="text-[10.5px] font-mono text-dim mt-1">
-        Solicitado el {fmtDateTime(g.created_at)}
-        {g.decided_at && ` · Decidido el ${fmtDateTime(g.decided_at)}`}
-      </div>
+      <ul className="list-none m-0 p-0 mt-1.5 flex flex-col gap-0.5 text-[12px] text-secondary">
+        {historial(g).map((l) => <li key={l}>{l}</li>)}
+      </ul>
       {g.status === 'rejected' && g.decision_reason && (
         <div className="text-[11px] font-mono text-dim mt-1.5">Motivo: {g.decision_reason}</div>
       )}
