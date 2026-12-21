@@ -14,6 +14,9 @@ import AgendaList from '../shared/AgendaList'
 import { dayKey, addDaysKey } from '../../utils/agenda'
 import AdRail from '../shared/AdRail'
 import AdInline from '../shared/AdInline'
+import ZonaFiltro from '../shared/ZonaFiltro'
+import { useZona } from '../../hooks/useZona'
+import { placeParams } from '../../utils/ubicacion'
 
 const RADIUS_KM = 15
 const SELECT = 'h-9 pl-8 pr-3 rounded-full border border-border-mid bg-surface text-content text-[12.5px] font-sans cursor-pointer appearance-none outline-none focus:border-border-strong'
@@ -35,6 +38,9 @@ export default function FriendliesView({ tab: tabProp = 'abiertos' }) {
   useDocumentTitle(tab === 'mios' ? 'Mis partidos' : 'Partidos')
 
   const [coords, setCoords]         = useState(null)
+  const { zona, setZona, perfilZona } = useZona()
+  const place = coords ? null : zona
+  const placeKey = JSON.stringify(placeParams(place))
   const [locating, setLocating]     = useState(false)
   const [dateId, setDateId]         = useState('todas')
   const [clubQ, setClubQ]           = useState(() => new URLSearchParams(window.location.search).get('club') ?? '')
@@ -74,12 +80,12 @@ export default function FriendliesView({ tab: tabProp = 'abiertos' }) {
     const { from, to } = dateRange(dateId)
     api.friendlies.list({
       lat: coords?.lat, lon: coords?.lon, radius_km: coords ? RADIUS_KM : null,
-      from, to, club: clubFilter || null,
+      from, to, club: clubFilter || null, ...JSON.parse(placeKey),
     })
       .then((rows) => { if (!cancelled) { setList(rows); setError(null) } })
       .catch((e) => { if (!cancelled) setError(e.message) })
     return () => { cancelled = true }
-  }, [coords, dateId, clubFilter])
+  }, [coords, dateId, clubFilter, placeKey])
 
   const pendientes = useMemo(() => (mine ?? []).filter((m) => m.viewer?.needs_action), [mine])
   const mineSorted = useMemo(() => [...(mine ?? [])].sort((a, b) => {
@@ -134,6 +140,7 @@ export default function FriendliesView({ tab: tabProp = 'abiertos' }) {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
           {tab === 'abiertos' && (
             <div className="flex flex-wrap gap-2">
+              <div className="max-w-60"><ZonaFiltro zona={zona} onChange={(z) => { setZona(z); setCoords(null) }} perfilZona={perfilZona} off={Boolean(coords)} pill="h-9 rounded-full" /></div>
               <button type="button" aria-pressed={Boolean(coords)} onClick={toggleNear}
                 className={`h-9 px-3 rounded-full border text-[12.5px] font-sans inline-flex items-center gap-1.5 cursor-pointer transition-colors ${coords ? 'bg-brand/10 border-brand text-brand font-semibold' : 'bg-surface border-border-mid text-content hover:text-white'}`}>
                 {locating ? <Loader2 size={13} className="animate-spin" /> : <Navigation size={13} />}
@@ -158,7 +165,7 @@ export default function FriendliesView({ tab: tabProp = 'abiertos' }) {
 
         {tab === 'abiertos' && (
           <OpenBlock groups={list && porDia} error={error}
-            empty={coords || dateId !== 'todas' || clubFilter
+            empty={coords || place || dateId !== 'todas' || clubFilter
               ? 'No hay partidos abiertos con estos filtros.'
               : 'No hay partidos abiertos por ahora. Creá uno y pasá el link.'} />
         )}

@@ -10,6 +10,7 @@ import { CARD, TABLE, TH, TD, BTN, BTN_PRIMARY, Chip, FilterChips, SearchBox, Pa
 
 const ClubRequests = lazy(() => import('./ClubRequests'))
 const ClubClaims   = lazy(() => import('./ClubClaims'))
+const ClubUbicaciones = lazy(() => import('./ClubUbicaciones'))
 const ClubEditModal = lazy(() => import('../Club/ClubEditModal'))
 
 const FILTERS = [
@@ -25,14 +26,15 @@ const SUB = 'inline-flex items-center gap-2 min-h-10 px-3.5 rounded-[10px] font-
 
 export default function Clubes({ section = 'lista' }) {
   const [pending, setPending] = useState(null)
-  const loadPending = useCallback(() => Promise.all([api.clubs.requests.list('pending'), api.clubs.claims.list('pending')])
-    .then(([r, c]) => setPending({ requests: r.length, claims: c.length })).catch(() => {}), [])
+  const loadPending = useCallback(() => Promise.all([api.clubs.requests.list('pending'), api.clubs.claims.list('pending'), api.admin.clubLocations()])
+    .then(([r, c, l]) => setPending({ requests: r.length, claims: c.length, locations: l.review.length + l.unlocated.length })).catch(() => {}), [])
   useEffect(() => { loadPending() }, [loadPending])
 
   const subs = [
     { to: '/admin/clubs', label: 'Clubes', end: true },
     { to: '/admin/clubs/requests', label: 'Solicitudes', count: pending?.requests },
     { to: '/admin/clubs/claims', label: 'Reclamos', count: pending?.claims },
+    { to: '/admin/clubs/locations', label: 'Ubicaciones', count: pending?.locations },
   ]
   return (
     <div>
@@ -48,7 +50,8 @@ export default function Clubes({ section = 'lista' }) {
       <Suspense fallback={<Spinner />}>
         {section === 'solicitudes' ? <ClubRequests onChanged={loadPending} />
           : section === 'reclamos' ? <ClubClaims onChanged={loadPending} />
-            : <Lista />}
+            : section === 'ubicaciones' ? <ClubUbicaciones onChanged={loadPending} />
+              : <Lista />}
       </Suspense>
     </div>
   )
@@ -129,7 +132,7 @@ function Lista() {
                         <div className="min-w-0">
                           <div className="font-sans text-[14px] font-bold text-white truncate">{c.name}</div>
                           {c.has_location
-                            ? <div className="flex items-center gap-1 font-sans text-[12px] text-secondary truncate"><MapPin size={12} aria-hidden="true" className="shrink-0" />{c.location_name ?? 'Con ubicación'} · {plural(c.followers, 'seguidor', 'seguidores')}</div>
+                            ? <div className="flex items-center gap-1 font-sans text-[12px] text-secondary truncate"><MapPin size={12} aria-hidden="true" className="shrink-0" />{c.locality ? `${c.locality}, ${c.province}` : (c.location_name ?? 'Con ubicación')} · {plural(c.followers, 'seguidor', 'seguidores')}</div>
                             : <div className="flex items-center gap-1 font-sans text-[12px] font-semibold text-premium"><TriangleAlert size={12} aria-hidden="true" />Sin ubicación en el mapa</div>}
                         </div>
                       </div>

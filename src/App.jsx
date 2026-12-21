@@ -31,6 +31,7 @@ const LevelQuizView = lazy(() => import('./components/Auth/LevelQuizView'))
 const AdminView           = lazy(() => import('./components/Admin/AdminView'))
 const ClubProfileView     = lazy(() => import('./components/Club/ClubProfileView'))
 const ClubEditView        = lazy(() => import('./components/Club/ClubEdit/ClubEditView'))
+const SolicitarClubView   = lazy(() => import('./components/Club/SolicitarClubView'))
 const GroupEditView       = lazy(() => import('./components/Group/GroupEditView'))
 const ClubTournamentsView = lazy(() => import('./components/Club/ClubTournamentsView'))
 const Setup        = lazy(() => import('./components/Setup/Setup'))
@@ -157,6 +158,7 @@ export default function App() {
         <Route path="/padeleros/jugadores"                       element={<Titled title="Jugadores"><PadelerosView tab="jugadores" /></Titled>} />
         <Route path="/padeleros/organizadores"                   element={<Titled title="Organizadores"><PadelerosView tab="organizadores" /></Titled>} />
         <Route path="/padeleros/clubes"                          element={<Titled title="Clubes"><PadelerosView tab="clubes" /></Titled>} />
+        <Route path="/clubes/solicitar"                          element={<PrivateRoute><Titled title="Solicitar club"><SolicitarClubView /></Titled></PrivateRoute>} />
         <Route path="/amistosos/nuevo"                           element={<PrivateRoute><Titled title="Nuevo amistoso"><FriendlyCreate /></Titled></PrivateRoute>} />
         <Route path="/amistoso/:id"                              element={<FriendlyDetail />} />
         <Route path="/amistoso/invitacion/:token"                element={<FriendlyInvite />} />
@@ -187,6 +189,7 @@ export default function App() {
         <Route path="/admin/clubs"                               element={<AdminRoute><Titled title="Clubes · Admin"><AdminView tab="clubes" section="lista" /></Titled></AdminRoute>} />
         <Route path="/admin/clubs/requests"                      element={<AdminRoute><Titled title="Solicitudes de clubes · Admin"><AdminView tab="clubes" section="solicitudes" /></Titled></AdminRoute>} />
         <Route path="/admin/clubs/claims"                        element={<AdminRoute><Titled title="Reclamos de clubes · Admin"><AdminView tab="clubes" section="reclamos" /></Titled></AdminRoute>} />
+        <Route path="/admin/clubs/locations"                     element={<AdminRoute><Titled title="Ubicaciones de clubes · Admin"><AdminView tab="clubes" section="ubicaciones" /></Titled></AdminRoute>} />
         <Route path="/subscription/success"                      element={<PrivateRoute><Titled title="Suscripción"><SubscriptionSuccess /></Titled></PrivateRoute>} />
         <Route path="/subscription/failure"                      element={<PrivateRoute><Titled title="Suscripción"><SubscriptionFailure /></Titled></PrivateRoute>} />
         <Route path="/subscription/pending"                      element={<PrivateRoute><Titled title="Suscripción"><SubscriptionPending /></Titled></PrivateRoute>} />

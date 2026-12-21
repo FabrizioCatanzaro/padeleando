@@ -8,6 +8,7 @@ PADELEANDO is a full-stack web app for managing padel tennis tournaments. It sup
 
 ## Current Status (updated 2026-12-20)
 
+- **In progress: Clubes base** — branch `feat/clubes-base` (both repos), stage A of the plan Club (Project doc `claude/plan-club.md`). Province and locality for clubs, the location filter, "Solicitar club" with the owner claim and the admin location review (see [Clubes y ubicación](#clubes-y-ubicación)). Mockup: https://claude.ai/artifact/6UySQdZE4u4ReJxggKXUxW. Pending: the real test, and "Completar con Georef" once in Admin › Clubes › Ubicaciones after the deploy.
 - **In progress: Panel de admin** — branch `feat/admin` (both repos). Administración is a module with Resumen · Usuarios · Torneos · Clubes · Notificaciones (see [Administración](#administración)). Plan: Project doc `claude/admin-plan.md`. Mockup: https://claude.ai/artifact/LZVgbwzhvAVnmdGcDLRwLT
 - **In progress: Ayuda** — branch `feat/ayuda` (front only). The footer keeps only the logo, "© year Padeleando" and the version; its links moved to `/ayuda`, which replaces the tutorial with screenshots and the old FAQ (see [Ayuda](#ayuda)).
 - **In progress: Editar categoría** — branch `feat/categoria-editar` (front only, no API change). The category edit moved to its own page, `/cat/:id/editar`, and every on/off setting uses one switch (see [Editar categoría](#editar-categoría)).
@@ -369,6 +370,15 @@ Rules that keep the three from drifting:
 - A tournament opens with `useTournamentPath()`: the admin who doesn't manage it lands on `/view/:id`.
 - Clubs edit at `/club/:id/editar`; `ClubEditModal` is only for a new club.
 - Notificaciones: recipients by segment (todos, plan, rol, personas), the count comes from `POST /admin/broadcast/estimate`, "Enviarme una prueba" sends only to the admin, and sending asks for confirmation. The history shows how many read it (only broadcasts sent after `broadcast_id` existed).
+
+### Clubes y ubicación
+
+- A club carries `province_id`, `province`, `department` and `locality` from Georef. `utils/georef.js#ubicacionDesdeMapa(lat, lon)` gives the province and partido of the point and the locality of that partido with the closest centroid (`utils/ubicacion.js#localidadMasCercana`, tested). Locality names always go through `prettyName`, so the filter, the forms and the backfill write the same text.
+- **Zona** (`hooks/useZona.js`): the last province/locality picked, in localStorage (`padeleando:zona`, "todo el país" is `{ todo: true }`), or else the user's own from `summary.zone` (country AR only, never the address). Shared by Padeleros › Clubes, Padeleros › Organizadores and Partidos.
+- `shared/ZonaFiltro.jsx`: a chip that opens a panel (a sheet below 640 px); with `inline`, the two selects show from 640 px. `ZonaSelects` is the pair of selects, reused by the club forms and the admin. "Cerca" and the zona exclude each other: picking one turns the other off, the zona stays stored.
+- `/clubes/solicitar` (`Club/SolicitarClubView.jsx`, hides the bottom nav): name, map, province and locality (required, filled from the map), optional data, and "Soy el dueño o encargado" with relationship, phone and the 3 claim photos (multipart, `api.clubs.requests.createWithClaim`). `?nombre=` prefills the name: the empty search and the "¿No encontrás tu club?" card send it.
+- `ClubFormFields` shows the province and locality under the address, filled when the map is confirmed. `ClubRequestModal` requires them for a new club.
+- Admin › Clubes › Ubicaciones (`Admin/ClubUbicaciones.jsx`): "Completar con Georef" runs in the admin's browser, like every Georef call, 4 at a time, and saves in batches of 100. The API marks for review the clubs whose address doesn't name the detected locality; the admin confirms or corrects them. Solicitudes approve with or without owner when the request carries a claim.
 
 ### Interruptores
 

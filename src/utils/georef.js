@@ -1,5 +1,7 @@
 // Provincias y localidades de Argentina desde la API Georef del Estado (datos.gob.ar).
 
+import { localidadMasCercana } from './ubicacion.js'
+
 const BASE = 'https://apis.datos.gob.ar/georef/api'
 const cache = new Map()
 
@@ -34,4 +36,21 @@ export async function fetchProvincias() {
 export async function fetchLocalidades(provinciaId) {
   const d = await get(`/localidades?provincia=${encodeURIComponent(provinciaId)}&campos=nombre&max=5000&orden=nombre`)
   return [...new Set((d.localidades ?? []).map((l) => prettyName(l.nombre)))]
+}
+
+/** Provincia y partido del punto, y la localidad de ese partido con el centro más cercano. */
+export async function ubicacionDesdeMapa(lat, lon) {
+  const d = await get(`/ubicacion?lat=${lat}&lon=${lon}`)
+  const u = d.ubicacion
+  if (!u?.provincia?.id) return null
+  const base = {
+    province_id: u.provincia.id,
+    province: prettyName(u.provincia.nombre),
+    department: u.departamento?.nombre ? prettyName(u.departamento.nombre) : null,
+  }
+  const campos = 'campos=nombre,centroide&max=1000'
+  let lista = u.departamento?.id ? (await get(`/localidades?departamento=${u.departamento.id}&${campos}`)).localidades ?? [] : []
+  if (!lista.length) lista = (await get(`/localidades?provincia=${u.provincia.id}&${campos}`)).localidades ?? []
+  const nombre = localidadMasCercana(lista, lat, lon)
+  return { ...base, locality: nombre ? prettyName(nombre) : null }
 }

@@ -7,6 +7,8 @@ import { refreshSummary } from '../../hooks/useSummary'
 import { scheduleLines, clubChanges } from '../Club/clubForm'
 import { haceCuanto, plural } from '../../utils/admin'
 import PlayerAvatar from '../shared/PlayerAvatar'
+import { ZonaSelects } from '../shared/ZonaFiltro'
+import { ubicacionDesdeMapa } from '../../utils/georef'
 import { CARD, H2, BTN, BTN_PRIMARY, BTN_DANGER, INPUT, TABLE, TH, TD, Chip, FilterChips, Spinner, ErrorText } from './parts/ui'
 
 const MapPreview = lazy(() => import('../shared/MapPreview'))
@@ -56,9 +58,15 @@ export default function ClubRequests({ onChanged }) {
                 <span className="font-sans text-[15px] font-bold text-white truncate">{r.name}</span>
                 <Chip tone={r.club_id ? 'signup' : 'off'}>{r.club_id ? 'Edición' : 'Alta nueva'}</Chip>
               </span>
+              {(r.proposed_data?.locality || r.owner_claim) && (
+                <span className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                  {r.proposed_data?.locality && <span className="font-sans text-[13px] text-content">{r.proposed_data.locality}, {r.proposed_data.province}</span>}
+                  {r.owner_claim && <Chip tone="signup">Con reclamo</Chip>}
+                </span>
+              )}
               <span className="block font-sans text-[13px] text-secondary mt-1.5">Pedido por @{r.requester_username} · {haceCuanto(r.created_at)}</span>
               {r.similar_club && (
-                <span className="flex items-center gap-1.5 font-sans text-[13px] text-premium mt-1.5"><TriangleAlert size={14} aria-hidden="true" />Hay un club con nombre parecido</span>
+                <span className="flex items-center gap-1.5 font-sans text-[13px] text-premium mt-1.5"><TriangleAlert size={14} aria-hidden="true" />{similarText(r.similar_club, true)}</span>
               )}
             </button>
           )
@@ -69,6 +77,16 @@ export default function ClubRequests({ onChanged }) {
   )
 }
 
+const SIMILAR_METERS = 300
+
+function similarText(c, short = false) {
+  const cerca = c.distance_m != null && c.distance_m <= SIMILAR_METERS
+  if (short) return cerca ? `Hay un club a ${c.distance_m} m` : 'Hay un club con nombre parecido'
+  return cerca ? `A ${c.distance_m} m está` : 'Ya existe'
+}
+
+const RELACION = { dueno: 'Dueño', encargado: 'Encargado' }
+
 function Detalle({ req, onRespond }) {
   const d = req.proposed_data ?? {}
   const isEdit = !!req.club_id
@@ -76,6 +94,7 @@ function Detalle({ req, onRespond }) {
   const before = req.previous_data ?? req.current_data ?? {}
   const changes = isEdit ? clubChanges(before, { ...d, name: req.name }) : []
   const [override, setOverride] = useState(null)
+  const [zona, setZona] = useState(d.province_id ? { province_id: d.province_id, province: d.province, department: d.department ?? null, locality: d.locality } : null)
   const [picking, setPicking] = useState(false)
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(null)
@@ -87,13 +106,24 @@ function Detalle({ req, onRespond }) {
   const oldLat = req.current_data?.lat
   const moved = isEdit && hasPin && oldLat != null && (Math.abs(oldLat - lat) > 1e-6 || Math.abs((req.current_data?.lon ?? 0) - lon) > 1e-6)
 
-  async function act(action) {
-    setBusy(action); setError(null)
+  async function act(action, assignOwner = false) {
+    setBusy(assignOwner ? 'owner' : action); setError(null)
+    const place = zona?.province_id && zona.locality ? { province_id: zona.province_id, province: zona.province, department: zona.department ?? null, locality: zona.locality } : {}
     try {
-      await onRespond(req, action, action === 'approve' ? override ?? undefined : { rejection_reason: reason.trim() || undefined })
+      await onRespond(req, action, action === 'approve'
+        ? { ...(override ?? {}), ...place, ...(assignOwner ? { assign_owner: true } : {}) }
+        : { rejection_reason: reason.trim() || undefined })
     } catch (e) { setError(e.message) }
     finally { setBusy(null) }
   }
+
+  function onMapPicked(la, lo, name) {
+    setOverride({ lat: la, lon: lo, location_name: name || d.location_name })
+    setPicking(false)
+    ubicacionDesdeMapa(la, lo).then((u) => { if (u?.province_id) setZona(u) }).catch(() => {})
+  }
+
+  const claim = req.owner_claim
 
   const fields = isEdit ? [] : [
     ['Ubicación', d.location_name], ['Teléfono', d.contact_phone], ['WhatsApp', d.contact_whatsapp],
@@ -121,7 +151,7 @@ function Detalle({ req, onRespond }) {
 
       {req.similar_club && (
         <p className="m-0 flex items-center gap-2 font-sans text-[14px] text-premium">
-          <TriangleAlert size={16} aria-hidden="true" />Ya existe <Link to={`/club/${req.similar_club.id}`} className="text-premium underline">{req.similar_club.name}</Link>. Revisá que no sea el mismo club.
+          <TriangleAlert size={16} aria-hidden="true" />{similarText(req.similar_club)} <Link to={`/club/${req.similar_club.id}`} className="text-premium underline">{req.similar_club.name}</Link>. Revisá que no sea el mismo club.
         </p>
       )}
 
@@ -166,8 +196,30 @@ function Detalle({ req, onRespond }) {
       {picking && (
         <Suspense fallback={null}>
           <MapPicker initialLat={lat} initialLon={lon} onClose={() => setPicking(false)}
-            onConfirm={(la, lo, name) => { setOverride({ lat: la, lon: lo, location_name: name || d.location_name }); setPicking(false) }} />
+            onConfirm={onMapPicked} />
         </Suspense>
+      )}
+
+      {pending && !isEdit && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <ZonaSelects labels zona={zona} onChange={(z) => setZona(z ? { ...z, department: z.province_id === zona?.province_id ? zona?.department ?? null : null } : null)} />
+        </div>
+      )}
+
+      {claim && (
+        <div className="flex flex-col gap-3">
+          <p className="m-0 font-sans text-[14px] text-content">
+            <b className="text-white">Reclamo de dueño:</b> {RELACION[claim.relationship] ?? claim.relationship} · {claim.phone}{claim.note ? ` · ${claim.note}` : ''}
+          </p>
+          <div className="grid grid-cols-3 gap-2.5">
+            {[['photo_front_url', 'Frente del club'], ['photo_proof_url', 'Vínculo'], ['photo_social_url', 'Red del club']].map(([k, l]) => (
+              <a key={k} href={claim[k]} target="_blank" rel="noopener noreferrer" className="flex flex-col gap-1.5 no-underline">
+                <img src={claim[k]?.replace('/upload/', '/upload/f_auto,q_auto,w_320,c_fill,h_200/')} alt={l} width={320} height={200} loading="lazy" className="w-full aspect-[16/10] object-cover rounded-lg border border-border-strong" />
+                <span className="font-sans text-[12px] text-secondary">{l}</span>
+              </a>
+            ))}
+          </div>
+        </div>
       )}
 
       {pending && (
@@ -177,9 +229,20 @@ function Detalle({ req, onRespond }) {
           <ErrorText>{error}</ErrorText>
           <div className="flex flex-wrap gap-2.5 justify-end">
             <button type="button" className={BTN_DANGER} disabled={!!busy} onClick={() => act('reject')}><X size={15} aria-hidden="true" />{busy === 'reject' ? 'Rechazando…' : 'Rechazar'}</button>
-            <button type="button" className={BTN_PRIMARY} disabled={!!busy || (!isEdit && !hasPin)} onClick={() => act('approve')}>
-              <Check size={15} aria-hidden="true" />{busy === 'approve' ? 'Aprobando…' : isEdit ? `Aprobar ${plural(changes.length, 'cambio', 'cambios')}` : 'Aprobar el alta'}
-            </button>
+            {claim ? (
+              <>
+                <button type="button" className={BTN} disabled={!!busy || !hasPin || !zona?.locality} onClick={() => act('approve')}>
+                  {busy === 'approve' ? 'Aprobando…' : 'Aprobar sin dueño'}
+                </button>
+                <button type="button" className={BTN_PRIMARY} disabled={!!busy || !hasPin || !zona?.locality} onClick={() => act('approve', true)}>
+                  <Check size={15} aria-hidden="true" />{busy === 'owner' ? 'Aprobando…' : 'Aprobar y asignar dueño'}
+                </button>
+              </>
+            ) : (
+              <button type="button" className={BTN_PRIMARY} disabled={!!busy || (!isEdit && (!hasPin || !zona?.locality))} onClick={() => act('approve')}>
+                <Check size={15} aria-hidden="true" />{busy === 'approve' ? 'Aprobando…' : isEdit ? `Aprobar ${plural(changes.length, 'cambio', 'cambios')}` : 'Aprobar el alta'}
+              </button>
+            )}
           </div>
         </div>
       )}

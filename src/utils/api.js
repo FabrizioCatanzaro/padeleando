@@ -77,6 +77,7 @@ function imageForm(file, extraFields = {}) {
 const copaQ = (cup) => (cup === 'plata' ? '?copa=plata' : '')
 
 const qs = (params) => new URLSearchParams(Object.entries(params).filter(([, v]) => v !== null && v !== undefined && v !== '')).toString()
+const placeQs = (place = {}) => (place?.province_id ? `&province_id=${place.province_id}${place.locality ? `&locality=${encodeURIComponent(place.locality)}` : ''}` : '')
 
 export const api = {
   auth: {
@@ -130,7 +131,7 @@ export const api = {
   clubs: {
     list:        (q = '')      => req('GET',    `/clubs?q=${encodeURIComponent(q)}`),
     nearby:      (lat, lon, radius = 20) => req('GET', `/clubs/nearby?lat=${lat}&lon=${lon}&radius=${radius}`),
-    browse:      (q = '')      => req('GET',    `/clubs?stats=1&limit=60&q=${encodeURIComponent(q)}`),
+    browse:      (q = '', place = {}) => req('GET', `/clubs?stats=1&limit=100&q=${encodeURIComponent(q)}${placeQs(place)}`),
     nearbyStats: (lat, lon)    => req('GET',    `/clubs/nearby?lat=${lat}&lon=${lon}&radius=20&stats=1`),
     get:         (id)          => req('GET',    `/clubs/${id}`),
     events:      (id)          => req('GET',    `/clubs/${id}/events`),
@@ -149,6 +150,7 @@ export const api = {
     unfollow: (id)             => req('DELETE', `/clubs/${id}/follow`),
     requests: {
       create:  (body)          => req('POST',  '/clubs/requests', body),
+      createWithClaim: (formData) => reqMultipart('POST', '/clubs/requests', formData),
       list:    (status = 'pending') => req('GET', `/clubs/requests?status=${status}`),
       respond: (id, action, extra) => req('PATCH', `/clubs/requests/${id}`, { action, ...(extra ?? {}) }),
     },
@@ -270,7 +272,7 @@ export const api = {
   },
   padeleros: {
     players:    ()         => req('GET', '/padeleros/players'),
-    organizers: (lat, lon) => req('GET', `/padeleros/organizers${lat != null ? `?lat=${lat}&lon=${lon}` : ''}`),
+    organizers: (lat, lon, place = {}) => req('GET', `/padeleros/organizers?${lat != null ? `lat=${lat}&lon=${lon}` : ''}${placeQs(place)}`),
   },
 
   follows: {
@@ -301,6 +303,10 @@ export const api = {
     user:          (id)                     => req('GET',  `/admin/users/${id}`),
     tournaments:   (params = {})            => req('GET',  `/admin/tournaments?${qs(params)}`),
     clubs:         (params = {})            => req('GET',  `/admin/clubs?${qs(params)}`),
+    clubLocations: ()                       => req('GET',  '/admin/clubs/locations'),
+    saveClubLocations: (items)              => req('PATCH', '/admin/clubs/locations', { items }),
+    confirmClubLocations: (ids)             => req('POST', '/admin/clubs/locations/confirm', ids ? { ids } : {}),
+    setClubLocation: (id, place)            => req('PATCH', `/admin/clubs/${id}/location`, place),
     grantPremium:  (userId, duration_days, preapproval_id, plan) => req('POST', `/admin/users/${userId}/grant-premium`, { duration_days, preapproval_id, plan }),
     extendPlan:    (userId, days)           => req('POST', `/admin/users/${userId}/extend-plan`, { days }),
     revokePremium: (userId)                 => req('POST', `/admin/users/${userId}/revoke-premium`),

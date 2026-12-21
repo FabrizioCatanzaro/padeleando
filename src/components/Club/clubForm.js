@@ -29,6 +29,11 @@ export function clubToForm(club = {}) {
     lat:              club.lat ?? null,
     lon:              club.lon ?? null,
     owner_visible:    club.owner_visible ?? false,
+    province_id:      club.province_id ?? null,
+    province:         club.province ?? null,
+    department:       club.department ?? null,
+    locality:         club.locality ?? null,
+    placeFromMap:     false,
   }
 }
 
@@ -93,8 +98,13 @@ export function formToClub(f) {
     lat:              f.lat ?? null,
     lon:              f.lon ?? null,
     owner_visible:    !!f.owner_visible,
+    ...(f.province_id && f.locality
+      ? { province_id: f.province_id, province: f.province, department: f.department ?? null, locality: f.locality }
+      : {}),
   }
 }
+
+export const hasPlace = (f) => Boolean(f?.province_id && f?.locality)
 
 // Para mostrar el horario de un club como líneas de texto.
 export function scheduleLines(schedule) {
@@ -110,6 +120,8 @@ export function clubChanges(current = {}, proposed = {}) {
   const simple = [
     ['name',             'Nombre'],
     ['location_name',    'Ubicación'],
+    ['province',         'Provincia'],
+    ['locality',         'Localidad'],
     ['contact_phone',    'Teléfono'],
     ['contact_whatsapp', 'WhatsApp'],
     ['courts',           'Canchas'],
