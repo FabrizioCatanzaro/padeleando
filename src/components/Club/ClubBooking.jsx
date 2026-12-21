@@ -8,20 +8,11 @@ import BookingFormModal from './BookingFormModal'
 import BookingManualBlockModal from './BookingManualBlockModal'
 import { courtSummary, courtFloorColor, courtWallColor } from '../../utils/clubProfile'
 import ClubMyBookings from './ClubMyBookings'
+import OtraFecha from './OtraFecha'
 
 const STRIP_DAYS = 7
 const MANAGER_HORIZON_DAYS = 180
 const MAX_SLOTS_PER_BOOKING = 8 // igual al tope del backend (routes/clubs.js)
-
-const optionLabel = (dt) => {
-  const label = new Date(`${dt}T12:00:00`).toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric', month: 'numeric' })
-  return label.charAt(0).toUpperCase() + label.slice(1)
-}
-const monthLabel = (dt) => {
-  const label = new Date(`${dt}T12:00:00`).toLocaleDateString('es-AR', { month: 'long', year: 'numeric' })
-  return label.charAt(0).toUpperCase() + label.slice(1)
-}
-
 
 function dayLongLabel(dateStr, i) {
   const name = DAYS[dayGridIndex(dateStr)].label
@@ -37,15 +28,6 @@ export default function ClubBooking({ club, canManage = false }) {
     const first = businessToday(grid)
     return Array.from({ length: horizon }, (_, i) => addDaysStr(first, i))
   }, [grid, horizon])
-  const laterMonths = useMemo(() => {
-    const months = []
-    for (const dt of dates.slice(STRIP_DAYS)) {
-      const key = dt.slice(0, 7)
-      if (months[months.length - 1]?.key !== key) months.push({ key, label: monthLabel(dt), dates: [] })
-      months[months.length - 1].dates.push(dt)
-    }
-    return months
-  }, [dates])
   const courts = useMemo(() => (club.courts_list ?? []).filter((c) => c.active), [club.courts_list])
 
   // Forma común de las dos vistas; sin canchas cargadas hay una fila genérica con name null
@@ -176,7 +158,8 @@ export default function ClubBooking({ club, canManage = false }) {
   return (
     <div>
       <div className="flex justify-between items-end gap-4 flex-wrap mb-4">
-        <div role="tablist" aria-label="Día" className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
+        <div className="flex gap-1.5 items-stretch min-w-0 max-w-full">
+        <div role="tablist" aria-label="Día" className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1 min-w-0">
           {dates.slice(0, STRIP_DAYS).map((dt, i) => {
             const on = selectedDate === dt
             return (
@@ -189,23 +172,12 @@ export default function ClubBooking({ club, canManage = false }) {
               </button>
             )
           })}
-          {laterMonths.length > 0 && (
-            <label className={`shrink-0 flex flex-col justify-center rounded-[11px] border px-3 transition-colors ${
-              dates.indexOf(selectedDate) >= STRIP_DAYS ? 'bg-brand text-base border-brand' : 'border-border-strong text-content hover:text-white'
-            }`}>
-              <span className="block text-[12px]">Otra fecha</span>
-              <select value={dates.indexOf(selectedDate) >= STRIP_DAYS ? selectedDate : ''} onChange={(e) => e.target.value && selectDate(e.target.value)}
-                aria-label="Elegir otra fecha"
-                className="bg-transparent border-0 p-0 font-condensed font-black text-[15px] text-inherit outline-none cursor-pointer max-w-[130px]">
-                <option value="">Elegir…</option>
-                {laterMonths.map((m) => (
-                  <optgroup key={m.key} label={m.label}>
-                    {m.dates.map((dt) => <option key={dt} value={dt}>{optionLabel(dt)}</option>)}
-                  </optgroup>
-                ))}
-              </select>
-            </label>
-          )}
+        </div>
+        {dates.length > STRIP_DAYS && (
+          <div className="pb-1">
+            <OtraFecha dates={dates} selected={selectedDate} onSelect={selectDate} isOpenDay={(dt) => grid[dayGridIndex(dt)].open} />
+          </div>
+        )}
         </div>
         <div className="hidden md:flex gap-3.5 flex-wrap text-[12px] text-soft" aria-hidden="true">
           <span className="inline-flex items-center gap-1.5"><span className="w-3.5 h-3.5 rounded-sm border border-border-strong bg-surface" />Libre</span>
