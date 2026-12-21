@@ -6,8 +6,9 @@ PADELEANDO is a full-stack web app for managing padel tennis tournaments. It sup
 
 ---
 
-## Current Status (updated 2026-12-03)
+## Current Status (updated 2026-12-20)
 
+- **In progress: Panel de admin** — branch `feat/admin` (both repos). Administración is a module with Resumen · Usuarios · Torneos · Clubes · Notificaciones (see [Administración](#administración)). Plan: Project doc `claude/admin-plan.md`. Mockup: https://claude.ai/artifact/LZVgbwzhvAVnmdGcDLRwLT
 - **In progress: Ayuda** — branch `feat/ayuda` (front only). The footer keeps only the logo, "© year Padeleando" and the version; its links moved to `/ayuda`, which replaces the tutorial with screenshots and the old FAQ (see [Ayuda](#ayuda)).
 - **In progress: Editar categoría** — branch `feat/categoria-editar` (front only, no API change). The category edit moved to its own page, `/cat/:id/editar`, and every on/off setting uses one switch (see [Editar categoría](#editar-categoría)).
 - **In progress: Vista del torneo** — branch `feat/torneo-vista` (both repos). The seven stages done: live match on the server, the match number on every card, live scoring inside the tournament, the new header, the live bar, the Info/Resumen tabs, and the real test with performance (CLS 0 on the tournament, the public view and Inicio) (see [Número de partido](#número-de-partido) and [En vivo](#en-vivo)). Plan: Project doc `claude/torneo-vista-plan.md`. Mockups: https://claude.ai/artifact/PV5BG3fPkNN1TXBDZyN9We
@@ -358,6 +359,16 @@ Rules that keep the three from drifting:
 - Cards: Nombre e íconos (counters, emoji grid in the page, no modal, 2 max), Quién la ve (Pública / Privada as two radio options with what each changes), Club and Inscripción (`SignupEditor`, inherited by every tournament).
 - A live preview ("Así la ven los jugadores") mirrors `GroupHero`'s identity, pills and signup state with the unsaved changes: sticky on the right from 1024 px, on top below.
 - The save bar is sticky at the bottom: "Cambios sin guardar" compares the payload against the loaded one, Guardar stays disabled without changes, and leaving with changes triggers `beforeunload`. One `PUT /groups/:id`, then back to the category, which refetches.
+
+### Administración
+
+- `/admin` (`Admin/AdminView.jsx`): `SectionTabs` with Resumen, Usuarios (`/admin/users`), Torneos (`/admin/tournaments`), Clubes (`/admin/clubs`, with `/requests` and `/claims` as inner sections) and Notificaciones (`/admin/notifications`). Each tab loads with `React.lazy`. Admins see "Administración" in the sidebar with `summary.admin_pending`; the avatar menu keeps it below 1024 px.
+- Pure rules and copy in `utils/admin.js` (tests in `test/admin.test.js`); shared controls (filter chips, search, pager, table classes) in `Admin/parts/ui.jsx`.
+- Resumen reads `GET /admin/overview` in one request: "Para revisar" (club requests, claims, failed refunds, overdue settlements), "Ahora", totals, plans by role, online payments of the month and the latest activity. The chart reads `/admin/timeseries` on its own.
+- Usuarios, Torneos and Clubes keep their filters in the URL (`?q`, `?filter`, `?status`, `?sort`, `?page`). `?u=<id>` opens the user sheet (`UserSheet`): a right column from 1280 px, a bottom sheet below.
+- A tournament opens with `useTournamentPath()`: the admin who doesn't manage it lands on `/view/:id`.
+- Clubs edit at `/club/:id/editar`; `ClubEditModal` is only for a new club.
+- Notificaciones: recipients by segment (todos, plan, rol, personas), the count comes from `POST /admin/broadcast/estimate`, "Enviarme una prueba" sends only to the admin, and sending asks for confirmation. The history shows how many read it (only broadcasts sent after `broadcast_id` existed).
 
 ### Interruptores
 

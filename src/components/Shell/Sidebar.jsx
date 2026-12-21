@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { Plus, ChevronDown, Building2 } from 'lucide-react'
+import { Plus, ChevronDown, Building2, ShieldCheck } from 'lucide-react'
 import { useAuth } from '../../context/useAuth'
 import { useSummary } from '../../hooks/useSummary'
 import { NAV_ITEMS, BADGE_TONE, profileItem } from './navConfig'
@@ -71,6 +71,8 @@ export default function Sidebar() {
         )
       })}
 
+      {user?.role === 'admin' && <AdminLink active={/^\/admin(\/|$)/.test(pathname)} count={summary?.admin_pending ?? 0} />}
+
       {clubs.length > 0 && (
         <>
           <div className="h-px bg-border mx-1.5 my-3.5" />
@@ -88,5 +90,26 @@ export default function Sidebar() {
         </>
       )}
     </nav>
+  )
+}
+
+function AdminLink({ active, count }) {
+  return (
+    <>
+      <div className="h-px bg-border mx-1.5 my-3.5" />
+      <Link to="/admin" aria-current={active ? 'page' : undefined} title="Administración"
+        className={`${ITEM} justify-center xl:justify-start ${active ? 'bg-brand/10 text-brand font-bold' : 'text-content font-semibold hover:bg-surface-alt hover:text-white'}`}>
+        <span className="relative shrink-0 flex">
+          <ShieldCheck size={20} strokeWidth={active ? 2.2 : 2} />
+          {count > 0 && <span aria-hidden="true" className="xl:hidden absolute -top-1 -right-1.5 w-2.5 h-2.5 rounded-full border-2 border-base bg-brand" />}
+        </span>
+        <span className="hidden xl:inline flex-1">Administración</span>
+        {count > 0 && (
+          <span className="hidden xl:inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full text-black font-sans font-bold text-[11px] bg-brand">
+            {count}<span className="sr-only"> pendientes</span>
+          </span>
+        )}
+      </Link>
+    </>
   )
 }

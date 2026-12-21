@@ -388,9 +388,9 @@ export default function Header() {
             {installItem}
             {user?.role === 'admin' && (
               <button onClick={() => go('/admin')}
-                className={`${MENU_ITEM} text-content hover:text-white`}>
+                className={`${MENU_ITEM} text-content hover:text-white lg:hidden`}>
                 <Shield size={MENU_ITEM_ICON} className="shrink-0" />
-                Admin
+                Administración
               </button>
             )}
           </div>

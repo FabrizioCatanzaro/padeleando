@@ -76,6 +76,8 @@ function imageForm(file, extraFields = {}) {
 // Los endpoints del cuadro eligen el de plata con ?copa=plata.
 const copaQ = (cup) => (cup === 'plata' ? '?copa=plata' : '')
 
+const qs = (params) => new URLSearchParams(Object.entries(params).filter(([, v]) => v !== null && v !== undefined && v !== '')).toString()
+
 export const api = {
   auth: {
     register:       (body) => req('POST', '/auth/register', body),
@@ -148,7 +150,7 @@ export const api = {
     requests: {
       create:  (body)          => req('POST',  '/clubs/requests', body),
       list:    (status = 'pending') => req('GET', `/clubs/requests?status=${status}`),
-      respond: (id, action, override) => req('PATCH', `/clubs/requests/${id}`, { action, ...(override ?? {}) }),
+      respond: (id, action, extra) => req('PATCH', `/clubs/requests/${id}`, { action, ...(extra ?? {}) }),
     },
     // Reclamo de propiedad de un club (identidad, no un cambio de dato -- ver requests arriba).
     claim: (id, formData) => reqMultipart('POST', `/clubs/${id}/claim`, formData),
@@ -293,18 +295,21 @@ export const api = {
     cancel:   ()                => req('POST', '/subscriptions/cancel'),
   },
   admin: {
-    stats:         ()                       => req('GET',  '/admin/stats'),
+    overview:      ()                       => req('GET',  '/admin/overview'),
     timeseries:    (days = 30)              => req('GET',  `/admin/timeseries?days=${days}`),
-    users:         ({ q = '', page = 1, limit = 25 } = {}) =>
-      req('GET', `/admin/users?q=${encodeURIComponent(q)}&page=${page}&limit=${limit}`),
-    tournaments:   ({ q = '', status = 'all', page = 1, limit = 25 } = {}) =>
-      req('GET', `/admin/tournaments?q=${encodeURIComponent(q)}&status=${status}&page=${page}&limit=${limit}`),
+    users:         (params = {})            => req('GET',  `/admin/users?${qs(params)}`),
+    user:          (id)                     => req('GET',  `/admin/users/${id}`),
+    tournaments:   (params = {})            => req('GET',  `/admin/tournaments?${qs(params)}`),
+    clubs:         (params = {})            => req('GET',  `/admin/clubs?${qs(params)}`),
     grantPremium:  (userId, duration_days, preapproval_id, plan) => req('POST', `/admin/users/${userId}/grant-premium`, { duration_days, preapproval_id, plan }),
+    extendPlan:    (userId, days)           => req('POST', `/admin/users/${userId}/extend-plan`, { days }),
     revokePremium: (userId)                 => req('POST', `/admin/users/${userId}/revoke-premium`),
     deleteUser:    (userId)                 => req('DELETE', `/admin/users/${userId}`),
     setGender:     (userId, gender)         => req('PATCH', `/admin/users/${userId}/gender`, { gender }),
     allowUsernameChange: (userId)           => req('POST', `/admin/users/${userId}/allow-username-change`),
     broadcast:     (body)                   => req('POST', '/admin/broadcast', body),
+    estimate:      (segment)                => req('POST', '/admin/broadcast/estimate', segment),
+    testBroadcast: (body)                   => req('POST', '/admin/broadcast/test', body),
     broadcasts:    ({ page = 1, limit = 20 } = {}) =>
       req('GET', `/admin/broadcasts?page=${page}&limit=${limit}`),
   },
