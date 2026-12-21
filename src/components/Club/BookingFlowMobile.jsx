@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { isSlotTaken, isSlotDark, pendingGroupIdsFor } from './bookingAvailability'
+import { isSlotTaken, isSlotDark, isSlotFixed, pendingGroupIdsFor } from './bookingAvailability'
 import { shortDayLabel } from './scheduleGrid'
 import { priceForSlots } from '../../utils/bookingPrice'
 import { formatMoney } from '../../utils/money'
@@ -90,7 +90,7 @@ export default function BookingFlowMobile({
                     </span>
                     <span className="text-[13px] text-content shrink-0 flex items-center gap-1.5">
                       {demand > 0 && !taken && <span aria-label="Muy solicitado" className="w-1.5 h-1.5 rounded-full bg-premium" />}
-                      {taken ? (isSlotDark(court, selectedHour) ? 'Sin luz' : 'Ocupada') : price != null ? `${formatMoney(price)}/h` : 'Elegir'}
+                      {taken ? (isSlotDark(court, selectedHour) ? 'Sin luz' : isSlotFixed(bookings, court.id, selectedHour) ? <span className="text-cyan font-semibold">Turno fijo</span> : 'Ocupada') : price != null ? `${formatMoney(price)}/h` : 'Elegir'}
                     </span>
                   </button>
                   {on && (

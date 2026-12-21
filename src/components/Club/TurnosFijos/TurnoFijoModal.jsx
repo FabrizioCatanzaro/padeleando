@@ -12,31 +12,34 @@ import { DIAS, HORAS, HASTA, proximas, fechaCorta, finDe } from './fijos'
 const chip = (on) => `min-h-9 px-3 rounded-full text-[13px] font-semibold cursor-pointer border transition-colors ${
   on ? 'bg-cyan/15 text-cyan border-cyan' : 'bg-transparent text-content border-border-strong hover:border-soft'}`
 
-// Alta de un turno fijo: cliente, cancha, día y horario, vigencia, y las próximas fechas con sus choques
-export default function TurnoFijoModal({ club, today, onClose, onCreated }) {
+// Alta o edición de un turno fijo: cliente, cancha, día y horario, vigencia, y las próximas fechas con sus choques
+export default function TurnoFijoModal({ club, today, turn = null, onClose, onCreated }) {
   const courts = useMemo(() => (club.courts_list ?? []).filter((c) => c.active), [club.courts_list])
-  const [conCuenta, setConCuenta] = useState(true)
-  const [identifier, setIdentifier] = useState('')
-  const [name, setName] = useState('')
-  const [contact, setContact] = useState('')
-  const [courtId, setCourtId] = useState(courts[0]?.id ?? '')
-  const [weekday, setWeekday] = useState(1)
-  const [start, setStart] = useState('19:00')
-  const [slots, setSlots] = useState(3)
-  const [desde, setDesde] = useState(() => proximas(1, today, 1)[0])
-  const [hasta, setHasta] = useState('')
+  const editing = !!turn
+  const started = editing && turn.starts_on < today
+  const [conCuenta, setConCuenta] = useState(editing ? !!turn.user_id : true)
+  const [identifier, setIdentifier] = useState(turn?.user_username ? `@${turn.user_username}` : '')
+  const [name, setName] = useState(turn?.guest_name ?? '')
+  const [contact, setContact] = useState(turn?.guest_contact ?? '')
+  const [courtId, setCourtId] = useState(turn?.court_id ?? courts[0]?.id ?? '')
+  const [weekday, setWeekday] = useState(turn?.weekday ?? 1)
+  const [start, setStart] = useState(turn?.start_time ?? '19:00')
+  const [slots, setSlots] = useState(turn?.slots ?? 3)
+  const [desde, setDesde] = useState(() => (editing && !started ? turn.starts_on : proximas(turn?.weekday ?? 1, today, 1)[0]))
+  const [hasta, setHasta] = useState(turn?.ends_on ? 'keep' : '')
   const [skips, setSkips] = useState([])
   const [preview, setPreview] = useState({ key: null, data: null, error: null })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
 
-  const fechasDesde = proximas(weekday, today)
+  const fechasDesde = [...new Set([...(editing && !started && turn.weekday === weekday ? [turn.starts_on] : []), ...proximas(weekday, today)])]
   const body = {
-    court_id: courtId, weekday, start_time: start, slots, starts_on: desde,
-    ends_on: hasta ? addDaysStr(desde, Number(hasta)) : null,
-    user_identifier: conCuenta ? identifier.trim() || undefined : undefined,
-    guest_name: conCuenta ? name.trim() || undefined : name.trim(),
-    guest_contact: conCuenta ? undefined : contact.trim() || undefined,
+    court_id: courtId, weekday, start_time: start, slots,
+    ...(started ? {} : { starts_on: desde }),
+    ends_on: hasta === 'keep' ? turn.ends_on : hasta ? addDaysStr(desde, Number(hasta)) : null,
+    user_identifier: conCuenta ? identifier.trim() || undefined : editing ? '' : undefined,
+    guest_name: conCuenta ? name.trim() || (editing ? '' : undefined) : name.trim(),
+    guest_contact: conCuenta ? (editing ? '' : undefined) : contact.trim() || (editing ? '' : undefined),
   }
   const key = JSON.stringify(body)
   const listo = !!courtId && (conCuenta ? identifier.trim().length > 2 : name.trim().length > 0)
@@ -45,12 +48,13 @@ export default function TurnoFijoModal({ club, today, onClose, onCreated }) {
     if (!listo) return
     const t = setTimeout(() => {
       const b = JSON.parse(key)
-      api.clubs.fixedTurns.preview(club.id, b)
+      const pedido = editing ? api.clubs.fixedTurns.update(club.id, turn.id, { ...b, preview: true }) : api.clubs.fixedTurns.preview(club.id, b)
+      pedido
         .then((data) => setPreview({ key, data, error: null }))
         .catch((e) => setPreview({ key, data: null, error: e.message }))
     }, 400)
     return () => clearTimeout(t)
-  }, [club.id, key, listo])
+  }, [club.id, key, listo, editing, turn?.id])
 
   const data = preview.key === key ? preview.data : null
   const prevError = preview.key === key ? preview.error : null
@@ -72,7 +76,8 @@ export default function TurnoFijoModal({ club, today, onClose, onCreated }) {
     e.preventDefault()
     setSaving(true); setError(null)
     try {
-      await api.clubs.fixedTurns.create(club.id, { ...body, skip_dates: skips })
+      if (editing) await api.clubs.fixedTurns.update(club.id, turn.id, { ...body, skip_dates: skips })
+      else await api.clubs.fixedTurns.create(club.id, { ...body, skip_dates: skips })
       onCreated()
     } catch (err) {
       setError(err.message); setSaving(false)
@@ -85,7 +90,7 @@ export default function TurnoFijoModal({ club, today, onClose, onCreated }) {
       <form onSubmit={submit} role="dialog" aria-modal="true" aria-labelledby="tf-title"
         className="w-full sm:max-w-lg max-h-[92vh] overflow-y-auto overflow-x-hidden bg-surface border border-border-mid rounded-t-2xl sm:rounded-2xl p-5 pb-[calc(20px+env(safe-area-inset-bottom))] flex flex-col gap-5">
         <div className="flex items-center justify-between gap-3">
-          <h2 id="tf-title" className="m-0 font-condensed font-bold text-[18px] text-white">Nuevo turno fijo</h2>
+          <h2 id="tf-title" className="m-0 font-condensed font-bold text-[18px] text-white">{editing ? 'Editar turno fijo' : 'Nuevo turno fijo'}</h2>
           <button type="button" onClick={onClose} aria-label="Cerrar"
             className="w-9 h-9 shrink-0 rounded-lg border border-border-strong bg-transparent text-content cursor-pointer flex items-center justify-center hover:text-white">
             <X size={16} />
@@ -166,15 +171,20 @@ export default function TurnoFijoModal({ club, today, onClose, onCreated }) {
         </fieldset>
 
         <div className="grid gap-3 sm:grid-cols-2">
+          {started ? (
+            <p className="m-0 self-end text-[13px] text-secondary">Los cambios rigen desde hoy. Las fechas que ya pasaron no cambian.</p>
+          ) : (
           <label className="block">
             <span className="block text-[12px] text-soft mb-1.5">Desde</span>
             <select className={INPUT} value={desde} onChange={(e) => { setDesde(e.target.value); setSkips([]) }}>
               {fechasDesde.map((d) => <option key={d} value={d}>{fechaCorta(d)}</option>)}
             </select>
           </label>
+          )}
           <label className="block">
             <span className="block text-[12px] text-soft mb-1.5">Hasta</span>
             <select className={INPUT} value={hasta} onChange={(e) => setHasta(e.target.value)}>
+              {turn?.ends_on && <option value="keep">Hasta el {fechaCorta(turn.ends_on)}</option>}
               {HASTA.map((o) => <option key={o.l} value={o.v}>{o.l}</option>)}
             </select>
           </label>
@@ -224,7 +234,7 @@ export default function TurnoFijoModal({ club, today, onClose, onCreated }) {
 
         <div className="flex flex-col-reverse sm:flex-row gap-2 sm:justify-end">
           <Btn type="button" size="md" onClick={onClose}>Cancelar</Btn>
-          <Btn type="submit" variant="primary" size="md" loading={saving} disabled={!data || pendientes.length > 0}>Crear turno fijo</Btn>
+          <Btn type="submit" variant="primary" size="md" loading={saving} disabled={!data || pendientes.length > 0}>{editing ? 'Guardar cambios' : 'Crear turno fijo'}</Btn>
         </div>
       </form>
     </div>

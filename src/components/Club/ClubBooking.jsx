@@ -193,7 +193,7 @@ export default function ClubBooking({ club, canManage = false }) {
         </div>
         <div className="hidden md:flex gap-3.5 flex-wrap text-[12px] text-soft" aria-hidden="true">
           <span className="inline-flex items-center gap-1.5"><span className="w-3.5 h-3.5 rounded-sm border border-border-strong bg-surface" />Libre</span>
-          {canManage && <span className="inline-flex items-center gap-1.5"><span className="w-3.5 h-3.5 rounded-sm bg-cyan/15 border border-cyan/50" />Fijo</span>}
+          <span className="inline-flex items-center gap-1.5"><span className="w-3.5 h-3.5 rounded-sm bg-cyan/15 border border-cyan/50" />Fijo</span>
           <span className="inline-flex items-center gap-1.5"><span className="w-3.5 h-3.5 rounded-sm bg-border-mid" />{canManage ? 'Eventual' : 'Ocupado'}</span>
           <span className="inline-flex items-center gap-1.5"><span className="w-3.5 h-3.5 rounded-sm bg-brand" />{canManage ? 'A bloquear' : 'Tu turno'}</span>
         </div>

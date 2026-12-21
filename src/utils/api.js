@@ -176,6 +176,7 @@ export const api = {
       list:    (clubId)                       => req('GET',    `/clubs/${clubId}/fixed-turns`),
       preview: (clubId, body)                 => req('POST',   `/clubs/${clubId}/fixed-turns`, { ...body, preview: true }),
       create:  (clubId, body)                 => req('POST',   `/clubs/${clubId}/fixed-turns`, body),
+      update:  (clubId, turnId, body)         => req('PATCH',  `/clubs/${clubId}/fixed-turns/${turnId}`, body),
       date:    (clubId, turnId, date, action) => req('POST',   `/clubs/${clubId}/fixed-turns/${turnId}/dates/${date}`, { action }),
       end:     (clubId, turnId)               => req('DELETE', `/clubs/${clubId}/fixed-turns/${turnId}`),
     },

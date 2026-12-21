@@ -407,7 +407,7 @@ Rules that keep the three from drifting:
 ### Turnos fijos
 
 - `Club/TurnosFijos/`: `TurnosFijos` (Gestión de reservas › TURNOS FIJOS: next dates with Saltear / Liberar / Sumar, the player's absence notices and Terminar), `TurnoFijoModal` (client with or without account, court, day, start, duration, from and until, price, next dates with their clashes) and `MisTurnosFijos` (top of the player's bookings, with "No voy" and "Deshacer"). Shared texts in `fijos.js`.
-- The public bookings list brings fixed turns as `confirmed` rows with `fixed: true`. For managers the desktop grid labels them "Fijo" in `cyan` and every other taken slot "Eventual"; players keep seeing "Ocupado".
+- `TurnoFijoModal` also edits a turn (`turn` prop): a started turn changes from today. The public bookings list brings fixed turns as `confirmed` rows with `fixed: true`. Everyone sees them as "Fijo" in `cyan` ("Turno fijo" on mobile); other taken slots read "Eventual" for managers and "Ocupado" for players.
 
 ### Interruptores
 

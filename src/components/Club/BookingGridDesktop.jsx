@@ -153,7 +153,7 @@ function CourtRow({ court, slots, bookings, selection, onSelect, onCancelSelecti
           )
         }
         if (seg.type === 'taken' || seg.type === 'fixed') {
-          const fijo = seg.type === 'fixed' && canManage
+          const fijo = seg.type === 'fixed'
           return (
             <div key={`t-${seg.startIndex}`} style={{ gridColumn: `span ${seg.count}` }} className={`border-b border-border py-2 px-0.5 ${edge}`}>
               <span className={`h-full min-h-12 rounded-md flex items-center px-2 text-[11px] overflow-hidden whitespace-nowrap ${

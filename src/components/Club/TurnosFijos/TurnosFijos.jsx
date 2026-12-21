@@ -14,6 +14,7 @@ export default function TurnosFijos({ club }) {
   const [turns, setTurns] = useState(null)
   const [error, setError] = useState(null)
   const [nuevo, setNuevo] = useState(false)
+  const [editando, setEditando] = useState(null)
   const [reload, setReload] = useState(0)
   const [today] = useState(() => todayLocalStr())
 
@@ -75,7 +76,10 @@ export default function TurnosFijos({ club }) {
                   {t.ends_on && <span>· hasta el {fechaCorta(t.ends_on)}</span>}
                 </div>
               </div>
-              <button type="button" onClick={() => end(t)} className="shrink-0 bg-transparent border-0 p-0 text-[13px] font-semibold text-muted cursor-pointer hover:text-danger">Terminar</button>
+              <span className="shrink-0 flex items-center gap-3">
+                <button type="button" onClick={() => setEditando(t)} className="bg-transparent border-0 p-0 text-[13px] font-semibold text-brand cursor-pointer hover:underline">Editar</button>
+                <button type="button" onClick={() => end(t)} className="bg-transparent border-0 p-0 text-[13px] font-semibold text-muted cursor-pointer hover:text-danger">Terminar</button>
+              </span>
             </div>
 
             {t.avisos.map((d) => (
@@ -106,6 +110,10 @@ export default function TurnosFijos({ club }) {
       {nuevo && (
         <TurnoFijoModal club={club} today={today} onClose={() => setNuevo(false)}
           onCreated={() => { setNuevo(false); setReload((n) => n + 1); showToast('Turno fijo creado') }} />
+      )}
+      {editando && (
+        <TurnoFijoModal club={club} today={today} turn={editando} onClose={() => setEditando(null)}
+          onCreated={() => { setEditando(null); setReload((n) => n + 1); showToast('Turno fijo actualizado') }} />
       )}
     </div>
   )
