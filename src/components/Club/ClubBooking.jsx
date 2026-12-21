@@ -37,6 +37,7 @@ export default function ClubBooking({ club, canManage = false }) {
         displayName: c.name,
         price_30: c.price_30,
         price_60: c.price_60,
+        no_light_from: c.no_light_from,
         // El precio no va acá: se muestra en el botón o panel de selección
         summary: courtSummary(c).join(' · '),
         floorColor: courtFloorColor(c),

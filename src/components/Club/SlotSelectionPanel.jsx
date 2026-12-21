@@ -1,7 +1,7 @@
-import { Minus, Plus, X } from 'lucide-react'
+import { Lightbulb, Minus, Plus, X } from 'lucide-react'
 import { slotRange, shortDayLabel, DAYS, dayGridIndex } from './scheduleGrid'
 import { maxConsecutiveFree } from './bookingAvailability'
-import { computeTotalPrice } from './pricing'
+import { priceForSlots } from '../../utils/bookingPrice'
 import { formatMoney } from '../../utils/money'
 import { PagasConMercadoPago } from '../shared/MercadoPagoLogo'
 
@@ -17,8 +17,9 @@ export default function SlotSelectionPanel({
 }) {
   const selectedSlots = slots.slice(selection.startIndex, selection.startIndex + selection.count)
   const range = slotRange(selectedSlots, club.slot_minutes)
-  const totalPrice = computeTotalPrice(court, selection.count)
-  const maxFree = maxConsecutiveFree(bookings, court.id, slots, selection.startIndex, maxSlotsPerBooking)
+  const price = priceForSlots(court, club.price_bands, selectedSlots)
+  const totalPrice = price.total
+  const maxFree = maxConsecutiveFree(bookings, court, slots, selection.startIndex, maxSlotsPerBooking)
   const online = !!club.mp_connected && totalPrice != null
   const day = selectedDate ? `${DAYS[dayGridIndex(selectedDate)].abbr} ${Number(selectedDate.slice(8))} · ` : ''
   const btn = 'w-11 h-11 rounded-lg bg-border-mid text-white border-0 cursor-pointer flex items-center justify-center disabled:opacity-35 disabled:cursor-not-allowed'
@@ -50,9 +51,12 @@ export default function SlotSelectionPanel({
       </div>
 
       {totalPrice != null && (
-        <div className="flex justify-between items-baseline">
-          <span className="text-[13px] text-soft">Total</span>
-          <span className="font-condensed font-black text-[20px] text-white tabular-nums">{formatMoney(totalPrice)}</span>
+        <div className="flex flex-col gap-1">
+          <div className="flex justify-between items-baseline">
+            <span className="text-[13px] text-soft">Total</span>
+            <span className="font-condensed font-black text-[20px] text-white tabular-nums">{formatMoney(totalPrice)}</span>
+          </div>
+          {price.with_light && <LuzLinea />}
         </div>
       )}
 
@@ -69,5 +73,14 @@ export default function SlotSelectionPanel({
         </p>
       )}
     </div>
+  )
+}
+
+function LuzLinea() {
+  return (
+    <span className="flex items-center gap-1.5 text-[12px] text-secondary">
+      <Lightbulb size={13} aria-hidden="true" className="text-premium" />
+      Incluye luz
+    </span>
   )
 }

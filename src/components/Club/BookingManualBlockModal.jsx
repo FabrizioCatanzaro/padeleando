@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { X } from 'lucide-react'
 import { api } from '../../utils/api'
 import { slotRange, shortDayLabel } from './scheduleGrid'
-import { computeTotalPrice } from './pricing'
+import { priceForSlots } from '../../utils/bookingPrice'
 import { formatMoney } from '../../utils/money'
 import Btn from '../shared/Btn'
 
@@ -27,7 +27,7 @@ export default function BookingManualBlockModal({ club, courtId, courtName, date
   const startTime = range.start
   const endTime   = `${range.end}${range.crossesTo ? ` (${shortDayLabel(range.crossesTo)})` : ''}`
   const totalMin  = slots.length * club.slot_minutes
-  const totalPrice = computeTotalPrice(court, slots.length)
+  const totalPrice = court ? priceForSlots(court, club.price_bands, slots).total : null
 
   async function handleSubmit() {
     setError(null)

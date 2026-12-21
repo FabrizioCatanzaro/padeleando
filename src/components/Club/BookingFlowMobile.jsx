@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { isSlotTaken, pendingGroupIdsFor } from './bookingAvailability'
+import { isSlotTaken, isSlotDark, pendingGroupIdsFor } from './bookingAvailability'
 import { shortDayLabel } from './scheduleGrid'
-import { computeTotalPrice } from './pricing'
+import { priceForSlots } from '../../utils/bookingPrice'
 import { formatMoney } from '../../utils/money'
 import SlotSelectionPanel from './SlotSelectionPanel'
 
@@ -20,7 +20,7 @@ export default function BookingFlowMobile({
 }) {
   const now = nowKey()
   const availableHours = useMemo(
-    () => slots.filter((s) => keyOf(s) > now && courts.some((c) => !isSlotTaken(bookings, c.id, s))),
+    () => slots.filter((s) => keyOf(s) > now && courts.some((c) => !isSlotTaken(bookings, c, s))),
     [slots, courts, bookings, now],
   )
   const [selectedKey, setSelectedKey] = useState(() => {
@@ -74,10 +74,10 @@ export default function BookingFlowMobile({
           <h3 id="bk-courts" className="m-0 mb-2.5 font-condensed font-bold text-[14px] text-white">Canchas a las {selectedHour.time}</h3>
           <div className="flex flex-col gap-2">
             {courts.map((court) => {
-              const taken = isSlotTaken(bookings, court.id, selectedHour)
+              const taken = isSlotTaken(bookings, court, selectedHour)
               const on = selection?.courtId === court.id && selection.startIndex === hourIndex
               const demand = pendingGroupIdsFor(bookings, court.id, [selectedHour]).size
-              const price = computeTotalPrice(court, 2)
+              const price = priceForSlots(court, club.price_bands, [selectedHour, slots[hourIndex + 1] ?? selectedHour]).total
               return (
                 <div key={court.id ?? 'default'} className={`rounded-[14px] bg-surface border ${on ? 'border-brand' : 'border-border-mid'}`}>
                   <button type="button" disabled={taken} aria-pressed={on}
@@ -90,7 +90,7 @@ export default function BookingFlowMobile({
                     </span>
                     <span className="text-[13px] text-content shrink-0 flex items-center gap-1.5">
                       {demand > 0 && !taken && <span aria-label="Muy solicitado" className="w-1.5 h-1.5 rounded-full bg-premium" />}
-                      {taken ? 'Ocupada' : price != null ? `${formatMoney(price)}/h` : 'Elegir'}
+                      {taken ? (isSlotDark(court, selectedHour) ? 'Sin luz' : 'Ocupada') : price != null ? `${formatMoney(price)}/h` : 'Elegir'}
                     </span>
                   </button>
                   {on && (

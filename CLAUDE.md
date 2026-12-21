@@ -9,6 +9,7 @@ PADELEANDO is a full-stack web app for managing padel tennis tournaments. It sup
 ## Current Status (updated 2026-12-20)
 
 - **In progress: Clubes base** — branch `feat/clubes-base` (both repos), stage A of the plan Club (Project doc `claude/plan-club.md`). Province and locality for clubs, the location filter, "Solicitar club" with the owner claim and the admin location review (see [Clubes y ubicación](#clubes-y-ubicación)). Mockup: https://claude.ai/artifact/6UySQdZE4u4ReJxggKXUxW. Pending: the real test, and "Completar con Georef" once in Admin › Clubes › Ubicaciones after the deploy.
+- **In progress: Reservas v2** — branch `feat/reservas-v2` (both repos), stage B of the club plan (Project doc `claude/plan-club.md`). B1 done: price bands, courts without light and the light fee (see [Precios de reservas](#precios-de-reservas)).
 - **In progress: Panel de admin** — branch `feat/admin` (both repos). Administración is a module with Resumen · Usuarios · Torneos · Clubes · Notificaciones (see [Administración](#administración)). Plan: Project doc `claude/admin-plan.md`. Mockup: https://claude.ai/artifact/LZVgbwzhvAVnmdGcDLRwLT
 - **In progress: Ayuda** — branch `feat/ayuda` (front only). The footer keeps only the logo, "© year Padeleando" and the version; its links moved to `/ayuda`, which replaces the tutorial with screenshots and the old FAQ (see [Ayuda](#ayuda)).
 - **In progress: Editar categoría** — branch `feat/categoria-editar` (front only, no API change). The category edit moved to its own page, `/cat/:id/editar`, and every on/off setting uses one switch (see [Editar categoría](#editar-categoría)).
@@ -379,6 +380,13 @@ Rules that keep the three from drifting:
 - `/clubes/solicitar` (`Club/SolicitarClubView.jsx`, hides the bottom nav): name, map, province and locality (required, filled from the map), optional data, and "Soy el dueño o encargado" with relationship, phone and the 3 claim photos (multipart, `api.clubs.requests.createWithClaim`). `?nombre=` prefills the name: the empty search and the "¿No encontrás tu club?" card send it.
 - `ClubFormFields` shows the province and locality under the address, filled when the map is confirmed. `ClubRequestModal` requires them for a new club.
 - Admin › Clubes › Ubicaciones (`Admin/ClubUbicaciones.jsx`): "Completar con Georef" runs in the admin's browser, like every Georef call, 4 at a time, and saves in batches of 100. The API marks for review the clubs whose address doesn't name the detected locality; the admin confirms or corrects them. Solicitudes approve with or without owner when the request carries a claim.
+
+### Precios de reservas
+
+- Every booking price goes through `utils/bookingPrice.js` (mirror of the API's `lib/bookingPrice.js`, tests in `test/bookingPrice.test.js`): `priceForSlots(court, club.price_bands, slots)`. Never price a booking from the court alone.
+- `Club/Precios/PreciosEditor.jsx` edits the bands and the light fee, with "Probá un precio". It lives in `/club/:id/editar` until the club panel exists.
+- `isSlotTaken(bookings, court, slot)` takes the whole court: a court without light (`no_light_from`) counts as taken from that time, and the desktop grid shows it as "Sin luz".
+- The light fee (`club.light_fee`) is charged by hand at the club; the booking only says "Incluye luz" when a band has `with_light`.
 
 ### Interruptores
 

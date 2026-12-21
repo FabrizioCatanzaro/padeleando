@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
-import { isSlotTaken, pendingGroupIdsFor } from './bookingAvailability'
+import { MoonStar } from 'lucide-react'
+import { isSlotTaken, isSlotDark, pendingGroupIdsFor } from './bookingAvailability'
 import { shortDayLabel } from './scheduleGrid'
 import SlotSelectionPanel from './SlotSelectionPanel'
 
@@ -23,7 +24,7 @@ export default function BookingGridDesktop({
 }) {
   const now = nowKey()
   const hasHighDemand = useMemo(
-    () => slots.some((s) => courts.some((c) => !isSlotTaken(bookings, c.id, s) && pendingGroupIdsFor(bookings, c.id, [s]).size > 0)),
+    () => slots.some((s) => courts.some((c) => !isSlotTaken(bookings, c, s) && pendingGroupIdsFor(bookings, c.id, [s]).size > 0)),
     [slots, courts, bookings],
   )
   const headerGroups = useMemo(() => buildHeaderGroups(slots), [slots])
@@ -108,7 +109,7 @@ function computePopoverStyle(rect) {
 
 // Pasados y ocupados seguidos se funden en un bloque; los libres van de a media hora
 function buildSegments(court, slots, bookings, now) {
-  const kind = (s) => (keyOf(s) <= now ? 'past' : isSlotTaken(bookings, court.id, s) ? 'taken' : 'free')
+  const kind = (s) => (keyOf(s) <= now ? 'past' : isSlotDark(court, s) ? 'dark' : isSlotTaken(bookings, court, s) ? 'taken' : 'free')
   const segments = []
   let i = 0
   while (i < slots.length) {
@@ -141,6 +142,15 @@ function CourtRow({ court, slots, bookings, selection, onSelect, onCancelSelecti
         if (seg.type === 'past') {
           return <div key={`p-${seg.startIndex}`} aria-hidden="true" className={`border-b border-border ${edge}`}
             style={{ gridColumn: `span ${seg.count}`, background: 'repeating-linear-gradient(135deg, var(--color-surface) 0 6px, var(--color-surface-alt) 6px 12px)' }} />
+        }
+        if (seg.type === 'dark') {
+          return (
+            <div key={`d-${seg.startIndex}`} style={{ gridColumn: `span ${seg.count}` }} className={`border-b border-border py-2 px-0.5 ${edge}`}>
+              <span className="h-full min-h-12 rounded-md border border-dashed border-border-mid flex items-center gap-1 px-2 text-[11px] text-dim overflow-hidden whitespace-nowrap">
+                {seg.count >= 3 && <><MoonStar size={12} aria-hidden="true" />Sin luz</>}
+              </span>
+            </div>
+          )
         }
         if (seg.type === 'taken') {
           return (

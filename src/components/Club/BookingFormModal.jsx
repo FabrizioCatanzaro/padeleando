@@ -4,7 +4,7 @@ import { api } from '../../utils/api'
 import { useAuth } from '../../context/useAuth'
 import { whatsappLink } from './clubForm'
 import { slotRange, shortDayLabel } from './scheduleGrid'
-import { computeTotalPrice } from './pricing'
+import { priceForSlots } from '../../utils/bookingPrice'
 import { formatMoney } from '../../utils/money'
 import Btn from '../shared/Btn'
 import { PagasConMercadoPago } from '../shared/MercadoPagoLogo'
@@ -31,7 +31,7 @@ export default function BookingFormModal({ club, courtId, courtName, date, slots
   const startTime = range.start
   const endTime   = `${range.end}${range.crossesTo ? ` (${shortDayLabel(range.crossesTo)})` : ''}`
   const totalMin  = slots.length * club.slot_minutes
-  const totalPrice = computeTotalPrice(court, slots.length)
+  const totalPrice = court ? priceForSlots(court, club.price_bands, slots).total : null
 
   async function handleSubmit() {
     if (!name.trim())    { setError('Ingresá tu nombre'); return }

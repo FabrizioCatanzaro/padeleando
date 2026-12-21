@@ -169,6 +169,9 @@ export const api = {
       remove: (clubId, courtId)     => req('DELETE', `/clubs/${clubId}/courts/${courtId}`),
       move:   (clubId, courtId, direction) => req('PATCH', `/clubs/${clubId}/courts/${courtId}/move`, { direction }),
     },
+    pricing: {
+      save: (clubId, body) => req('PUT', `/clubs/${clubId}/pricing`, body),
+    },
     bookings: {
       list:         (clubId, from, to) => req('GET',  `/clubs/${clubId}/bookings?from=${from}&to=${to}`),
       create:       (clubId, body)     => req('POST', `/clubs/${clubId}/bookings`, body),
