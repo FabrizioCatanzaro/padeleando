@@ -50,7 +50,7 @@ export default function OtraFecha({ dates, selected, onSelect, isOpenDay }) {
         }`}>
         <CalendarDays size={18} aria-hidden="true" />
         <span>
-          <span className="block text-[12px]">Otra fecha</span>
+          <span className="block text-[12px] whitespace-nowrap">Otra fecha</span>
           <span className="block font-condensed font-black text-[15px] mt-0.5 whitespace-nowrap">{label}</span>
         </span>
         <ChevronDown size={14} aria-hidden="true" className={`transition-transform ${open ? 'rotate-180' : ''}`} />

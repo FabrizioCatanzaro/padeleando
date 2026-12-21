@@ -10,7 +10,7 @@ import ClubFormFields from '../ClubFormFields'
 import ClubCourtsManager from '../ClubCourtsManager'
 import ClubPhotosEditor from './ClubPhotosEditor'
 import courtBg from '../../../assets/padelcourt.webp'
-import Btn from '../../shared/Btn'
+import SaveBar from '../../ClubPanel/SaveBar'
 import { SwitchRow } from '../../shared/Switch'
 
 const ACCEPT = 'image/jpeg,image/png,image/webp'
@@ -73,13 +73,6 @@ export default function ClubDatosForm({ club, isAdmin, onChange }) {
 
   const dirty = snapshot(form, amenities, amenitiesOther, email) !== saved || !!header.file || !!photo.file
     || (header.removed && !!club.header_url) || (photo.removed && !!club.photo_url)
-
-  useEffect(() => {
-    if (!dirty) return
-    const warn = (e) => { e.preventDefault(); e.returnValue = '' }
-    window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
-  }, [dirty])
 
   const patch = useCallback((p) => setForm((f) => ({ ...f, ...p })), [])
   const handleCourtsChange = useCallback((courts_list) => onChangeRef.current({ courts_list }), [])
@@ -212,17 +205,7 @@ export default function ClubDatosForm({ club, isAdmin, onChange }) {
         </Card>
       )}
 
-      <div className="sticky bottom-0 z-20 -mx-4 sm:mx-0 border-t sm:border border-border-strong sm:rounded-xl bg-surface/95 backdrop-blur pb-[env(safe-area-inset-bottom)]">
-        <div className="px-4 py-3 flex items-center gap-3 flex-wrap">
-          <div className="min-w-0 flex-1 text-[13px]" aria-live="polite">
-            {saveError
-              ? <span role="alert" className="text-danger">{saveError}</span>
-              : <span className="text-secondary">{dirty ? 'Cambios sin guardar' : 'Todo guardado'}</span>}
-          </div>
-          {dirty && <Btn onClick={discard} disabled={saving}>Descartar</Btn>}
-          <Btn variant="primary" onClick={save} loading={saving} disabled={!dirty}>Guardar</Btn>
-        </div>
-      </div>
+      <SaveBar dirty={dirty} saving={saving} error={saveError} onSave={save} onDiscard={discard} />
     </div>
   )
 }

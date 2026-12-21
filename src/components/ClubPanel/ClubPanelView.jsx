@@ -1,11 +1,13 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
-import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Building2, CalendarDays, ClipboardList, ExternalLink, Package, Receipt, Settings, ShoppingCart, BarChart3 } from 'lucide-react'
 import { api } from '../../utils/api'
 import { useAuth } from '../../context/useAuth'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import Loader from '../Loader/Loader'
 import LazyNotFound from '../NotFound/LazyNotFound'
+import Modal from '../shared/Modal'
+import { PanelGuardContext } from './panelGuard'
 
 const Agenda = lazy(() => import('./Agenda'))
 const Configuracion = lazy(() => import('./Configuracion'))
@@ -29,6 +31,13 @@ export default function ClubPanelView() {
   const [club, setClub] = useState(null)
   const [error, setError] = useState(null)
 
+  const navigate = useNavigate()
+  const dirtyRef = useRef(false)
+  const [pendiente, setPendiente] = useState(null)
+  const guardCtx = useMemo(() => ({
+    setDirty: (v) => { dirtyRef.current = v },
+    guard: (fn) => { if (dirtyRef.current) setPendiente(() => fn); else fn() },
+  }), [])
   const load = useCallback(() => api.clubs.get(id).then(setClub).catch((e) => setError(e.status === 404 ? 'notfound' : e.message)), [id])
   useEffect(() => { load() }, [load])
   useDocumentTitle(club ? `Panel · ${club.name}` : 'Panel del club')
@@ -42,9 +51,11 @@ export default function ClubPanelView() {
   const visibles = SECCIONES.filter((s) => puede[s.need])
   if (!visibles.length) return <Navigate to={`/club/${id}`} replace />
   const tab = visibles.some((s) => s.id === params.get('tab')) ? params.get('tab') : visibles[0].id
-  const go = (t) => setParams({ tab: t }, { replace: true })
+  const go = (t) => { if (t !== tab) guardCtx.guard(() => setParams({ tab: t }, { replace: true })) }
+  const verPerfil = (e) => { e.preventDefault(); guardCtx.guard(() => navigate(`/club/${id}`)) }
 
   return (
+    <PanelGuardContext.Provider value={guardCtx}>
     <div className="min-h-screen bg-base text-content font-sans lg:flex">
       <aside className="hidden lg:flex flex-col w-60 shrink-0 border-r border-border px-3.5 py-5 sticky top-0 h-screen">
         <div className="flex items-center gap-2.5 px-2 mb-6">
@@ -78,7 +89,7 @@ export default function ClubPanelView() {
             )
           })}
         </nav>
-        <Link to={`/club/${id}`} className="mt-auto flex items-center gap-2 px-3 h-10 text-[13px] text-secondary no-underline hover:text-white">
+        <Link to={`/club/${id}`} onClick={verPerfil} className="mt-auto flex items-center gap-2 px-3 h-10 text-[13px] text-secondary no-underline hover:text-white">
           <ExternalLink size={15} aria-hidden="true" /> Ver perfil público
         </Link>
       </aside>
@@ -90,7 +101,7 @@ export default function ClubPanelView() {
               <span className="block text-[12px] text-secondary">Panel del club</span>
               <span className="block text-[15px] font-bold text-white truncate">{club.name}</span>
             </span>
-            <Link to={`/club/${id}`} aria-label="Ver perfil público" className="shrink-0 w-10 h-10 rounded-lg border border-border-strong flex items-center justify-center text-content">
+            <Link to={`/club/${id}`} onClick={verPerfil} aria-label="Ver perfil público" className="shrink-0 w-10 h-10 rounded-lg border border-border-strong flex items-center justify-center text-content">
               <ExternalLink size={16} />
             </Link>
           </div>
@@ -117,6 +128,12 @@ export default function ClubPanelView() {
           </Suspense>
         </main>
       </div>
+      {pendiente && (
+        <Modal title="Tenés cambios sin guardar" message="Si salís de esta sección, los cambios se pierden." confirmText="Salir sin guardar" confirmDanger
+          onCancel={() => setPendiente(null)}
+          onConfirm={() => { const fn = pendiente; dirtyRef.current = false; setPendiente(null); fn() }} />
+      )}
     </div>
+    </PanelGuardContext.Provider>
   )
 }

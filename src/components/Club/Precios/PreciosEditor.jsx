@@ -8,7 +8,7 @@ import { MoneyInput } from '../../Friendly/parts'
 import { courtFloorColor, courtWallColor } from '../../../utils/clubProfile'
 import CourtGlyph from '../CourtGlyph'
 import Switch from '../../shared/Switch'
-import Btn from '../../shared/Btn'
+import SaveBar from '../../ClubPanel/SaveBar'
 
 const HORAS = Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`)
 const SELECT = 'w-full bg-surface border border-border-mid text-white px-2.5 py-2.5 rounded-sm text-[14px] outline-none font-sans'
@@ -56,6 +56,12 @@ export default function PreciosEditor({ club, courts, onSaved, saveRef }) {
     saveRef.current = dirty ? () => save({ rethrow: true }) : null
     return () => { saveRef.current = null }
   })
+
+  function discard() {
+    setBands((club.price_bands ?? []).map(aBorrador)); setBase(preciosDe(courts))
+    setLightFee(club.light_fee != null ? String(Math.round(club.light_fee)) : '')
+    setDirty(false); setEditing(null); setError(null)
+  }
 
   async function save({ rethrow = false } = {}) {
     setSaving(true); setError(null)
@@ -160,13 +166,9 @@ export default function PreciosEditor({ club, courts, onSaved, saveRef }) {
 
       <Probador courts={conBase} bands={bands.map(aFranja)} />
 
-      {(!saveRef || error) && (
-        <div className="flex items-center gap-3 flex-wrap border-t border-border-mid pt-4">
-          {!saveRef && <Btn variant="primary" onClick={() => save()} disabled={!dirty || saving}>{saving ? 'Guardando…' : 'Guardar precios'}</Btn>}
-          {!saveRef && <span className="text-[13px] text-secondary">{dirty ? 'Cambios sin guardar' : 'Todo guardado'}</span>}
-          {error && <span role="alert" className="text-[13px] text-danger">{error}</span>}
-        </div>
-      )}
+      {saveRef
+        ? error && <p role="alert" className="m-0 text-[13px] text-danger">{error}</p>
+        : <SaveBar dirty={dirty} saving={saving} error={error} onSave={() => save()} onDiscard={discard} />}
     </div>
   )
 }

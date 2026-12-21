@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { api } from '../../utils/api'
 import { useToast } from '../../context/useToast'
-import Btn from '../shared/Btn'
+import SaveBar from './SaveBar'
+import { usePanelGuard } from './panelGuard'
 import ReservasConfig from '../Club/ReservasConfig/ReservasConfig'
 import { reservasForm, reservasPayload, reservasError } from '../Club/ReservasConfig/reservasForm'
 import PreciosEditor from '../Club/Precios/PreciosEditor'
@@ -23,13 +24,14 @@ export default function Configuracion({ club, me, onChange }) {
   const [params, setParams] = useSearchParams()
   const sec = SECS.some((s) => s.id === params.get('sec')) ? params.get('sec') : 'reservas'
   const courts = (club.courts_list ?? []).filter((c) => c.active)
+  const guard = usePanelGuard()
 
   return (
     <div className="flex flex-col gap-5">
       <h1 className="m-0 font-condensed font-bold text-[24px] text-white">Configuración</h1>
       <div role="tablist" aria-label="Configuración" className="flex gap-1.5 overflow-x-auto pb-1">
         {SECS.map((s) => (
-          <button key={s.id} type="button" role="tab" aria-selected={sec === s.id} onClick={() => setParams({ tab: 'config', sec: s.id }, { replace: true })}
+          <button key={s.id} type="button" role="tab" aria-selected={sec === s.id} onClick={() => { if (s.id !== sec) guard(() => setParams({ tab: 'config', sec: s.id }, { replace: true })) }}
             className={`shrink-0 min-h-10 px-3.5 rounded-full border text-[14px] font-semibold cursor-pointer ${sec === s.id ? 'bg-brand text-base border-brand' : 'bg-transparent text-content border-border-strong hover:border-soft'}`}>
             {s.label}
           </button>
@@ -72,12 +74,7 @@ function ReservasCard({ club, onChange }) {
   return (
     <Card>
       <ReservasConfig club={club} form={form} onChange={setForm} />
-      <div className="flex items-center gap-3 flex-wrap border-t border-border-mid pt-4 mt-6">
-        <Btn variant="primary" onClick={save} loading={saving} disabled={!dirty}>Guardar</Btn>
-        {dirty && <Btn onClick={() => setForm(JSON.parse(saved))}>Descartar</Btn>}
-        <span className="text-[13px] text-secondary">{dirty ? 'Cambios sin guardar' : 'Todo guardado'}</span>
-        {error && <span role="alert" className="text-[13px] text-danger">{error}</span>}
-      </div>
+      <SaveBar dirty={dirty} saving={saving} error={error} onSave={save} onDiscard={() => { setForm(JSON.parse(saved)); setError(null) }} />
     </Card>
   )
 }

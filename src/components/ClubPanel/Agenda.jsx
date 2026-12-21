@@ -104,7 +104,7 @@ export default function Agenda({ club }) {
       </div>
 
       <div className="flex gap-1.5 items-stretch min-w-0">
-        <div role="tablist" aria-label="Día" className="flex gap-1.5 overflow-x-auto pb-1 min-w-0">
+        <div role="tablist" aria-label="Día" className="flex gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden min-w-0">
           {dates.slice(0, 7).map((dt, i) => {
             const on = dt === date
             return (
@@ -283,9 +283,9 @@ function Lista({ blocks, courts, onBlock }) {
         <li key={b.id}>
           <button type="button" onClick={() => onBlock(b)}
             className={`w-full flex items-center gap-3 rounded-xl border px-3.5 py-3 text-left cursor-pointer ${KIND[b.kind].row}`}>
-            <span className="w-12 shrink-0 text-center">
-              <span className="block font-condensed font-black text-[17px] text-white">{b.start}</span>
-              <span className="block text-[11px] text-secondary">{b.end}</span>
+            <span className="shrink-0 min-w-[3.75rem] pr-3 border-r border-border-mid text-center whitespace-nowrap tabular-nums">
+              <span className="block font-condensed font-black text-[17px] leading-tight text-white">{b.start}</span>
+              <span className="block text-[12px] text-secondary">{b.end}</span>
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-[15px] font-bold text-white truncate">{b.who}</span>
