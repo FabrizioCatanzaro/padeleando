@@ -102,6 +102,14 @@ export default function ReservasConfig({ club, form, onChange }) {
           <li><span className="text-white">Si cancela el club:</span> se devuelve todo, siempre.</li>
         </ul>
       </Bloque>
+
+      <Bloque title="AVISOS POR MAIL">
+        <SwitchRow checked={form.booking_daily_mail} onChange={(v) => set({ booking_daily_mail: v })}
+          title="Agenda del día siguiente" hint="Todos los días a las 20 h, a vos y a los encargados de reservas." />
+        <SwitchRow checked={form.booking_mail_each} onChange={(v) => set({ booking_mail_each: v })}
+          title="Cada reserva nueva o cancelada" hint="Además del aviso en la app." />
+        <p className="m-0 text-[12px] text-dim">El jugador con cuenta recibe un mail cuando su reserva se pide, se confirma, se paga, se rechaza o se cancela, y un recordatorio 24 h antes del turno. WhatsApp llega más adelante.</p>
+      </Bloque>
     </div>
   )
 }

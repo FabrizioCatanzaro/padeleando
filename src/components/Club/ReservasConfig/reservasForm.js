@@ -12,6 +12,8 @@ export function reservasForm(club) {
     booking_deposit_value: club.booking_deposit_value != null ? String(Math.round(club.booking_deposit_value)) : '30',
     booking_pay_club: cfg.club,
     booking_cancel_hours: cfg.cancelHours,
+    booking_daily_mail: club.booking_daily_mail ?? true,
+    booking_mail_each: !!club.booking_mail_each,
   }
 }
 
