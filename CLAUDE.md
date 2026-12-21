@@ -407,7 +407,8 @@ Rules that keep the three from drifting:
 
 ### Turnos fijos
 
-- `Club/TurnosFijos/`: `TurnosFijos` (panel › Reservas › TURNOS FIJOS: next dates with Saltear / Liberar / Sumar, the player's absence notices and Terminar), `TurnoFijoModal` (client with or without account, court, day, start, duration, from and until, price, next dates with their clashes) and `MisTurnosFijos` (top of the player's bookings, with "No voy" and "Deshacer"). Shared texts in `fijos.js`.
+- **Mis reservas** (`Club/MyBookingsView.jsx`, the profile's Reservas tab, own profile only): Próximas (pending, waiting for payment or confirmed, not over yet, by date) and Historial (the rest, newest first). Each card: a date block, the time, one status pill, the club, and one line with court and payment; Pagar and Cancelar are full-size buttons. Rules in `utils/bookings.js` (`yaPaso`, `partirMisReservas`, `estadoMiReserva`, `pagoCorto`, tests in `test/myBookings.test.js`). Keep the card to those lines: the request and decision dates live only in the club's panel.
+- `Club/TurnosFijos/`: `TurnosFijos` (panel › Reservas › TURNOS FIJOS: next dates with Saltear / Liberar / Sumar, the player's absence notices and Terminar), `TurnoFijoModal` (client with or without account, court, day, start, duration, from and until, price, next dates with their clashes) and `MisTurnosFijos` (top of the player's bookings: 4 dates and "Ver las N fechas", "No voy" with a confirmation `Modal` and "Voy igual"). Shared texts in `fijos.js`.
 - `TurnoFijoModal` also edits a turn (`turn` prop): a started turn changes from today. The public bookings list brings fixed turns as `confirmed` rows with `fixed: true`. Everyone sees them as "Fijo" in `cyan` ("Turno fijo" on mobile); other taken slots read "Eventual" for managers and "Ocupado" for players.
 
 ### Panel del club

@@ -54,6 +54,7 @@ export function groupBookings(rows) {
         balance_paid_at: r.balance_paid_at ?? null,
         balance_paid_by_name: r.balance_paid_by_name ?? null,
         other_pending_count: r.other_pending_count ?? 0,
+        closed_by: r.closed_by ?? null,
         slots: [],
         totalPrice: 0,
         hasPrice: false,
@@ -114,4 +115,48 @@ export function historial(g) {
     lines.push(`${accion}${quien} el ${fmtDateTime(g.decided_at)}`)
   }
   return lines
+}
+
+const pad2 = (n) => String(n).padStart(2, '0')
+const hoyYHora = (now) => [`${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`, `${pad2(now.getHours())}:${pad2(now.getMinutes())}`]
+
+// El turno ya terminó (un fin menor que el inicio cae al día siguiente)
+export function yaPaso(g, now = new Date()) {
+  const [hoy, hora] = hoyYHora(now)
+  if (g.date !== hoy) return g.date < hoy
+  return g.endTime > g.startTime && g.endTime <= hora
+}
+
+// Próximas en orden de fecha; el resto, de la más nueva a la más vieja
+export function partirMisReservas(groups, now = new Date()) {
+  const key = (g) => `${g.date} ${g.startTime}`
+  const activa = (g) => ['pending', 'awaiting_payment', 'confirmed'].includes(g.status) && !yaPaso(g, now)
+  return {
+    proximas: groups.filter(activa).sort((a, b) => key(a).localeCompare(key(b))),
+    historial: groups.filter((g) => !activa(g)).sort((a, b) => key(b).localeCompare(key(a))),
+  }
+}
+
+// Estado corto de la tarjeta del jugador
+export function estadoMiReserva(g, now = new Date()) {
+  if (g.status === 'rejected') {
+    if (g.closed_by === 'me') return { label: 'Cancelaste', tone: 'dim' }
+    if (g.closed_by === 'club') return { label: 'Rechazada', tone: 'danger' }
+    return { label: 'Cancelada', tone: 'dim' }
+  }
+  const paso = yaPaso(g, now)
+  if (g.status === 'confirmed') return paso ? { label: 'Jugada', tone: 'dim' } : { label: 'Confirmada', tone: 'green' }
+  if (paso) return { label: 'Sin respuesta', tone: 'dim' }
+  if (g.status === 'awaiting_payment') return { label: 'Falta pagar', tone: 'premium' }
+  return { label: 'Por confirmar', tone: 'premium' }
+}
+
+// Una línea de pago: "Seña $19.800 · resto en el club $46.200"
+export function pagoCorto(g, now = new Date()) {
+  const paid = g.amount_paid ?? 0
+  if (g.status === 'awaiting_payment') return g.online_amount ? `A pagar ${formatPesos(g.online_amount)}` : null
+  if (g.pay_mode === 'deposit' && paid) return `Seña ${formatPesos(paid)} · resto en el club ${formatPesos(g.balance_amount ?? 0)}`
+  if (paid) return `Pagado ${formatPesos(paid)}`
+  if (g.totalPrice == null) return null
+  return g.status === 'rejected' || yaPaso(g, now) ? formatPesos(g.totalPrice) : `${formatPesos(g.totalPrice)} · se paga en el club`
 }
