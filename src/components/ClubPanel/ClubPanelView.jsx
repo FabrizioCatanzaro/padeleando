@@ -14,15 +14,17 @@ const Agenda = lazy(() => import('./Agenda'))
 const Configuracion = lazy(() => import('./Configuracion'))
 const ClubBookingManage = lazy(() => import('../Club/ClubBookingManage'))
 const Stock = lazy(() => import('./Shop/Stock'))
+const Caja = lazy(() => import('./Caja/Caja'))
 
 const SECCIONES = [
   { id: 'agenda', label: 'Agenda', icon: CalendarDays, need: 'reservas' },
   { id: 'reservas', label: 'Reservas', icon: ClipboardList, need: 'reservas' },
+  { id: 'caja', label: 'Caja', icon: Receipt, need: 'caja' },
   { id: 'stock', label: 'Stock', icon: Package, need: 'stock' },
   { id: 'config', label: 'Configuración', icon: Settings, need: 'config' },
 ]
 const PRONTO = [
-  { label: 'Caja', icon: Receipt }, { label: 'Bar', icon: ShoppingCart },
+  { label: 'Bar', icon: ShoppingCart },
   { label: 'Reportes', icon: BarChart3 },
 ]
 
@@ -50,7 +52,7 @@ export default function ClubPanelView() {
   if (!club) return <Loader minHeight="100vh" />
 
   const isAdmin = user?.role === 'admin'
-  const puede = { reservas: !!club.can_manage_bookings, config: isAdmin || !!club.can_manage, stock: shopPerms(club, isAdmin).stock }
+  const puede = { reservas: !!club.can_manage_bookings, config: isAdmin || !!club.can_manage, stock: shopPerms(club, isAdmin).stock, caja: shopPerms(club, isAdmin).caja }
   const visibles = SECCIONES.filter((s) => puede[s.need])
   if (!visibles.length) return <Navigate to={`/club/${id}`} replace />
   const tab = visibles.some((s) => s.id === params.get('tab')) ? params.get('tab') : visibles[0].id
@@ -108,7 +110,7 @@ export default function ClubPanelView() {
               <ExternalLink size={16} />
             </Link>
           </div>
-          <nav aria-label="Secciones del panel" className="flex gap-1 px-3 pt-2 overflow-x-auto">
+          <nav aria-label="Secciones del panel" className="flex gap-1 px-3 pt-2 overflow-x-auto [scrollbar-width:none]">
             {visibles.map((s) => (
               <button key={s.id} type="button" onClick={() => go(s.id)} aria-current={tab === s.id ? 'page' : undefined}
                 className={`shrink-0 px-3 h-10 border-0 border-b-2 bg-transparent text-[14px] cursor-pointer ${tab === s.id ? 'border-brand text-white font-bold' : 'border-transparent text-secondary font-semibold'}`}>
@@ -127,6 +129,7 @@ export default function ClubPanelView() {
                 <ClubBookingManage club={club} />
               </>
             )}
+            {tab === 'caja' && <Caja club={club} />}
             {tab === 'stock' && <Stock club={club} />}
             {tab === 'config' && <Configuracion club={club} me={user} onChange={(patch) => setClub((c) => ({ ...c, ...patch }))} />}
           </Suspense>

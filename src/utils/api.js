@@ -176,6 +176,13 @@ export const api = {
     bookingSettings: (clubId, body) => req('PATCH', `/clubs/${clubId}/booking-settings`, body),
     shop:            (clubId)       => req('GET',   `/clubs/${clubId}/shop`),
     shopConfig:      (clubId, body) => req('PUT',   `/clubs/${clubId}/shop/config`, body),
+    cash: {
+      get:      (clubId)                  => req('GET',  `/clubs/${clubId}/cash`),
+      open:     (clubId, body)            => req('POST', `/clubs/${clubId}/cash/open`, body),
+      movement: (clubId, body)            => req('POST', `/clubs/${clubId}/cash/movements`, body),
+      close:    (clubId, sessionId, body) => req('POST', `/clubs/${clubId}/cash/sessions/${sessionId}/close`, body),
+      history:  (clubId, { register, before } = {}) => req('GET', `/clubs/${clubId}/cash/history?${new URLSearchParams({ ...(register ? { register } : {}), ...(before ? { before } : {}) })}`),
+    },
     products: {
       create:      (clubId, body)     => req('POST',   `/clubs/${clubId}/products`, body),
       update:      (clubId, id, body) => req('PUT',    `/clubs/${clubId}/products/${id}`, body),
