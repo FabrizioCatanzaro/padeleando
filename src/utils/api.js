@@ -174,6 +174,14 @@ export const api = {
     },
     agenda:          (clubId, date) => req('GET',   `/clubs/${clubId}/agenda?date=${date}`),
     bookingSettings: (clubId, body) => req('PATCH', `/clubs/${clubId}/booking-settings`, body),
+    shop:            (clubId)       => req('GET',   `/clubs/${clubId}/shop`),
+    shopConfig:      (clubId, body) => req('PUT',   `/clubs/${clubId}/shop/config`, body),
+    products: {
+      create:      (clubId, body)     => req('POST',   `/clubs/${clubId}/products`, body),
+      update:      (clubId, id, body) => req('PUT',    `/clubs/${clubId}/products/${id}`, body),
+      uploadPhoto: (clubId, id, file) => reqMultipart('POST', `/clubs/${clubId}/products/${id}/photo`, imageForm(file)),
+      deletePhoto: (clubId, id)       => req('DELETE', `/clubs/${clubId}/products/${id}/photo`),
+    },
     fixedTurns: {
       list:    (clubId)                       => req('GET',    `/clubs/${clubId}/fixed-turns`),
       preview: (clubId, body)                 => req('POST',   `/clubs/${clubId}/fixed-turns`, { ...body, preview: true }),
