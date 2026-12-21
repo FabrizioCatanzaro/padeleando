@@ -33,6 +33,7 @@ const SECTIONS = [
   { id: 'ubicacion', label: 'Ubicación' },
   { id: 'emergencia', label: 'Contactos de emergencia' },
   { id: 'privacidad', label: 'Privacidad' },
+  { id: 'avisos', label: 'Avisos' },
   { id: 'seguridad', label: 'Seguridad' },
 ]
 
@@ -80,6 +81,8 @@ function fromProfile(p) {
   f.website = f.website.replace(/^https?:\/\//i, '')
   f.whatsapp_public = p.whatsapp_public === true
   f.advanced_stats_public = p.advanced_stats_public === true
+  f.mail_bookings = p.mail_bookings !== false
+  f.mail_reminders = p.mail_reminders !== false
   f.emergency_contacts = Array.isArray(p.emergency_contacts) ? p.emergency_contacts.map((c) => ({ ...EMPTY_CONTACT, ...c })) : []
   return f
 }
@@ -608,6 +611,17 @@ export default function ProfileEditView() {
                     )}
                   </div>
                 )}
+              </Row>
+            </Section>
+
+            <Section id="avisos" title="Avisos" sectionRef={refFor('avisos')}>
+              <Row label="Mails de mis reservas"
+                hint={form.mail_bookings ? 'Cuando pedís un turno y cuando se confirma, se paga, se rechaza o se cancela.' : 'Apagado: los avisos siguen llegando dentro de la app.'}>
+                <Switch label="Mails de mis reservas" checked={form.mail_bookings} onChange={set('mail_bookings')} />
+              </Row>
+              <Row label="Recordatorio de turno" last
+                hint={form.mail_reminders ? 'Un mail 24 h antes de cada turno.' : 'Apagado: no te recordamos tus turnos por mail.'}>
+                <Switch label="Recordatorio de turno" checked={form.mail_reminders} onChange={set('mail_reminders')} />
               </Row>
             </Section>
 

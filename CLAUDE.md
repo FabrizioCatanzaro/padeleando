@@ -401,6 +401,7 @@ Rules that keep the three from drifting:
 
 - `utils/bookingPolicy.js` mirrors the API's `lib/bookingPolicy.js`; use `payConfig(club)` and `payOptions(...)` instead of reading `club.mp_connected` to decide how a player pays.
 - `BookingFormModal` lets the player pick "Pagar todo ahora", "Pagar una seña" or "Pagar en el club" (only when there is more than one), shows the cancellation rule and goes to `checkout_url` with `window.location.assign`.
+- Editar perfil › Avisos turns off the player's booking mails (`mail_bookings`) and the 24 h reminder (`mail_reminders`). The link in each mail lands on `/mails/baja` (`Mail/MailBajaView.jsx`, public).
 - `Club/ReservasConfig/` is the Reservas card of `/club/:id/editar` (confirmation, ways to pay, deposit, horizon, cancellation deadline and mail notices: daily agenda and one mail per booking), saved with the page bar. Helpers in `reservasForm.js`.
 - `ClubBookingManage` shows how each booking was paid, the balance with "Marcar el saldo como cobrado", refunds, and `awaiting_payment` as "Pagando". The player's lists show `pagoTexto(g)`, a "Pagar" link while the hold lasts and `cancelPreview(g)` before cancelling (`utils/bookings.js`).
 

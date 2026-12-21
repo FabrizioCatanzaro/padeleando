@@ -53,6 +53,7 @@ const TorneosView     = lazy(() => import('./components/Torneos/TorneosView'))
 const PadelerosView   = lazy(() => import('./components/Padeleros/PadelerosView'))
 const AyudaView      = lazy(() => import('./components/Ayuda/AyudaView'))
 const AboutView    = lazy(() => import('./components/Legal/AboutView'))
+const MailBajaView = lazy(() => import('./components/Mail/MailBajaView'))
 const ContactView  = lazy(() => import('./components/Legal/ContactView'))
 const TermsView    = lazy(() => import('./components/Legal/TermsView'))
 const PrivacyView  = lazy(() => import('./components/Legal/PrivacyView'))
@@ -176,6 +177,7 @@ export default function App() {
         <Route path="/invitations"                               element={<Navigate to="/notifications" replace />} />
         <Route path="/notifications"                             element={<PrivateRoute><Titled title="Notificaciones"><NotificationsView /></Titled></PrivateRoute>} />
         <Route path="/ayuda"                                     element={<Titled title="Ayuda"><AyudaView /></Titled>} />
+        <Route path="/mails/baja"                                element={<Titled title="Mails desactivados"><MailBajaView /></Titled>} />
         <Route path="/faq"                                       element={<Navigate to="/ayuda" replace />} />
         <Route path="/tutorial"                                  element={<Navigate to="/ayuda" replace />} />
         <Route path="/sobre-nosotros"                            element={<Titled title="Sobre nosotros"><AboutView /></Titled>} />
