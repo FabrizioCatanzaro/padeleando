@@ -153,7 +153,7 @@ function Lista() {
                     <td className={TD}>{c.tournaments}</td>
                     <td className={`${TD} text-right`}>
                       <div className="inline-flex gap-1.5">
-                        <Link to={`/club/${c.id}/editar`} className={BTN}><Pencil size={14} aria-hidden="true" />Editar</Link>
+                        <Link to={`/club/${c.id}/panel?tab=config&sec=datos`} className={BTN}><Pencil size={14} aria-hidden="true" />Editar</Link>
                         <Link to={`/club/${c.id}`} className={`${BTN} px-2.5!`} aria-label={`Ver perfil de ${c.name}`}><ExternalLink size={15} /></Link>
                         <button type="button" className={`${BTN} px-2.5! hover:text-danger`} aria-label={`Eliminar ${c.name}`} onClick={() => setDeleting(c)}><Trash2 size={15} /></button>
                       </div>

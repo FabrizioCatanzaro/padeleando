@@ -34,7 +34,7 @@ export default function ClubHero({ club, maps, status, price, canManage, canPane
                 <Link to={`/club/${club.id}/editar#portada`} aria-label="Cambiar portada" className={`${ghost} bg-photo-shade/55 px-3 py-2 text-[13px]`}>
                   <Camera size={14} /><span className="hidden sm:inline">Cambiar portada</span>
                 </Link>
-                <Link to={`/club/${club.id}/editar`} aria-label="Editar club" className={`${ghost} bg-photo-shade/55 px-3 py-2 text-[13px]`}>
+                <Link to={`/club/${club.id}/panel?tab=config&sec=datos`} aria-label="Editar club" className={`${ghost} bg-photo-shade/55 px-3 py-2 text-[13px]`}>
                   <Pencil size={14} /><span className="hidden sm:inline">Editar club</span>
                 </Link>
               </>

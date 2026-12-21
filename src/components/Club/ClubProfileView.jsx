@@ -79,7 +79,7 @@ export default function ClubProfileView() {
   ], [photoCount])
   const grid = useMemo(() => parseScheduleToGrid(club?.schedule), [club?.schedule])
   function handlePedir() {
-    if (canManage) { navigate(`/club/${id}/editar`); return }
+    if (canManage) { navigate(`/club/${id}/panel?tab=config&sec=datos`); return }
     if (!isLoggedIn) { navigate('/login'); return }
     setShowEditRequest(true)
   }

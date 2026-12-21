@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
-import { ExternalLink } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
 import { api } from '../../utils/api'
 import { useToast } from '../../context/useToast'
 import Btn from '../shared/Btn'
@@ -8,6 +7,7 @@ import ReservasConfig from '../Club/ReservasConfig/ReservasConfig'
 import { reservasForm, reservasPayload, reservasError } from '../Club/ReservasConfig/reservasForm'
 import PreciosEditor from '../Club/Precios/PreciosEditor'
 import EncargadosEditor from '../Club/Encargados/EncargadosEditor'
+import ClubDatosForm from '../Club/ClubEdit/ClubDatosForm'
 
 const SECS = [
   { id: 'reservas', label: 'Reservas' }, { id: 'precios', label: 'Precios' },
@@ -18,7 +18,7 @@ function Card({ children }) {
   return <section className="rounded-xl border border-border-mid bg-surface p-5 max-w-[880px]">{children}</section>
 }
 
-// Configuración del club en el panel: reservas, precios, encargados y el acceso a los datos
+// Configuración del club en el panel: reservas, precios, encargados y datos
 export default function Configuracion({ club, me, onChange }) {
   const [params, setParams] = useSearchParams()
   const sec = SECS.some((s) => s.id === params.get('sec')) ? params.get('sec') : 'reservas'
@@ -44,14 +44,7 @@ export default function Configuracion({ club, me, onChange }) {
         </Card>
       )}
       {sec === 'encargados' && <Card><EncargadosEditor club={club} me={me} /></Card>}
-      {sec === 'datos' && (
-        <Card>
-          <p className="m-0 text-[14px] text-content leading-relaxed">Nombre, ubicación, horarios, canchas, servicios y fotos se editan en la página del club.</p>
-          <Link to={`/club/${club.id}/editar`} className="inline-flex items-center gap-2 mt-4 min-h-10 px-4 rounded-lg bg-brand text-base text-[14px] font-bold no-underline">
-            Editar datos del club <ExternalLink size={14} aria-hidden="true" />
-          </Link>
-        </Card>
-      )}
+      {sec === 'datos' && <ClubDatosForm club={club} isAdmin={me?.role === 'admin'} onChange={onChange} />}
     </div>
   )
 }

@@ -5,6 +5,8 @@ import { useToast } from '../../../context/useToast'
 import { formatMoney } from '../../../utils/money'
 import { DIAS_SEMANA, diasTexto, horarioTexto, priceForSlots } from '../../../utils/bookingPrice'
 import { MoneyInput } from '../../Friendly/parts'
+import { courtFloorColor, courtWallColor } from '../../../utils/clubProfile'
+import CourtGlyph from '../CourtGlyph'
 import Switch from '../../shared/Switch'
 import Btn from '../../shared/Btn'
 
@@ -25,11 +27,15 @@ const canchasTexto = (ids, courts) => {
   return nombres.length > 1 ? `${nombres.slice(0, -1).join(', ')} y ${nombres[nombres.length - 1]}` : nombres[0] ?? 'Todas'
 }
 const precio = (v) => (v != null ? formatMoney(v) : '—')
+const montoTexto = (v) => (v != null ? String(Math.round(v)) : '')
+const preciosDe = (courts) => Object.fromEntries(courts.map((c) => [c.id, { price_30: montoTexto(c.price_30), price_60: montoTexto(c.price_60) }]))
+const aMonto = (v) => (v === '' ? null : Number(v))
 
-// Franjas de precio y adicional de luz; con saveRef las guarda la barra de la página
+// Precio de cada cancha, franjas y adicional de luz; con saveRef los guarda la barra de la página
 export default function PreciosEditor({ club, courts, onSaved, saveRef }) {
   const { showToast } = useToast()
   const [bands, setBands] = useState(() => (club.price_bands ?? []).map(aBorrador))
+  const [base, setBase] = useState(() => preciosDe(courts))
   const [lightFee, setLightFee] = useState(club.light_fee != null ? String(Math.round(club.light_fee)) : '')
   const [editing, setEditing] = useState(null)
   const [dirty, setDirty] = useState(false)
@@ -54,11 +60,15 @@ export default function PreciosEditor({ club, courts, onSaved, saveRef }) {
   async function save({ rethrow = false } = {}) {
     setSaving(true); setError(null)
     try {
-      const body = { bands: bands.map(aFranja), light_fee: lightFee === '' ? null : Number(lightFee) }
+      const court_prices = courts.map((c) => ({ id: c.id, price_30: aMonto(base[c.id]?.price_30 ?? ''), price_60: aMonto(base[c.id]?.price_60 ?? '') }))
+      const body = { bands: bands.map(aFranja), light_fee: lightFee === '' ? null : Number(lightFee), court_prices }
       const res = await api.clubs.pricing.save(club.id, body)
+      const nuevos = new Map((res.court_prices ?? []).map((c) => [c.id, c]))
+      const courts_list = (club.courts_list ?? []).map((c) => (nuevos.has(c.id) ? { ...c, ...nuevos.get(c.id) } : c))
       setBands(res.price_bands.map(aBorrador)); setLightFee(res.light_fee != null ? String(Math.round(res.light_fee)) : '')
+      setBase(preciosDe(courts_list.filter((c) => courts.some((x) => x.id === c.id))))
       setDirty(false); setEditing(null)
-      onSaved?.(res)
+      onSaved?.({ price_bands: res.price_bands, light_fee: res.light_fee, courts_list })
       if (!saveRef) showToast('Precios guardados')
     } catch (e) {
       setError(e.message)
@@ -68,9 +78,33 @@ export default function PreciosEditor({ club, courts, onSaved, saveRef }) {
     }
   }
 
+  const conBase = courts.map((c) => ({ ...c, price_30: aMonto(base[c.id]?.price_30 ?? ''), price_60: aMonto(base[c.id]?.price_60 ?? '') }))
+  const setPrecio = (id, k, v) => { setBase((b) => ({ ...b, [id]: { ...b[id], [k]: v } })); setDirty(true) }
+
   return (
     <div className="flex flex-col gap-6">
-      <section aria-labelledby="pr-franjas">
+      <section aria-labelledby="pr-base">
+        <h3 id="pr-base" className="m-0 font-condensed font-bold text-[14px] text-white">Precio de cada cancha</h3>
+        <p className="m-0 mt-1 text-[13px] text-secondary leading-relaxed">
+          Vale en cualquier horario sin franja. Sin precio, el turno queda a consultar. El de 60 min no tiene que ser el doble del de 30.
+        </p>
+        <ul className="list-none m-0 mt-3 p-0 flex flex-col gap-2">
+          {courts.map((c) => (
+            <li key={c.id} className="rounded-lg border border-border-mid bg-base px-3.5 py-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_150px_150px] sm:items-end">
+              <span className="flex items-center gap-2.5 min-w-0 sm:pb-2.5">
+                <CourtGlyph color={courtFloorColor(c)} wall={courtWallColor(c)} className="w-4 h-7 shrink-0" />
+                <span className="text-[14px] font-bold text-white truncate">{c.name}</span>
+              </span>
+              <div className="grid grid-cols-2 gap-2.5 sm:contents">
+                <MoneyInput id={`cp-30-${c.id}`} label="Turno de 30 min" value={base[c.id]?.price_30 ?? ''} onChange={(v) => setPrecio(c.id, 'price_30', v)} />
+                <MoneyInput id={`cp-60-${c.id}`} label="Turno de 60 min" value={base[c.id]?.price_60 ?? ''} onChange={(v) => setPrecio(c.id, 'price_60', v)} />
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section aria-labelledby="pr-franjas" className="border-t border-border-mid pt-5">
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <div className="min-w-0">
             <h3 id="pr-franjas" className="m-0 font-condensed font-bold text-[14px] text-white">Franjas</h3>
@@ -124,7 +158,7 @@ export default function PreciosEditor({ club, courts, onSaved, saveRef }) {
         </div>
       </section>
 
-      <Probador courts={courts} bands={bands.map(aFranja)} />
+      <Probador courts={conBase} bands={bands.map(aFranja)} />
 
       {(!saveRef || error) && (
         <div className="flex items-center gap-3 flex-wrap border-t border-border-mid pt-4">

@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { Plus, Pencil, Trash2, ChevronUp, ChevronDown, X, Check, EyeOff } from 'lucide-react'
 import { api } from '../../utils/api'
 import { useToast } from '../../context/useToast'
-import { formatMoney } from '../../utils/money'
 import { FLOOR_OPTIONS, WALL_OPTIONS, COURT_COLORS, courtSummary, courtFloorColor, courtWallColor, courtColorName } from '../../utils/clubProfile'
 import CourtGlyph from './CourtGlyph'
 
@@ -96,19 +95,6 @@ function CourtForm({ draft, onChange, onSubmit, onCancel, submitLabel, busy }) {
           </select>
         </div>
         <FloorColorField draft={draft} onChange={onChange} />
-        <div>
-          <label className={labelCls}>PRECIO TURNO 30 MIN</label>
-          <input className={inputCls} type="number" min="0" value={draft.price_30}
-            onChange={(e) => onChange({ ...draft, price_30: e.target.value })} placeholder="a consultar" />
-        </div>
-        <div>
-          <label className={labelCls}>PRECIO TURNO 60 MIN</label>
-          <input className={inputCls} type="number" min="0" value={draft.price_60}
-            onChange={(e) => onChange({ ...draft, price_60: e.target.value })} placeholder="a consultar" />
-          <p className="text-[10px] font-mono text-dim mt-1.5 leading-relaxed">
-            No hace falta que sea el doble del de 30 min -- se puede cargar un combo.
-          </p>
-        </div>
         <label className="flex items-center gap-2 cursor-pointer select-none mt-0.5">
           <input type="checkbox" checked={!!draft.covered}
             onChange={(e) => onChange({ ...draft, covered: e.target.checked })} />
@@ -296,9 +282,6 @@ export default function ClubCourtsManager({ clubId, onCourtsChange }) {
                 <div className="text-[11px] font-mono text-dim">
                   {[
                     ...courtSummary(court),
-                    court.price_30 != null ? `${formatMoney(court.price_30)} (30 min)` : null,
-                    court.price_60 != null ? `${formatMoney(court.price_60)} (60 min)` : null,
-                    court.price_30 == null && court.price_60 == null ? 'Precio a consultar' : null,
                     court.no_light_from ? `Sin luz desde ${court.no_light_from.slice(0, 5)} h` : null,
                   ].filter(Boolean).join(' · ')}
                 </div>
