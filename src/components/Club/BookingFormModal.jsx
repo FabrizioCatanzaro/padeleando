@@ -7,6 +7,7 @@ import { slotRange, shortDayLabel } from './scheduleGrid'
 import { computeTotalPrice } from './pricing'
 import { formatMoney } from '../../utils/money'
 import Btn from '../shared/Btn'
+import { PagasConMercadoPago } from '../shared/MercadoPagoLogo'
 
 const inputCls = 'w-full bg-surface border border-border-mid text-white px-3 py-2 rounded-sm text-sm outline-none font-sans'
 const labelCls = 'block text-[10px] font-mono tracking-widest text-muted mb-1.5'
@@ -85,9 +86,10 @@ export default function BookingFormModal({ club, courtId, courtName, date, slots
                 </p>
               )}
               {club.mp_connected && totalPrice != null && (
-                <p className="text-[11px] font-mono text-brand mb-3 leading-relaxed">
-                  Este club cobra los turnos online. Al reservar vas a pagar por Mercado Pago y el turno se confirma solo.
-                </p>
+                <div className="mb-3.5 flex flex-col items-start gap-2">
+                  <PagasConMercadoPago />
+                  <p className="m-0 text-[12.5px] text-secondary leading-relaxed">El turno se confirma solo cuando se acredita el pago.</p>
+                </div>
               )}
               <div className="flex flex-col gap-3">
                 <div>

@@ -1,7 +1,7 @@
 import { useState, useCallback } from "react";
 import { Trophy, Pencil, Trash2, Info, CalendarClock, Clock, List, Network } from "lucide-react";
 import { PairAvatar } from "../shared/PlayerAvatar";
-import { canchaTexto, AMERICANO_MIN_PAIRS, MAX_PREVIA_MATCHES, previaPendingPairs, isPreviaComplete, setWinner, visibleSetsCount, scoreFromSets, bracketNodes, courtName, courtIdDe, tournamentCourts, fmtHora, fmt } from "../../utils/helpers";
+import { canchaTexto, AMERICANO_MIN_PAIRS, MAX_PREVIA_MATCHES, previaPendingPairs, isPreviaComplete, setWinner, visibleSetsCount, scoreFromSets, bracketNodes, courtName, courtIdDe, tournamentCourts } from "../../utils/helpers";
 import MatchForm from "../Matches/MatchForm";
 import Modal from "../shared/Modal";
 import ShareStoryButton from "../Snapshot/ShareStoryButton";
@@ -9,6 +9,7 @@ import SnapshotModal from "../Snapshot/SnapshotModal";
 import BracketStory from "../Snapshot/BracketStory";
 import { ScoreRow, MatchNumber } from "../Matches/MatchCard";
 import { numeroDeCuadro } from "../../utils/matchNumbers";
+import { cuandoCruce } from "../../utils/cuando";
 import AvisoDirectas from "./AvisoDirectas";
 import LiveMatchCard from "../Live/LiveMatchCard";
 import { liveEntries } from "../../utils/live";
@@ -111,26 +112,6 @@ function countDependentResults(bracket, matchId) {
 const dos = (n) => String(n).padStart(2, '0');
 const duracionTexto = (s) => (s != null ? `${dos(Math.floor(s / 60))}:${dos(s % 60)} min` : null);
 
-// Día en que se jugó un cruce: el arranque en vivo o, si no, el día programado.
-function diaDeCruce(m) {
-  if (m.started_at) {
-    const d = new Date(m.started_at);
-    if (!Number.isNaN(d.getTime())) return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`;
-  }
-  return m.programado?.date ?? null;
-}
-
-// La fecha sólo suma cuando el cuadro se jugó en más de un día.
-function cuadroEnVariosDias(tournament) {
-  const dias = new Set(
-    [...bracketNodes(tournament.bracket), ...bracketNodes(tournament.bracket_plata)]
-      .filter((m) => m.winner_id != null)
-      .map(diaDeCruce)
-      .filter(Boolean),
-  );
-  return dias.size > 1;
-}
-
 function BracketMatchCard({
   match, phase, isOwner, standings, tournament,
   editMode, draftMatch, allPairs, onPairChange, pairLocations,
@@ -145,7 +126,6 @@ function BracketMatchCard({
   const isTBD1   = !match.pair1_name;
   const isTBD2   = !match.pair2_name;
   const isPlayed = match.winner_id !== null;
-  const diaJugado = isPlayed && cuadroEnVariosDias(tournament) ? diaDeCruce(match) : null;
   const durJugado = isPlayed ? duracionTexto(match.duration_seconds) : null;
 
   const seed1 = standings?.find(s => s.pair_id === match.pair1_id)?.seed ?? null;
@@ -212,7 +192,7 @@ function BracketMatchCard({
       isPlayed ? 'border-brand/50' :
                  'border-border-mid'
     }`}>
-      {match.programado && !isPlayed && <ProgramadoLinea tournament={tournament} programado={match.programado} />}
+      <CuandoLinea tournament={tournament} match={match} />
       {(cancha != null || anunciado || numero != null) && (
         <div className="flex items-center gap-1.5 mb-2 flex-wrap">
           {numero != null && (
@@ -255,11 +235,9 @@ function BracketMatchCard({
         />
       </div>
 
-      {(diaJugado || durJugado) && (
-        <div className="flex items-center gap-x-2 gap-y-0.5 flex-wrap mt-2 text-[11.5px] text-secondary">
-          {diaJugado && <span>{fmt(diaJugado)}</span>}
-          {diaJugado && durJugado && <span aria-hidden="true">·</span>}
-          {durJugado && <span className="inline-flex items-center gap-1"><Clock size={11} className="shrink-0" aria-hidden="true" />{durJugado}</span>}
+      {durJugado && (
+        <div className="flex items-center gap-1 mt-2 text-[11.5px] text-secondary">
+          <Clock size={11} className="shrink-0" aria-hidden="true" />{durJugado}
         </div>
       )}
 
@@ -288,12 +266,10 @@ function BracketMatchCard({
   );
 }
 
-const diaCorto = (d) => new Date(`${d}T12:00:00`).toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric', month: 'numeric' });
-
-// Día, hora y cancha de un cruce de la copa.
-function ProgramadoLinea({ tournament, programado: p }) {
-  const nombre = p.court != null ? courtName(tournament, p.court) : null;
-  const partes = [p.date && diaCorto(p.date), p.time && `${fmtHora(p.time)} h`, nombre && (/^\d+$/.test(nombre) ? `Cancha ${nombre}` : nombre)].filter(Boolean);
+// Día y hora de un cruce; la cancha programada, solo hasta que se juega.
+function CuandoLinea({ tournament, match }) {
+  const cancha = match.winner_id == null && match.programado?.court != null ? canchaTexto(tournament, match.programado.court) : null;
+  const partes = [cuandoCruce(match), cancha].filter(Boolean);
   if (partes.length === 0) return null;
   return (
     <div className="flex items-center gap-1.5 mb-2 text-[12px] text-content">
@@ -393,14 +369,14 @@ function aplicarAlScore(bracketMatch, score, updater) {
 }
 
 // ── Card de partido jugado del bracket ────────────────────────────────────────
-function BracketPlayedCard({ match, tournament, isOwner, onEdit, onClear, phase, cup, conFecha = false }) {
+function BracketPlayedCard({ match, tournament, isOwner, onEdit, onClear, phase, cup }) {
   const win1  = match.winner_id === match.pair1_id;
   const court = canchaTexto(tournament, match.court);
-  const dia   = conFecha ? diaDeCruce(match) : null;
+  const dia   = cuandoCruce(match);
   const dur   = duracionTexto(match.duration_seconds);
   const meta = [
     court != null && court !== '-' && <span key="c" className="font-semibold text-soft">{court}</span>,
-    dia && <span key="d">{fmt(dia)}</span>,
+    dia && <span key="d">{dia}</span>,
     dur && <span key="t" className="inline-flex items-center gap-1"><Clock size={12} className="shrink-0" aria-hidden="true" />{dur}</span>,
   ].filter(Boolean);
 
@@ -424,10 +400,10 @@ function BracketPlayedCard({ match, tournament, isOwner, onEdit, onClear, phase,
       <div className="flex-1 min-w-0 px-3.5 py-3">
       <div className="flex items-center gap-x-2 gap-y-1 mb-2.5 flex-wrap min-h-[22px] text-[12px] text-secondary">
         <span className="font-semibold text-brand">
-          {sentence(phase ? (PHASE_TITLE[phase] ?? phase) : 'Cuadro')}
+          {sentence(phase ? (PHASE_TITLE[phase] ?? phase) : 'Cuadro')}{meta.length > 0 && <span aria-hidden="true" className="font-normal text-secondary"> ·</span>}
         </span>
-        {meta.map((el) => (
-          <span key={el.key} className="inline-flex items-center gap-2"><span aria-hidden="true">·</span>{el}</span>
+        {meta.map((el, i) => (
+          <span key={el.key} className="inline-flex items-center gap-2">{el}{i < meta.length - 1 && <span aria-hidden="true">·</span>}</span>
         ))}
         <span className="flex-1" />
         {isOwner && (
@@ -710,7 +686,6 @@ export default function Bracket({ tournament, isOwner, onGenerateBracket, onUpda
   }));
 
   // Partidos jugados del bracket (para mostrar como cards)
-  const variosDias = cuadroEnVariosDias(tournament);
   const playedBracketMatches = [
     ...phases.flatMap(p => p.items.filter(it => it.type === "match").map(it => ({ ...it.data, phase: p.key }))),
     ...(bracket.tercer ? [{ ...bracket.tercer, phase: 'tercer' }] : []),
@@ -1054,7 +1029,7 @@ export default function Bracket({ tournament, isOwner, onGenerateBracket, onUpda
                   onCancel={() => setEditMatchId(null)}
                 />
               ) : (
-                <BracketPlayedCard key={m.id} match={m} tournament={tournament} cup={cup} isOwner={isOwner} onEdit={() => handleOpenEdit(m)} onClear={() => setClearTarget(m)} phase={m.phase} conFecha={variosDias} />
+                <BracketPlayedCard key={m.id} match={m} tournament={tournament} cup={cup} isOwner={isOwner} onEdit={() => handleOpenEdit(m)} onClear={() => setClearTarget(m)} phase={m.phase} />
               );
             })}
           </div>

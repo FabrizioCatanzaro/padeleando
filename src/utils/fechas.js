@@ -1,7 +1,8 @@
 // Liga por fechas: la temporada se divide en fechas con sus días de juego.
 import { fmtHora, courtName } from './helpers';
+import { DIAS_CORTOS, diaConMes } from './cuando';
 
-const DIAS_CORTOS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+export { diaConMes };
 
 /** ¿El torneo se juega por fechas? Liga en varios días o copa con grupos. */
 export const esTemporada = (t) => (t?.format === 'liga' && t?.liga_mode === 'temporada')
@@ -15,14 +16,6 @@ export function diaCorto(iso) {
   const d = aFecha(iso);
   if (Number.isNaN(d.getTime())) return '';
   return `${DIAS_CORTOS[d.getDay()]} ${d.getDate()}`;
-}
-
-/** '2026-11-22' → 'sáb 22/11'. */
-export function diaConMes(iso) {
-  if (!iso) return '';
-  const d = aFecha(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  return `${DIAS_CORTOS[d.getDay()]} ${d.getDate()}/${d.getMonth() + 1}`;
 }
 
 /** Días de una fecha, del primero al último (a lo sumo 7). */

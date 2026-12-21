@@ -1,93 +1,116 @@
-import { Mail, Phone, Linkedin, MessageCircle } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Bug, CircleHelp, Instagram, Mail, Megaphone, ShieldCheck } from 'lucide-react'
 import AdRail from '../shared/AdRail'
+import { WhatsAppIcon } from '../shared/ShareModal'
+import { LegalHeader } from './LegalParts'
 
-const channels = [
+const SOPORTE = 'soporte@padeleando.ar'
+const PUBLICIDAD = 'publicidad@padeleando.ar'
+const mailto = (to, asunto) => `mailto:${to}?subject=${encodeURIComponent(asunto)}`
+
+const FOCUS = 'focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2'
+
+const CANALES = [
+  { icon: Mail, nombre: 'Email', valor: SOPORTE, href: `mailto:${SOPORTE}` },
+  { icon: Instagram, nombre: 'Instagram', valor: '@padeleando.ar', href: 'https://www.instagram.com/padeleando.ar/', externo: true },
+]
+
+const MOTIVOS = [
   {
-    icon: Mail,
-    label: 'Email',
-    value: 'soporte@padeleando.ar',
-    href: 'mailto:soporte@padeleando.ar',
-    desc: 'Para consultas generales, soporte técnico o sugerencias.',
+    icon: Bug,
+    titulo: 'Algo no funciona',
+    texto: 'Contanos qué pasó, en qué página y desde qué dispositivo. Si podés, sumá una captura.',
+    accion: { label: SOPORTE, href: mailto(SOPORTE, 'Algo no funciona') },
   },
   {
-    icon: Phone,
-    label: 'WhatsApp',
-    value: '+54 9 11 2503-1107',
-    href: 'https://wa.me/5491125031107',
-    desc: 'Respuesta rápida para consultas urgentes.',
-    external: true,
+    icon: Megaphone,
+    titulo: 'Publicitar en Padeleando',
+    texto: 'Mostrá tu marca a jugadores, organizadores y clubes, en todas las páginas de la app.',
+    accion: { label: PUBLICIDAD, href: mailto(PUBLICIDAD, 'Publicidad en Padeleando') },
   },
   {
-    icon: Linkedin,
-    label: 'LinkedIn',
-    value: 'Fabrizio Catanzaro',
-    href: 'https://www.linkedin.com/in/luciano-fabrizio-catanzaro-pfahler/',
-    desc: 'Conectá profesionalmente con el desarrollador.',
-    external: true,
+    icon: ShieldCheck,
+    titulo: 'Tus datos personales',
+    texto: 'Pedí una copia de tus datos, que los corrijamos o que los borremos.',
+    accion: { label: 'Ver cómo pedirlo', to: '/privacidad#derechos' },
+  },
+  {
+    icon: CircleHelp,
+    titulo: 'Cómo usar la app',
+    texto: 'Inscripciones, formatos, cobros y planes: la respuesta puede estar en la ayuda.',
+    accion: { label: 'Ver la ayuda', to: '/ayuda' },
   },
 ]
 
+function Accion({ accion }) {
+  const cls = `text-[14px] font-semibold text-brand no-underline hover:underline break-all rounded-sm ${FOCUS}`
+  return accion.to
+    ? <Link to={accion.to} className={cls}>{accion.label}</Link>
+    : <a href={accion.href} className={cls}>{accion.label}</a>
+}
+
 export default function ContactView() {
   return (
-    <div className="bg-base text-content font-sans pb-16">
-      <div className="px-6 pt-6 pb-5 border-b border-border">
-        <p className="text-[11px] font-mono text-muted uppercase tracking-widest mb-1">Soporte</p>
-        <h1 className="font-condensed font-bold text-[30px] text-white leading-tight">
-          Contacto
-        </h1>
-        <p className="text-[12px] text-muted mt-1">
-          Estamos para ayudarte. Elegí el canal que prefieras.
-        </p>
-      </div>
+    <div className="bg-base text-content font-sans pb-16 min-h-screen">
+      <LegalHeader title="Contacto">
+        Respondemos dentro de las 48 horas hábiles. Para algo urgente, escribinos por WhatsApp.
+      </LegalHeader>
 
-      <AdRail className="xl:max-w-6xl xl:mx-auto xl:px-6">
-        <div className="max-w-2xl mx-auto px-6">
-          <div className="mt-8 space-y-4">
-            {channels.map((ch) => {
-              const Icon = ch.icon
+      <AdRail className="px-6 pt-8 xl:max-w-6xl xl:mx-auto">
+        <div className="max-w-[68ch]">
+          <div className="grid gap-3 sm:grid-cols-[1.2fr_1fr]">
+            <a
+              href="https://wa.me/5491125031107"
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`flex flex-col justify-between gap-6 rounded-xl bg-brand p-5 no-underline text-base hover:brightness-105 transition sm:row-span-2 ${FOCUS}`}
+            >
+              <WhatsAppIcon size={28} />
+              <span>
+                <span className="block font-condensed font-bold text-[20px] leading-tight">Escribinos por WhatsApp</span>
+                <span className="block mt-1 text-[15px] font-semibold opacity-80">+54 9 11 2503-1107</span>
+              </span>
+            </a>
+            {CANALES.map((c) => {
+              const Icon = c.icon
               return (
-              <a
-                key={ch.label}
-                href={ch.href}
-                target={ch.external ? '_blank' : undefined}
-                rel={ch.external ? 'noopener noreferrer' : undefined}
-                className="flex items-start gap-4 bg-surface border border-border-mid rounded-lg p-5 hover:border-border-strong transition-colors group"
-              >
-                <div className="mt-0.5 p-2 rounded-md bg-base border border-border-strong">
-                  <Icon size={16} className="text-brand" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-[11px] font-mono text-muted uppercase tracking-widest mb-0.5">{ch.label}</p>
-                  <p className="text-[14px] font-semibold text-white group-hover:text-brand transition-colors truncate">
-                    {ch.value}
-                  </p>
-                  <p className="text-[12px] text-muted mt-1">{ch.desc}</p>
-                </div>
-              </a>
+                <a
+                  key={c.nombre}
+                  href={c.href}
+                  target={c.externo ? '_blank' : undefined}
+                  rel={c.externo ? 'noopener noreferrer' : undefined}
+                  className={`flex items-center gap-3.5 rounded-xl border border-border-mid bg-surface p-4 no-underline hover:border-border-strong transition-colors group ${FOCUS}`}
+                >
+                  <Icon size={20} aria-hidden="true" className="shrink-0 text-muted group-hover:text-white transition-colors" />
+                  <span className="min-w-0">
+                    <span className="block text-[13px] text-muted">{c.nombre}</span>
+                    <span className="block text-[15px] font-semibold text-white truncate">{c.valor}</span>
+                  </span>
+                </a>
               )
             })}
           </div>
 
-          <div className="mt-10 border-t border-border pt-8">
-            <div className="flex items-start gap-3">
-              <MessageCircle size={16} className="text-muted mt-0.5 shrink-0" />
-              <div>
-                <p className="text-[13px] font-semibold text-white mb-1">Tiempo de respuesta</p>
-                <p className="text-[13px] text-muted leading-relaxed">
-                  Respondemos todas las consultas dentro de las <span className="text-content">48 horas hábiles</span>.
-                  Para soporte técnico urgente recomendamos WhatsApp.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-6 bg-surface border border-border-mid rounded-lg p-5">
-            <p className="text-[12px] text-muted leading-relaxed">
-              Si tenés conocimientos técnicos y encontraste un bug o querés proponer una funcionalidad, también podés abrir
-              un issue directamente en nuestro repositorio. Incluí capturas de pantalla y
-              pasos para reproducir el problema — eso acelera mucho la resolución.
-            </p>
-          </div>
+          <section aria-labelledby="segun-lo-que-necesites" className="mt-12">
+            <h2 id="segun-lo-que-necesites" className="m-0 font-condensed font-bold text-[20px] text-white">
+              Según lo que necesites
+            </h2>
+            <ul className="m-0 mt-4 p-0 list-none border-t border-border">
+              {MOTIVOS.map((m) => {
+                const Icon = m.icon
+                return (
+                  <li key={m.titulo} className="flex gap-4 py-5 border-b border-border">
+                    <Icon size={20} aria-hidden="true" className="shrink-0 mt-0.5 text-brand" />
+                    <div className="min-w-0">
+                      <h3 className="m-0 text-[15px] font-semibold text-white">{m.titulo}</h3>
+                      <p className="m-0 mt-1 text-[14px] text-content leading-relaxed">{m.texto}</p>
+                      <div className="mt-2"><Accion accion={m.accion} /></div>
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
         </div>
       </AdRail>
     </div>

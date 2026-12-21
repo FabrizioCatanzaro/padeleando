@@ -2,8 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, matchPath, useLocation } from 'react-router-dom';
 import { ChevronDown, ChevronUp, ChevronRight, Play, X } from 'lucide-react';
 import { api } from '../../utils/api';
-import { canchaCorta, canchaNumero, courtIdDe, localDateStr } from '../../utils/helpers';
-import { applyLiveOp } from '../../utils/live';
+import { canchaCorta, canchaNumero, canchaPorDefecto, courtIdDe, localDateStr } from '../../utils/helpers';
+import { fusionarVivos } from '../../utils/live';
+import { esReintentable } from '../../utils/liveQueue';
 import { refreshSummary } from '../../hooks/useSummary';
 import { useToast } from '../../context/useToast';
 import LiveMatchCard, { LiveClock, SetsLinea } from '../Live/LiveMatchCard';
@@ -28,7 +29,9 @@ export default function LiveDock() {
   const [abierto, setAbierto] = useState(false);
   const [sel, setSel] = useState(null);
 
-  const cargar = useCallback(() => api.me.live().then(setTorneos).catch(() => {}), []);
+  const cargar = useCallback(() => api.me.live().then((rows) => setTorneos((prev) => rows.map((t) => ({
+    ...t, live_match: fusionarVivos(prev.find((p) => p.id === t.id)?.live_match, t.live_match),
+  })))).catch(() => {}), []);
   useEffect(() => {
     cargar();
     let id = setInterval(() => { if (!document.hidden) cargar(); }, POLL_MS);
@@ -55,14 +58,21 @@ export default function LiveDock() {
 
   if (entradas.length === 0) return null;
 
-  const reemplazar = (tid, list) => setTorneos((prev) => prev.map((t) => (t.id === tid ? { ...t, live_match: list ?? [] } : t)));
+  const reemplazar = (tid, list) => setTorneos((prev) => prev.map((t) => (t.id === tid ? { ...t, live_match: fusionarVivos(t.live_match, list) } : t)));
   const fallo = (err) => { showToast?.(err.message, 'error'); cargar(); };
 
   async function onOps(entryId, ops) {
     const t = torneos.find((x) => x.live_match.some((e) => e.id === entryId));
-    if (!t) return;
-    reemplazar(t.id, t.live_match.map((e) => (e.id === entryId ? ops.reduce((acc, op) => applyLiveOp(acc, op) ?? acc, e) : e)));
-    try { reemplazar(t.id, (await api.tournaments.liveOps(t.id, entryId, ops)).live_match); } catch (err) { fallo(err); }
+    if (!t) return { error: true };
+    try {
+      const res = await api.tournaments.liveOps(t.id, entryId, ops);
+      reemplazar(t.id, res.live_match);
+      return { entry: res.entry };
+    } catch (err) {
+      if (esReintentable(err)) return { reintentar: true };
+      fallo(err);
+      return { error: true };
+    }
   }
 
   async function onCancel(entry) {
@@ -74,17 +84,18 @@ export default function LiveDock() {
   async function onFinish(entry, r) {
     const t = torneos.find((x) => x.live_match.some((e) => e.id === entry.id));
     if (!t) return;
+    const court = canchaPorDefecto(t, r.court ?? null);
     try {
       if (entry.source === 'bracket') {
         await api.tournaments.updateBracket(t.id, entry.bracketMatchId, {
-          score1: r.score1, score2: r.score2, duration_seconds: null, court: r.court,
+          score1: r.score1, score2: r.score2, duration_seconds: null, court,
           sets_format: r.sets_format, sets: r.sets, liveId: entry.id,
         }, entry.cup ?? 'oro');
       } else {
         await api.matches.create({
           tournamentId: t.id, team1: entry.team1Ids, team2: entry.team2Ids,
           score1: r.score1, score2: r.score2, playedAt: localDateStr(), duration_seconds: null,
-          sets_format: r.sets_format, sets: r.sets, court: r.court, court_id: entry.courtId ?? null,
+          sets_format: r.sets_format, sets: r.sets, court, court_id: entry.courtId ?? courtIdDe(t, court) ?? null,
           scheduledId: entry.scheduledId ?? null, liveId: entry.id,
         });
       }
@@ -97,11 +108,12 @@ export default function LiveDock() {
   async function empezarSiguiente(t) {
     const n = t.next;
     if (!n) return;
+    const court = canchaPorDefecto(t, n.court ?? null);
     try {
       const res = await api.tournaments.liveStart(t.id, {
         team1Ids: n.team1, team2Ids: n.team2,
         team1Label: unir(n.names.slice(0, 2)), team2Label: unir(n.names.slice(2)),
-        court: n.court ?? null, courtId: courtIdDe(t, n.court) ?? null, scheduledId: n.id, setsFormat: 1,
+        court, courtId: courtIdDe(t, court) ?? null, scheduledId: n.id, setsFormat: 1,
       });
       reemplazar(t.id, res.live_match);
       setSel(res.entry?.id ?? null);
@@ -135,7 +147,7 @@ export default function LiveDock() {
           })}
         </div>
       )}
-      <LiveMatchCard entry={elegida.e} tournament={elegida.t} numero={elegida.numero} canEdit grande
+      <LiveMatchCard key={elegida.e.id} entry={elegida.e} tournament={elegida.t} numero={elegida.numero} canEdit grande
         titulo={elegida.e.phase && elegida.e.phase !== 'previa' ? null : null}
         onOps={onOps} onFinish={onFinish} onCancel={onCancel} />
       {elegida.t.next && (

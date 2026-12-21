@@ -6,8 +6,9 @@ import {
 import {
   fmtHora, tournamentCourts, isDeletedAccount, getPairLabel, canchaTexto, canchaCorta, getTournamentWinners, bracketNodes,
 } from '../../utils/helpers';
-import { esTemporada, resumenTemporada } from '../../utils/fechas';
-import { formatPrice } from '../../utils/signup';
+import { esTemporada, resumenTemporada, diaConMes } from '../../utils/fechas';
+import { finalPrice, formatPrice } from '../../utils/signup';
+import { Lbl, Grande } from '../Tournament/heroParts';
 import { levelShort, FORMAT_META } from '../../utils/tournamentCard';
 import { liveEntries, setsVivo } from '../../utils/live';
 import { numeroDeVivo } from '../../utils/matchNumbers';
@@ -114,12 +115,6 @@ function ShareMenu({ isOwner, onShare, onQr, onTv, onSpectator }) {
   );
 }
 
-const Lbl = ({ children, className = '' }) => (
-  <span className={`font-sans font-semibold text-[11px] tracking-[0.09em] uppercase text-secondary ${className}`}>{children}</span>
-);
-const Grande = ({ children }) => (
-  <span className="font-condensed font-extrabold text-[30px] sm:text-[34px] leading-none text-white tracking-tight">{children}</span>
-);
 const Barra = ({ pct, tono = 'bg-green' }) => (
   <div className="h-2 rounded-full bg-surface-alt overflow-hidden" aria-hidden="true">
     <div className={`h-full rounded-full ${tono} transition-[width] duration-500`} style={{ width: `${Math.min(100, Math.max(0, pct))}%` }} />
@@ -128,24 +123,6 @@ const Barra = ({ pct, tono = 'bg-green' }) => (
 
 // La tarjeta de la derecha cambia con el estado del torneo y con quién mira.
 function TarjetaEstado({ estado, t, isOwner, signup, ctx, acc }) {
-  if (estado === 'insc' && !isOwner) {
-    const precio = formatPrice(signup?.price, signup?.unit);
-    return (
-      <>
-        <div className="flex items-baseline justify-between gap-3">
-          <Lbl>Inscripción</Lbl>
-          {signup?.availability && <span className="text-[12px] font-bold text-cyan">{CUPO[signup.availability]}</span>}
-        </div>
-        <Grande>{precio ? precio.replace(/ por .*/, '') : 'Abierta'}</Grande>
-        {precio && precio !== 'Gratis' && <span className="text-[13px] text-soft -mt-2">{precio.replace(/^\S+ /, '')}</span>}
-        {ctx.cierre && <span className="text-[13px] text-soft">Cierra el {ctx.cierre}</span>}
-        {signup?.availability !== 'full' && (
-          <Btn variant="primary" onClick={acc.onInscribirme} full className="min-h-11 !rounded-xl">Inscribirme</Btn>
-        )}
-        {signup?.online && <span className="text-[12px] text-muted text-center">Pago online · reintegro total si cancelás</span>}
-      </>
-    );
-  }
   if (estado === 'insc' || estado === 'previo') {
     const capRaw = signup?.capacity ?? null;
     // El cupo puede estar en jugadores o en parejas: se muestra en la unidad que se cuenta.
@@ -193,7 +170,7 @@ function TarjetaEstado({ estado, t, isOwner, signup, ctx, acc }) {
           <div className="flex items-center gap-3 p-3 rounded-xl bg-surface-alt border border-border-mid">
             <span className="font-condensed font-bold text-[15px] text-cyan tabular-nums shrink-0">{prox.scheduled_at ? fmtHora(prox.scheduled_at) : 'Sigue'}</span>
             <span className="text-[13px] leading-snug min-w-0">
-              <span className="text-content">{prox.court != null ? canchaTexto(t, prox.court) : 'Próximo'}</span><br />
+              <span className="text-content">{[diaConMes(prox.scheduled_date), prox.court != null && canchaTexto(t, prox.court)].filter(Boolean).join(' · ') || 'Próximo'}</span><br />
               <span className="text-secondary">{apellidos(etiquetaEquipo(t, prox.team1))} vs {apellidos(etiquetaEquipo(t, prox.team2))}</span>
             </span>
           </div>
@@ -283,7 +260,7 @@ export default function TournamentHero({
   tournament, groupId, groupName, groupIsPublic = true, owner = null,
   isOwner, playedCount,
   isPairs, signup, tvActivo = false, draft = null, miEstado = null, myIds = [], pendientes = 0, vivo = null,
-  onEditName, onShare, onQr, onTv, onSpectator, onManage, onTab, onInscribirme, onFotos,
+  onEditName, onShare, onQr, onTv, onSpectator, onManage, onTab, onFotos, inscripcion = null,
 }) {
   const t = tournament;
   const navigate = useNavigate();
@@ -300,7 +277,8 @@ export default function TournamentHero({
   const terminado = t.status === 'finished';
   const arranco = playedCount > 0 || vivos.length > 0 || !!t.bracket;
   const estado = terminado ? 'final' : vivos.length ? 'vivo' : arranco ? 'curso' : (signup?.open && !draft ? 'insc' : 'previo');
-  const estadoVisible = estado === 'previo' && !isOwner ? null : estado;
+  // Antes de empezar, la tarjeta del que mira es su inscripción; si no hay nada que mostrar, queda vacía y se oculta.
+  const verInscripcion = !isOwner && (estado === 'insc' || estado === 'previo');
 
   const temporada = esTemporada(t);
   const resumen = temporada ? resumenTemporada(t, myIds) : null;
@@ -341,7 +319,7 @@ export default function TournamentHero({
       : [
           [porParejas ? 'Parejas' : 'Jugadores', isOwner || !t.roster_hidden ? String(inscriptos) : (CUPO[signup?.availability] ?? '—')],
           ['Cierre', cierre ?? 'Sin fecha'],
-          ['Precio', formatPrice(signup?.price, signup?.unit)?.replace(' por ', ' / ') ?? '—'],
+          ['Precio', (isOwner ? formatPrice(signup?.price, signup?.unit) : finalPrice(signup))?.replace(' por ', ' / ') ?? '—'],
           ['Canchas', canchas > 0 ? String(canchas) : '—'],
         ];
 
@@ -448,11 +426,13 @@ export default function TournamentHero({
           </div>
         </div>
 
-        {estadoVisible && (
-          <aside aria-label="Estado del torneo"
-            className="w-full lg:w-[360px] xl:w-[380px] shrink-0 flex flex-col gap-3.5 p-4 sm:p-5 rounded-[20px] bg-surface/80 backdrop-blur-md border border-white/10 shadow-[0_20px_60px_rgba(0,0,0,0.35)]">
-            <TarjetaEstado estado={estadoVisible} t={t} isOwner={isOwner} signup={signup} ctx={ctx}
-              acc={{ onTab, onManage, onTv, onInscribirme, onFotos, vivo, empezar }} />
+        {(!verInscripcion || inscripcion) && (
+          <aside id={verInscripcion ? 'inscripcion' : undefined} aria-label={verInscripcion ? 'Inscripción' : 'Estado del torneo'}
+            className="empty:hidden w-full lg:w-[360px] xl:w-[380px] shrink-0 flex flex-col gap-3.5 p-4 sm:p-5 rounded-[20px] bg-surface/80 backdrop-blur-md border border-white/10 shadow-[0_20px_60px_rgba(0,0,0,0.35)]">
+            {verInscripcion ? inscripcion : (
+              <TarjetaEstado estado={estado} t={t} isOwner={isOwner} signup={signup} ctx={ctx}
+                acc={{ onTab, onManage, onTv, onFotos, vivo, empezar }} />
+            )}
           </aside>
         )}
       </div>

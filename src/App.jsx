@@ -28,13 +28,7 @@ const ProfileEditView = lazy(() => import('./components/ProfileEdit/ProfileEditV
 const ResetPassword = lazy(() => import('./components/Auth/ResetPassword'))
 const VerifyEmail   = lazy(() => import('./components/Auth/VerifyEmail'))
 const LevelQuizView = lazy(() => import('./components/Auth/LevelQuizView'))
-const AdminDashboard      = lazy(() => import('./components/Admin/AdminDashboard'))
-const AdminUsers          = lazy(() => import('./components/Admin/AdminUsers'))
-const AdminTournaments    = lazy(() => import('./components/Admin/AdminTournaments'))
-const AdminNotifications  = lazy(() => import('./components/Admin/AdminNotifications'))
-const AdminClubs          = lazy(() => import('./components/Admin/AdminClubs'))
-const AdminClubRequests   = lazy(() => import('./components/Admin/AdminClubRequests'))
-const AdminClubClaims     = lazy(() => import('./components/Admin/AdminClubClaims'))
+const AdminView           = lazy(() => import('./components/Admin/AdminView'))
 const ClubProfileView     = lazy(() => import('./components/Club/ClubProfileView'))
 const ClubEditView        = lazy(() => import('./components/Club/ClubEdit/ClubEditView'))
 const GroupEditView       = lazy(() => import('./components/Group/GroupEditView'))
@@ -44,7 +38,6 @@ const MainView     = lazy(() => import('./components/Main/Main'))
 const ReadonlyView = lazy(() => import('./components/ReadonlyView/ReadonlyView'))
 const InviteAccept        = lazy(() => import('./components/Invitations/InviteAccept'))
 const NotificationsView   = lazy(() => import('./components/Notifications/NotificationsView'))
-const TutorialView        = lazy(() => import('./components/Tutorial/TutorialView'))
 const SubscriptionSuccess = lazy(() => import('./components/Subscription/SubscriptionSuccess'))
 const SubscriptionFailure = lazy(() => import('./components/Subscription/SubscriptionFailure'))
 const SubscriptionPending = lazy(() => import('./components/Subscription/SubscriptionPending'))
@@ -57,7 +50,7 @@ const FriendlyInvite  = lazy(() => import('./components/Friendly/FriendlyInvite'
 const FriendlyEdit    = lazy(() => import('./components/Friendly/FriendlyEdit'))
 const TorneosView     = lazy(() => import('./components/Torneos/TorneosView'))
 const PadelerosView   = lazy(() => import('./components/Padeleros/PadelerosView'))
-const FAQView      = lazy(() => import('./components/Legal/FAQView'))
+const AyudaView      = lazy(() => import('./components/Ayuda/AyudaView'))
 const AboutView    = lazy(() => import('./components/Legal/AboutView'))
 const ContactView  = lazy(() => import('./components/Legal/ContactView'))
 const TermsView    = lazy(() => import('./components/Legal/TermsView'))
@@ -159,6 +152,7 @@ export default function App() {
         <Route path="/torneos/calendario"                        element={<Titled title="Calendario de torneos"><TorneosView tab="calendario" /></Titled>} />
         <Route path="/torneos/mios"                              element={<PrivateRoute><Titled title="Mis torneos"><TorneosView tab="mios" /></Titled></PrivateRoute>} />
         <Route path="/torneos/organizar"                         element={<PrivateRoute><Titled title="Organizar"><TorneosView tab="organizar" /></Titled></PrivateRoute>} />
+        <Route path="/torneos/cobros"                            element={<PrivateRoute><Titled title="Cobros"><TorneosView tab="cobros" /></Titled></PrivateRoute>} />
         <Route path="/padeleros"                                 element={<Navigate to="/padeleros/jugadores" replace />} />
         <Route path="/padeleros/jugadores"                       element={<Titled title="Jugadores"><PadelerosView tab="jugadores" /></Titled>} />
         <Route path="/padeleros/organizadores"                   element={<Titled title="Organizadores"><PadelerosView tab="organizadores" /></Titled>} />
@@ -179,19 +173,20 @@ export default function App() {
         <Route path="/invitacion/:token"                         element={<Titled title="Invitación"><InviteAccept /></Titled>} />
         <Route path="/invitations"                               element={<Navigate to="/notifications" replace />} />
         <Route path="/notifications"                             element={<PrivateRoute><Titled title="Notificaciones"><NotificationsView /></Titled></PrivateRoute>} />
-        <Route path="/tutorial"                                  element={<Titled title="Tutorial"><TutorialView /></Titled>} />
-        <Route path="/faq"                                       element={<Titled title="Preguntas frecuentes"><FAQView /></Titled>} />
+        <Route path="/ayuda"                                     element={<Titled title="Ayuda"><AyudaView /></Titled>} />
+        <Route path="/faq"                                       element={<Navigate to="/ayuda" replace />} />
+        <Route path="/tutorial"                                  element={<Navigate to="/ayuda" replace />} />
         <Route path="/sobre-nosotros"                            element={<Titled title="Sobre nosotros"><AboutView /></Titled>} />
         <Route path="/contacto"                                  element={<Titled title="Contacto"><ContactView /></Titled>} />
         <Route path="/terminos"                                  element={<Titled title="Términos y condiciones"><TermsView /></Titled>} />
         <Route path="/privacidad"                                element={<Titled title="Política de privacidad"><PrivacyView /></Titled>} />
-        <Route path="/admin"                                     element={<AdminRoute><Titled title="Panel de administración"><AdminDashboard /></Titled></AdminRoute>} />
-        <Route path="/admin/users"                               element={<AdminRoute><Titled title="Usuarios · Admin"><AdminUsers /></Titled></AdminRoute>} />
-        <Route path="/admin/tournaments"                         element={<AdminRoute><Titled title="Torneos · Admin"><AdminTournaments /></Titled></AdminRoute>} />
-        <Route path="/admin/notifications"                       element={<AdminRoute><Titled title="Notificaciones · Admin"><AdminNotifications /></Titled></AdminRoute>} />
-        <Route path="/admin/clubs"                               element={<AdminRoute><Titled title="Clubes · Admin"><AdminClubs /></Titled></AdminRoute>} />
-        <Route path="/admin/clubs/requests"                      element={<AdminRoute><Titled title="Solicitudes de clubes · Admin"><AdminClubRequests /></Titled></AdminRoute>} />
-        <Route path="/admin/clubs/claims"                        element={<AdminRoute><Titled title="Reclamos de clubes · Admin"><AdminClubClaims /></Titled></AdminRoute>} />
+        <Route path="/admin"                                     element={<AdminRoute><Titled title="Administración"><AdminView tab="resumen" /></Titled></AdminRoute>} />
+        <Route path="/admin/users"                               element={<AdminRoute><Titled title="Usuarios · Admin"><AdminView tab="usuarios" /></Titled></AdminRoute>} />
+        <Route path="/admin/tournaments"                         element={<AdminRoute><Titled title="Torneos · Admin"><AdminView tab="torneos" /></Titled></AdminRoute>} />
+        <Route path="/admin/notifications"                       element={<AdminRoute><Titled title="Notificaciones · Admin"><AdminView tab="notificaciones" /></Titled></AdminRoute>} />
+        <Route path="/admin/clubs"                               element={<AdminRoute><Titled title="Clubes · Admin"><AdminView tab="clubes" section="lista" /></Titled></AdminRoute>} />
+        <Route path="/admin/clubs/requests"                      element={<AdminRoute><Titled title="Solicitudes de clubes · Admin"><AdminView tab="clubes" section="solicitudes" /></Titled></AdminRoute>} />
+        <Route path="/admin/clubs/claims"                        element={<AdminRoute><Titled title="Reclamos de clubes · Admin"><AdminView tab="clubes" section="reclamos" /></Titled></AdminRoute>} />
         <Route path="/subscription/success"                      element={<PrivateRoute><Titled title="Suscripción"><SubscriptionSuccess /></Titled></PrivateRoute>} />
         <Route path="/subscription/failure"                      element={<PrivateRoute><Titled title="Suscripción"><SubscriptionFailure /></Titled></PrivateRoute>} />
         <Route path="/subscription/pending"                      element={<PrivateRoute><Titled title="Suscripción"><SubscriptionPending /></Titled></PrivateRoute>} />

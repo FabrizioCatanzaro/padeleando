@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { BadgeCheck, Camera, ChevronLeft, Info, Lock, Plus, Trash2 } from 'lucide-react'
 import { api } from '../../utils/api'
 import { useAuth } from '../../context/useAuth'
@@ -223,6 +223,13 @@ export default function ProfileEditView() {
   }, [dirty])
 
   const [active, refFor] = useActiveSection(SECTION_IDS, Boolean(form))
+
+  const { hash } = useLocation()
+  const formListo = Boolean(form)
+  useEffect(() => {
+    const id = hash.slice(1)
+    if (formListo && SECTION_IDS.includes(id)) document.getElementById(id)?.scrollIntoView({ block: 'start' })
+  }, [formListo, hash])
 
   const usernameLocked = Boolean(profile?.username_next_change_at && new Date(profile.username_next_change_at) > new Date())
   const usernameChanged = Boolean(form && initial && form.username !== initial.username)

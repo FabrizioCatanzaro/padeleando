@@ -6,6 +6,7 @@ import { AuthContext } from "../../context/useAuth";
 import { useDocumentTitle } from "../../hooks/useDocumentTitle";
 import { useTournamentAlerts } from "../../hooks/useTournamentAlerts";
 import { useAlerts } from "../../context/useAlerts";
+import { useToast } from "../../context/useToast";
 import { playTone, TONES } from "../../utils/sound";
 import { TournamentHeaderSkeleton, TabsSkeleton, CardSkeleton } from "../shared/Skeleton";
 import LazyNotFound from "../NotFound/LazyNotFound";
@@ -42,6 +43,7 @@ export default function ReadonlyView() {
   soundRef.current = soundOn;
 
   const { pushAlert } = useAlerts();
+  const { showToast } = useToast();
   const trackAlerts = useTournamentAlerts(user?.username, {
     onAlert: (list) => { list.forEach(pushAlert); handleAlerts(list); },
   });
@@ -116,7 +118,7 @@ export default function ReadonlyView() {
     try {
       const result = await api.joinRequests.send(tournament.id, playerId);
       setJoinStatus((s) => ({ ...s, is_player: false, request: result }));
-    } catch { /* el cartel se queda como estaba */ }
+    } catch (e) { showToast(e.message, 'error'); }
     finally { setJoinBusy(false); }
   }
 

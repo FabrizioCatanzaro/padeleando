@@ -3,6 +3,7 @@ import { Search, Loader2, Building2, UserRound, Trophy, X, History } from 'lucid
 import ClubTile from '../shared/ClubTile';
 import PlayerAvatar from '../shared/PlayerAvatar';
 import { fmt } from '../../utils/helpers';
+import { useTournamentPath } from '../../hooks/useTournamentPath';
 import { getRecentSearches, addRecentSearch, removeRecentSearch, clearRecentSearches } from '../../utils/recentSearches';
 
 const GROUPS = [
@@ -24,16 +25,17 @@ function label(key, item) {
   };
 }
 
-const href = (key, item) =>
+const href = (key, item, pathFor) =>
   key === 'users'  ? `/u/${item.username}`
   : key === 'groups' ? `/cat/${item.id}`
   : key === 'clubs'  ? `/club/${item.id}`
-  : `/view/${item.id}`;
+  : pathFor(item);
 
 // Buscador como paleta: el input permanente se comía el primer pantallazo del
 // usuario con sesión, que casi siempre viene a sus categorías y no a buscar.
 export default function SearchPalette({ open, onClose, search, onNavigate }) {
   const { q, setQ, live, liveCount, searching, commit } = search;
+  const pathFor = useTournamentPath();
   const inputRef = useRef(null);
   const listRef  = useRef(null);
   const [selRaw, setSel] = useState(0);
@@ -70,7 +72,7 @@ export default function SearchPalette({ open, onClose, search, onNavigate }) {
     if (!row) return;
     addRecentSearch(q);
     if (row.key === 'all') { commit(); onClose(); return; }
-    onNavigate(href(row.key, row.item));
+    onNavigate(href(row.key, row.item, pathFor));
     onClose();
   }
 

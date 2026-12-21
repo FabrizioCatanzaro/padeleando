@@ -1,6 +1,6 @@
 import { copaMinPairs } from './copa';
 import { FileText, CalendarClock, CircleCheckBig } from 'lucide-react';
-import { textoCancha, cortaCancha, numeroCancha } from './cancha';
+import { textoCancha, cortaCancha, numeroCancha, canchaUnica } from './cancha';
 
 export const uid = () => Math.random().toString(36).slice(2, 9);
 
@@ -471,6 +471,11 @@ export function tournamentCourts(tournament) {
   return Number(tournament.number_of_courts ?? (tournament.club_id ? 0 : 1));
 }
 
+/** Cancha del partido o, si el torneo tiene una sola, esa. */
+export function canchaPorDefecto(tournament, court) {
+  return canchaUnica(court, tournamentCourts(tournament));
+}
+
 /** Canchas activas del club con nombre: [{ id, name }]. Vacío si el club no las cargó. */
 export function canchasConNombre(tournament) {
   return Array.isArray(tournament?.club_court_list) ? tournament.club_court_list : [];
@@ -830,17 +835,16 @@ export function fechaLarga(d) {
 }
 
 /**
- * Agrupa partidos por día manteniendo el orden en que llegan.
+ * Agrupa partidos por día, del último al primero: el programado o, si no, el jugado.
  * @returns {{ key: string, label: string, items: object[] }[]}
  */
 export function groupMatchesByDate(matches = []) {
-  const groups = [];
+  const groups = new Map();
   for (const m of matches) {
-    const raw = m.date || m.createdAt || m.created_at || null;
-    const label = fechaLarga(raw);
-    const last = groups[groups.length - 1];
-    if (last && last.label === label) last.items.push(m);
-    else groups.push({ key: `${label}-${groups.length}`, label, items: [m] });
+    const raw = m.scheduled_date || m.date || m.createdAt || m.created_at || null;
+    const key = raw ? String(raw).slice(0, 10) : '';
+    if (!groups.has(key)) groups.set(key, { key, label: fechaLarga(raw), items: [] });
+    groups.get(key).items.push(m);
   }
-  return groups;
+  return [...groups.values()].sort((a, b) => b.key.localeCompare(a.key));
 }

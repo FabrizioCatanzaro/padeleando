@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { X, Check, ChevronDown, Loader2, UserRound, Trophy, Layers, Building2 } from 'lucide-react';
 import { api } from '../../utils/api';
 import { useAuth } from '../../context/useAuth';
+import { PagasConMercadoPago } from './MercadoPagoLogo';
 import {
   PLAN_INFO, PLAN_ORDER, PLAN_COMPARISON, COMPARISON_PLANS, ANNUAL_MONTHS,
   planPrice, isPurchasable, userPlan, CLUB_MIN_PRICE,
@@ -193,6 +194,7 @@ export default function PremiumModal({ onClose, reason, focus }) {
             ))}
           </div>
           {error && <p className="text-center text-xs text-danger mt-4">{error}</p>}
+          <div className="mt-5 flex justify-center"><PagasConMercadoPago /></div>
 
           <div className="mt-5 border border-border-strong rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
             <span className="font-condensed font-bold text-white">{PLAN_INFO.free.name}</span>

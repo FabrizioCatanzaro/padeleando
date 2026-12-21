@@ -11,7 +11,9 @@ import { formatPrice } from '../../utils/signup';
 import { levelLabel, checkRegistrationLevel } from '../../utils/category';
 import PlayerAvatar from '../shared/PlayerAvatar';
 import Btn from '../shared/Btn';
-import { fmtCierre, montoOnline, pesos } from './format';
+import { PagasConMercadoPago } from '../shared/MercadoPagoLogo';
+import PaymentOptions from './PaymentOptions';
+import { fmtCierre, montoOnline, opcionesDePago, pesos } from './format';
 
 const OPTION = 'w-full text-left rounded-xl p-4 flex gap-3.5 items-start cursor-pointer font-sans transition-colors';
 const INPUT  = 'h-12 w-full box-border bg-surface border border-border-strong rounded-lg px-3.5 text-white font-sans text-[15px] outline-none focus:border-brand';
@@ -38,6 +40,7 @@ export default function RegistrationFlow({ tournament, groupName = null, signup,
   const [error, setError]     = useState(null);
   const [acepto, setAcepto]   = useState(false);
   const [verReglamento, setVerReglamento] = useState(false);
+  const [pagoElegido, setPagoElegido] = useState(null);
 
   // Búsqueda del compañero: espera 250 ms después de la última tecla.
   useEffect(() => {
@@ -65,7 +68,17 @@ export default function RegistrationFlow({ tournament, groupName = null, signup,
   const check = signup.level ? checkRegistrationLevel(categorias, signup.level, { solo: kind === 'solo' }) : { issues: [] };
   const precio = formatPrice(signup.price, signup.price_unit ?? signup.unit);
   const online = montoOnline(signup, kind);
+  const opciones = opcionesDePago(online);
+  const pago = opciones.some((o) => o.id === pagoElegido) ? pagoElegido : opciones[0]?.id ?? null;
+  const porApp = pago === 'full' || pago === 'deposit';
   const cierre = fmtCierre(signup.closes_at);
+  const condicionesPago = {
+    full: 'Pagás al enviar. El organizador aprueba cada inscripción; si la rechaza, o si cancelás antes del cierre, te devolvemos todo.',
+    deposit: signup.deposit_refundable === false
+      ? 'Pagás la seña al enviar. El organizador aprueba cada inscripción; si la rechaza, te devolvemos la seña. Si cancelás vos, la seña no se devuelve.'
+      : 'Pagás la seña al enviar. El organizador aprueba cada inscripción; si la rechaza, o si cancelás antes del cierre, te devolvemos la seña.',
+    club: 'No pagás nada por la app. Tu lugar no está confirmado hasta que el organizador te sume.',
+  }[pago];
 
   function siguiente() {
     setError(null);
@@ -83,6 +96,7 @@ export default function RegistrationFlow({ tournament, groupName = null, signup,
       const reg = await api.registrations.create({
         tournamentId: tournament.id,
         kind,
+        ...(pago ? { pay: pago } : {}),
         ...(signup.rules ? { accept_rules: acepto } : {}),
         ...(temporada && !sinDisponibilidad(disp) ? { availability: disp } : {}),
         ...(temporada && kind === 'pair' && !sinDisponibilidad(dispCompa) ? { partner_availability: dispCompa } : {}),
@@ -287,7 +301,7 @@ export default function RegistrationFlow({ tournament, groupName = null, signup,
                   ...(temporada ? [['Tus horarios', resumenDisponibilidad(disp) || 'Sin cargar']] : []),
                   ...(temporada && kind === 'pair' ? [[`Horarios de ${nombreCompa}`, resumenDisponibilidad(dispCompa) || 'Sin cargar']] : []),
                   ...(online
-                    ? [['Pagás ahora', `${pesos(online.total)}${online.fee ? ` (incluye ${pesos(online.fee)} de cargo de servicio)` : ''}`]]
+                    ? (opciones.length > 1 ? [] : [['Pagás ahora', pesos(online.total)]])
                     : precio ? [['A pagar', `${precio}`]] : []),
                 ].map(([k, v], i, arr) => (
                   <div key={k} className={`flex justify-between gap-3 py-3 ${i < arr.length - 1 ? 'border-b border-border' : ''}`}>
@@ -302,10 +316,12 @@ export default function RegistrationFlow({ tournament, groupName = null, signup,
                   <span>{check.issues.join('. ')}. Podés enviarla igual: el organizador decide.</span>
                 </div>
               )}
+              {opciones.length > 1 && <PaymentOptions opciones={opciones} value={pago} onChange={setPagoElegido} />}
               <div className="bg-surface-alt rounded-xl p-3.5 flex flex-col gap-2.5">
+                {porApp && <PagasConMercadoPago />}
                 <p className="m-0 text-[13px] text-content leading-relaxed">
                   {online
-                    ? 'Pagás con Mercado Pago al enviar. El organizador aprueba cada inscripción; si la rechaza, o si cancelás antes del cierre, te devolvemos todo.'
+                    ? condicionesPago
                     : 'El organizador aprueba cada inscripción. Te avisamos cuando decida.'}
                   {!online && precio ? ' El pago se coordina con el organizador.' : ''}
                   {cierre ? ` Podés cancelar hasta el ${cierre}.` : ''}
@@ -340,7 +356,7 @@ export default function RegistrationFlow({ tournament, groupName = null, signup,
               {paso === 'disp' && sinDisponibilidad(disp) && sinDisponibilidad(dispCompa) ? 'SEGUIR SIN CARGAR' : 'SIGUIENTE'}
             </Btn>
           ) : (
-            <Btn variant="primary" size="lg" full onClick={enviar} loading={sending} disabled={sinCategoria || (!!signup.rules && !acepto)}>{online ? 'PAGAR CON MERCADO PAGO' : 'ENVIAR INSCRIPCIÓN'}</Btn>
+            <Btn variant="primary" size="lg" full onClick={enviar} loading={sending} disabled={sinCategoria || (!!signup.rules && !acepto)}>{pago === 'deposit' ? 'PAGAR LA SEÑA' : pago === 'full' ? 'PAGAR CON MERCADO PAGO' : pago === 'club' ? 'QUEDAR EN ESPERA' : 'ENVIAR INSCRIPCIÓN'}</Btn>
           )}
         </footer>
       </div>

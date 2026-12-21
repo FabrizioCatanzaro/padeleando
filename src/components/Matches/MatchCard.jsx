@@ -1,6 +1,7 @@
 import { Clock, Pencil, Trash2 } from "lucide-react";
-import { fmt, getPairLabel, canchaTexto, setWinner, visibleSetsCount } from "../../utils/helpers";
+import { getPairLabel, canchaTexto, setWinner, visibleSetsCount } from "../../utils/helpers";
 import { numeroDeMatch } from "../../utils/matchNumbers";
+import { cuandoPartido } from "../../utils/cuando";
 
 // "Ana & Beto" va en dos líneas, un jugador por línea, para que nunca se corte con "…".
 export function TeamName({ label }) {
@@ -67,8 +68,8 @@ export function MatchNumber({ numero, walkover = false, tono = 'jugado', classNa
 
 const iconBtn = "inline-flex items-center justify-center w-[30px] h-[30px] rounded-lg border border-border-strong bg-transparent cursor-pointer transition-colors";
 
-export default function MatchCard({ match, tournament, isOwner, onEdit, onDelete, hideDate = false, numero, fase = null }) {
-  const { team1, team2, score1, score2, date, createdAt, sets = [], sets_format } = match;
+export default function MatchCard({ match, tournament, isOwner, onEdit, onDelete, numero, fase = null }) {
+  const { team1, team2, score1, score2, sets = [], sets_format } = match;
   const { players, pairs, mode } = tournament;
   const num = numero !== undefined ? numero : numeroDeMatch(tournament, match.id);
 
@@ -86,6 +87,7 @@ export default function MatchCard({ match, tournament, isOwner, onEdit, onDelete
     : [{ v1: displayS1, v2: displayS2, w1: win1, w2: !win1 }];
 
   const cancha = canchaTexto(tournament, match.court);
+  const cuando = cuandoPartido(match);
   const dur = match.duration_seconds != null
     ? `${String(Math.floor(match.duration_seconds / 60)).padStart(2, '0')}:${String(match.duration_seconds % 60).padStart(2, '0')} min`
     : null;
@@ -103,7 +105,7 @@ export default function MatchCard({ match, tournament, isOwner, onEdit, onDelete
   const meta = [
     fase && <span key="f" className="font-semibold text-brand">{fase}</span>,
     cancha != null && <span key="c" className="font-semibold text-soft">{cancha}</span>,
-    !hideDate && <span key="d">{fmt(date || createdAt)}</span>,
+    cuando && <span key="d">{cuando}</span>,
     dur && <span key="t" className="inline-flex items-center gap-1"><Clock size={12} className="shrink-0" />{dur}</span>,
   ].filter(Boolean);
 
@@ -114,7 +116,7 @@ export default function MatchCard({ match, tournament, isOwner, onEdit, onDelete
         {(meta.length > 0 || isOwner) && (
           <div className="flex items-center gap-x-2 gap-y-1 flex-wrap text-[12px] text-secondary min-h-[22px]">
             {meta.map((el, i) => (
-              <span key={el.key} className="inline-flex items-center gap-2">{i > 0 && <span aria-hidden="true">·</span>}{el}</span>
+              <span key={el.key} className="inline-flex items-center gap-2">{el}{i < meta.length - 1 && <span aria-hidden="true">·</span>}</span>
             ))}
             <span className="flex-1" />
             {isOwner && (

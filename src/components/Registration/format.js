@@ -26,9 +26,9 @@ export function cupoTexto(signup) {
 
 /** Etiqueta de disponibilidad para el jugador: sin números (Fabri 2026-11-09). */
 export const DISPONIBILIDAD = {
-  open: { label: 'HAY CUPOS',      color: 'text-green border-green/40 bg-green/10' },
-  few:  { label: 'ÚLTIMOS CUPOS',  color: 'text-amber-300 border-amber-500/45 bg-amber-500/15' },
-  full: { label: 'CUPO COMPLETO',  color: 'text-cyan border-cyan/40 bg-cyan/10' },
+  open: { label: 'HAY CUPOS',     texto: 'Hay cupos',     color: 'text-green border-green/40 bg-green/10' },
+  few:  { label: 'ÚLTIMOS CUPOS', texto: 'Últimos cupos', color: 'text-amber-300 border-amber-500/45 bg-amber-500/15' },
+  full: { label: 'CUPO COMPLETO', texto: 'Cupo completo', color: 'text-cyan border-cyan/40 bg-cyan/10' },
 };
 
 /** $21.200 */
@@ -36,6 +36,26 @@ export const pesos = (n) => `$${Math.round(Number(n)).toLocaleString('es-AR')}`;
 
 /** Lo que paga online cada tipo de inscripción, o null si el torneo no cobra por la app. */
 export const montoOnline = (signup, kind) => (signup?.online ? signup.online_quote?.[kind] ?? null : null);
+
+/** Formas de pago que ofrece el torneo para esta inscripción. La primera queda elegida. */
+export function opcionesDePago(quote) {
+  if (!quote) return [];
+  return [
+    quote.deposit && { id: 'deposit', titulo: 'Pagar la seña', monto: quote.deposit.total, detalle: `Los ${pesos(quote.deposit.balance)} que faltan los pagás en el club.` },
+    { id: 'full', titulo: 'Pagar todo ahora', monto: quote.total, detalle: 'No te queda nada por pagar.' },
+    quote.club != null && { id: 'club', titulo: 'Pagar en el club', monto: quote.club, detalle: 'Quedás en lista de espera. El organizador te suma cuando recibe el pago.' },
+  ].filter(Boolean);
+}
+
+/** ¿La seña queda para el organizador si cancela el jugador? Espejo de keepsDeposit en la API. */
+export const pierdeSena = (r) =>
+  r.payment_status === 'approved' && Number(r.balance_amount) > 0 && r.deposit_refundable === false && r.status !== 'waitlist';
+
+/** Lo que se paga en el club: el saldo de la seña o el precio entero. null si no hay nada por fuera de la app. */
+export function montoClub(r) {
+  if (r.pay_at_club) return Number(r.price_amount);
+  return r.payment_status === 'approved' && Number(r.balance_amount) > 0 ? Number(r.balance_amount) : null;
+}
 
 /** hh:mm de la reserva de pago. */
 export function fmtHoraLimite(iso) {

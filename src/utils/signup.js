@@ -37,6 +37,17 @@ export function resolveSignup(tournament, group, ownerProfile = null) {
   };
 }
 
+// Precio final que paga el jugador: con cobro por la app, el total que calcula la API.
+export function finalPrice(signup) {
+  return formatPrice(unitQuote(signup)?.total ?? signup?.price, signup?.price_unit ?? signup?.unit);
+}
+
+// Lo que se paga por la app en la unidad del precio: { total, deposit?: { total, balance }, club? }.
+export function unitQuote(signup) {
+  const unit = signup?.price_unit ?? signup?.unit;
+  return signup?.online ? signup.online_quote?.[unit === 'pair' ? 'pair' : 'solo'] ?? null : null;
+}
+
 export function formatPrice(price, unit) {
   if (price == null) return null;
   if (price === 0) return 'Gratis';

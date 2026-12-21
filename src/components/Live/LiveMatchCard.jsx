@@ -4,7 +4,9 @@ import { TeamName, MatchNumber } from '../Matches/MatchCard';
 import Modal from '../shared/Modal';
 import { canchaTexto } from '../../utils/helpers';
 import { numeroDeVivo } from '../../utils/matchNumbers';
-import { elapsedSeconds, fmtReloj, liveResult, puedeSiguienteSet, setsVivo, setWinner } from '../../utils/live';
+import { cuandoVivo } from '../../utils/cuando';
+import { MAX_GAMES, elapsedSeconds, fmtReloj, liveResult, puedeSiguienteSet, setsVivo, setWinner } from '../../utils/live';
+import useLiveQueue from '../../hooks/useLiveQueue';
 
 export function LiveClock({ entry, className = '' }) {
   const corre = entry?.startedAt != null && entry.pausedAt == null;
@@ -46,7 +48,7 @@ export function SetsLinea({ entry, className = '' }) {
 
 const stepBase = 'inline-flex items-center justify-center rounded-xl border cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed';
 
-function Fila({ label, team, entry, canEdit, grande, onGame }) {
+function Fila({ label, team, entry, canEdit, grande, inerte, onGame }) {
   const sets = entry.sets?.length ? entry.sets : [{ s1: 0, s2: 0 }];
   const k = team === 1 ? 's1' : 's2';
   const previos = sets.slice(0, -1);
@@ -61,14 +63,14 @@ function Fila({ label, team, entry, canEdit, grande, onGame }) {
         <span key={i} className={`font-condensed text-[16px] w-7 shrink-0 text-center tabular-nums ${setWinner(s) === team ? 'font-extrabold text-white' : 'font-bold text-secondary'}`}>{s[k]}</span>
       ))}
       {canEdit && (
-        <button type="button" onClick={() => onGame(team, -1)} disabled={actual === 0}
+        <button type="button" onClick={() => onGame(team, -1)} disabled={inerte || actual === 0}
           aria-label={`Restar un game a ${label}`} className={`${stepBase} ${tam} border-border-strong bg-surface-alt text-content hover:text-white`}>
           <Minus size={18} strokeWidth={2.6} />
         </button>
       )}
       <span className={`text-center font-condensed font-extrabold tabular-nums text-white ${grande ? 'w-12 text-[34px]' : 'w-9 text-[24px]'}`}>{actual}</span>
       {canEdit && (
-        <button type="button" onClick={() => onGame(team, 1)}
+        <button type="button" onClick={() => onGame(team, 1)} disabled={inerte || actual >= MAX_GAMES}
           aria-label={`Sumar un game a ${label}`} className={`${stepBase} ${tam} border-brand/45 bg-brand/10 text-brand hover:bg-brand/20`}>
           <Plus size={18} strokeWidth={2.6} />
         </button>
@@ -92,20 +94,44 @@ function Cabecera({ entry, canEdit, grande }) {
   );
 }
 
+// Formato del partido: se elige en el primer set; después, volver a 1 set borraría games.
+function Formato({ entry, inerte, onFormat }) {
+  return (
+    <div role="group" aria-label="Formato del partido" className="flex gap-2">
+      {[1, 3].map((n) => {
+        const on = (entry.setsFormat === 3 ? 3 : 1) === n;
+        return (
+          <button key={n} type="button" aria-pressed={on} disabled={inerte} onClick={() => { if (!on) onFormat(n); }}
+            className={`min-h-[40px] px-3.5 rounded-xl border text-[13px] font-semibold cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${on ? 'border-brand/45 bg-brand/10 text-brand' : 'border-border-strong bg-transparent text-soft hover:text-white'}`}>
+            {n === 1 ? '1 set' : '3 sets'}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 // Partido en juego: marcador por set, reloj con pausa y, para quien gestiona, los controles.
-export default function LiveMatchCard({ entry, tournament, canEdit, onOps, onFinish, onCancel, titulo = null, grande = false, numero }) {
+export default function LiveMatchCard({ entry: confirmada, tournament, canEdit, onOps, onFinish, onCancel, titulo = null, grande = false, numero }) {
   const [guardando, setGuardando] = useState(false);
   const [confirmar, setConfirmar] = useState(false);
+  const { vista: entry, sinRed, agregar, vaciar, descartar } = useLiveQueue(confirmada, onOps);
   const cancha = canchaTexto(tournament, entry.court);
+  const cuando = cuandoVivo(tournament, entry);
+  const datos = [
+    titulo && <span key="f" className="font-semibold text-brand">{titulo}</span>,
+    cancha != null && <span key="c" className="font-semibold text-soft">{cancha}</span>,
+    cuando && <span key="d" className="font-semibold text-soft">{cuando}</span>,
+    entry.setsFormat === 3 && <span key="s">Set {entry.sets?.length ?? 1} de 3</span>,
+  ].filter(Boolean);
   const resultado = liveResult(entry);
   const pausado = entry.pausedAt != null;
   const arranco = entry.startedAt != null;
-  const ops = (o) => onOps?.(entry.id, Array.isArray(o) ? o : [o]);
 
   async function terminar() {
     if (!resultado || guardando) return;
     setGuardando(true);
-    try { await onFinish?.(entry, resultado); } finally { setGuardando(false); }
+    try { if (await vaciar()) await onFinish?.(entry, resultado); } finally { setGuardando(false); }
   }
 
   return (
@@ -113,34 +139,39 @@ export default function LiveMatchCard({ entry, tournament, canEdit, onOps, onFin
       <MatchNumber numero={numero !== undefined ? numero : numeroDeVivo(tournament, entry.id)} tono="vivo" />
       <div className="flex-1 min-w-0 px-3.5 py-3 flex flex-col gap-2.5">
         <div className="flex items-center gap-x-2 gap-y-1 flex-wrap text-[12px] text-secondary min-h-[22px]">
-          {titulo && <span className="font-semibold text-brand">{titulo}</span>}
-          {titulo && cancha != null && <span aria-hidden="true">·</span>}
-          {cancha != null && <span className="font-semibold text-soft">{cancha}</span>}
-          {entry.setsFormat === 3 && <span>· Set {entry.sets?.length ?? 1} de 3</span>}
+          {datos.map((el, i) => (
+            <span key={el.key} className="inline-flex items-center gap-2">{el}{i < datos.length - 1 && <span aria-hidden="true">·</span>}</span>
+          ))}
           <span className="flex-1" />
           <LiveBadge entry={entry} />
           <LiveClock entry={entry} className="font-bold text-[12px]" />
         </div>
 
+        {canEdit && (entry.sets?.length ?? 1) === 1 && (
+          <Formato entry={entry} inerte={guardando} onFormat={(n) => agregar({ type: 'format', setsFormat: n })} />
+        )}
         {entry.setsFormat === 3 && <Cabecera entry={entry} canEdit={canEdit} grande={grande} />}
-        <Fila label={entry.team1Label} team={1} entry={entry} canEdit={canEdit} grande={grande} onGame={(t, d) => ops({ type: 'game', team: t, delta: d })} />
-        <Fila label={entry.team2Label} team={2} entry={entry} canEdit={canEdit} grande={grande} onGame={(t, d) => ops({ type: 'game', team: t, delta: d })} />
+        <Fila label={entry.team1Label} team={1} entry={entry} canEdit={canEdit} grande={grande} inerte={guardando} onGame={(t, d) => agregar({ type: 'game', team: t, delta: d })} />
+        <Fila label={entry.team2Label} team={2} entry={entry} canEdit={canEdit} grande={grande} inerte={guardando} onGame={(t, d) => agregar({ type: 'game', team: t, delta: d })} />
 
+        {sinRed && (
+          <p role="status" className="m-0 text-[12px] text-premium">Sin conexión. El marcador se guarda solo cuando vuelva.</p>
+        )}
         {canEdit && (
           <div className="flex gap-2 flex-wrap pt-2.5 border-t border-border">
             {!arranco ? (
-              <button type="button" onClick={() => ops({ type: 'start' })}
+              <button type="button" onClick={() => agregar({ type: 'start' })}
                 className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-xl border border-green/45 text-green bg-transparent text-[13px] font-semibold cursor-pointer">
                 <Play size={14} /> Arrancar reloj
               </button>
             ) : (
-              <button type="button" onClick={() => ops({ type: pausado ? 'resume' : 'pause' })}
+              <button type="button" onClick={() => agregar({ type: pausado ? 'resume' : 'pause' })}
                 className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-xl border border-border-strong text-content bg-transparent text-[13px] font-semibold cursor-pointer hover:text-white">
                 {pausado ? <><Play size={14} /> Reanudar</> : <><Pause size={14} /> Pausar</>}
               </button>
             )}
             {puedeSiguienteSet(entry) && (
-              <button type="button" onClick={() => ops({ type: 'next_set' })}
+              <button type="button" onClick={() => agregar({ type: 'next_set' })}
                 className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-xl border border-border-strong text-content bg-transparent text-[13px] font-semibold cursor-pointer hover:text-white">
                 Set {(entry.sets?.length ?? 1) + 1} <ChevronRight size={14} />
               </button>
@@ -163,7 +194,7 @@ export default function LiveMatchCard({ entry, tournament, canEdit, onOps, onFin
           message="Se borra el marcador en vivo y no se guarda ningún resultado. Si salió del fixture, vuelve a Próximos."
           confirmText="Borrar marcador"
           confirmDanger
-          onConfirm={() => { setConfirmar(false); onCancel?.(entry); }}
+          onConfirm={async () => { setConfirmar(false); await descartar(); onCancel?.(entry); }}
           onCancel={() => setConfirmar(false)}
         />
       )}

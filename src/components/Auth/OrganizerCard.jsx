@@ -3,6 +3,7 @@ import { ChevronRight, ShieldCheck } from 'lucide-react'
 import { DISPONIBILIDAD } from '../Registration/format'
 import { dateBlock } from '../Landing/landingFormat'
 import { formatList, roleSplit, sinceText } from './organizerFormat'
+import { useTournamentPath } from '../../hooks/useTournamentPath'
 
 // Número de la credencial. La barra sólo se dibuja cuando hay una proporción
 // real detrás (misma regla que StatSlab); si no, un tramo fijo.
@@ -23,6 +24,7 @@ function Cell({ value, label, sub, meter }) {
 // Credencial de organizador en Resumen: lo justo para decidir si confiar, y
 // el link a la pestaña con el detalle.
 export default function OrganizerCard({ organizer: o, third, onOpenTab }) {
+  const pathFor = useTournamentPath()
   if (!o) return null
   const since = sinceText(o.since)
   const next = o.proximos?.[0]
@@ -66,7 +68,7 @@ export default function OrganizerCard({ organizer: o, third, onOpenTab }) {
       )}
 
       {next && (
-        <Link to={`/view/${next.id}`}
+        <Link to={pathFor(next)}
           className="mx-3 mb-3 flex items-center gap-3 rounded-xl bg-surface-alt border border-border-mid p-3 no-underline hover:border-border-strong transition-colors">
           <span className="w-11 h-12 shrink-0 rounded-lg bg-base border border-border-strong flex flex-col items-center justify-center">
             {block

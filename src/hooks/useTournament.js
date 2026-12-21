@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { api } from '../utils/api';
-import { adaptTournament, adaptMatch, adaptScheduled, patchBracketNames, getTournamentWinnerLabel, courtIdDe, localDateStr } from '../utils/helpers';
-import { applyLiveOp } from '../utils/live';
+import { adaptTournament, adaptMatch, adaptScheduled, patchBracketNames, getTournamentWinnerLabel, courtIdDe, canchaPorDefecto, localDateStr } from '../utils/helpers';
+import { fusionarVivos } from '../utils/live';
+import { esReintentable } from '../utils/liveQueue';
 import { useAuth } from '../context/useAuth';
 import { useToast } from '../context/useToast';
 
@@ -38,7 +39,11 @@ export function useTournament(groupId, tournamentId) {
     if (!silent) setLoading(true);
     try {
       const t = await api.tournaments.get(tournamentId);
-      setTournament(adaptTournament(t));
+      setTournament((prev) => {
+        const nuevo = adaptTournament(t);
+        if (prev?.id !== nuevo.id || !Array.isArray(nuevo.live_match)) return nuevo;
+        return { ...nuevo, live_match: fusionarVivos(prev.live_match, nuevo.live_match) };
+      });
       setCanManage(t.can_manage ?? false);
       setGroupOwnerIsPremium(t.owner_is_premium ?? false);
       setGroupIdResolved(groupId ?? t.group_id ?? null);
@@ -98,6 +103,10 @@ export function useTournament(groupId, tournamentId) {
       signup_online:        extra.signup_online ?? false,
       signup_fee_payer:     extra.signup_fee_payer ?? 'player',
       signup_payment_note:  extra.signup_payment_note ?? null,
+      signup_deposit_type:       extra.signup_deposit_type ?? null,
+      signup_deposit_value:      extra.signup_deposit_value ?? null,
+      signup_deposit_refundable: extra.signup_deposit_refundable ?? true,
+      signup_pay_later:          extra.signup_pay_later ?? false,
       ...(format === 'liga' && extra.liga ? extra.liga : {}),
       ...(format === 'copa' && extra.copa ? extra.copa : {}),
     });
@@ -113,6 +122,7 @@ export function useTournament(groupId, tournamentId) {
   // deriva de `matches` en el cliente, de modo que se actualiza sola.
   const sinLive = ({ live_match: _omit, ...row }) => row; // eslint-disable-line no-unused-vars
   async function handleAddMatch(matchData) {
+    const court = canchaPorDefecto(tournament, matchData.court ?? null);
     const created = await api.matches.create({
       tournamentId: tournament.id,
       team1:        matchData.team1,
@@ -123,8 +133,8 @@ export function useTournament(groupId, tournamentId) {
       duration_seconds: matchData.duration_seconds,
       sets_format:  matchData.sets_format ?? null,
       sets:         matchData.sets ?? [],
-      court:        matchData.court ?? null,
-      court_id:     courtIdDe(tournament, matchData.court),
+      court,
+      court_id:     courtIdDe(tournament, court),
       // Si venía programado, el backend lo saca del fixture en la misma
       // llamada: en dos viajes, un fallo entre medio lo dejaría duplicado.
       scheduledId:  matchData.scheduledId ?? null,
@@ -145,12 +155,13 @@ export function useTournament(groupId, tournamentId) {
 
   // ── Fixture ───────────────────────────────────────────────────────────────
   async function handleAddScheduled(data) {
+    const court = canchaPorDefecto(tournament, data.court ?? null);
     const created = await api.scheduled.create({
       tournamentId: tournament.id,
       team1: data.team1,
       team2: data.team2,
-      court: data.court ?? null,
-      court_id: courtIdDe(tournament, data.court),
+      court,
+      court_id: courtIdDe(tournament, court),
       scheduled_at: data.scheduled_at ?? null,
       ...(data.round != null ? { round: data.round } : {}),
       ...(data.scheduled_date !== undefined ? { scheduled_date: data.scheduled_date } : {}),
@@ -402,6 +413,10 @@ export function useTournament(groupId, tournamentId) {
           signup_online: signup.open && signup.online === true,
           signup_fee_payer: signup.fee_payer ?? 'player',
           signup_payment_note: signup.payment_note?.trim() || null,
+          signup_deposit_type:       signup.deposit_type ?? null,
+          signup_deposit_value:      signup.deposit_type ? signup.deposit_value : null,
+          signup_deposit_refundable: signup.deposit_refundable !== false,
+          signup_pay_later:            signup.pay_later === true,
         } : {}),
         ...('rules' in signup ? { rules: signup.rules ?? null } : {}),
       });
@@ -500,11 +515,12 @@ export function useTournament(groupId, tournamentId) {
 
   // ── En vivo ─────────────────────────────────────────────────────────
   // El servidor es la fuente: cada respuesta trae la lista entera y reemplaza la local.
-  const setLive = (list) => setTournament((prev) => (prev ? { ...prev, live_match: list?.length ? list : null } : prev));
+  const setLive = (list) => setTournament((prev) => (prev ? { ...prev, live_match: list?.length ? fusionarVivos(prev.live_match, list) : null } : prev));
 
   async function handleLiveStart(body) {
     try {
-      const res = await api.tournaments.liveStart(tournament.id, body);
+      const court = canchaPorDefecto(tournament, body.court ?? null);
+      const res = await api.tournaments.liveStart(tournament.id, { ...body, court, courtId: body.courtId ?? courtIdDe(tournament, court) ?? null });
       setLive(res.live_match);
       return res.entry;
     } catch (err) {
@@ -513,21 +529,17 @@ export function useTournament(groupId, tournamentId) {
     }
   }
 
-  // Optimista: el +1 se ve al instante y la respuesta del servidor lo confirma.
+  // Recibe el lote de useLiveQueue: la tarjeta ya muestra los toques y acá solo llega lo confirmado.
   async function handleLiveOps(entryId, ops) {
-    setTournament((prev) => {
-      if (!prev) return prev;
-      const list = Array.isArray(prev.live_match) ? prev.live_match : [];
-      return { ...prev, live_match: list.map((e) => (e.id === entryId
-        ? ops.reduce((acc, op) => (acc ? applyLiveOp(acc, op) ?? acc : acc), e)
-        : e)) };
-    });
     try {
       const res = await api.tournaments.liveOps(tournament.id, entryId, ops);
       setLive(res.live_match);
+      return { entry: res.entry };
     } catch (err) {
+      if (esReintentable(err)) return { reintentar: true };
       showToast(err.message, 'error');
       reload(true);
+      return { error: true };
     }
   }
 
@@ -620,7 +632,7 @@ export function useTournament(groupId, tournamentId) {
 
   async function handleUpdateBracketMatch(matchId, score1, score2, duration_seconds, court, isEdit = false, setsData = {}, cup) {
     const res = await api.tournaments.updateBracket(tournament.id, matchId, {
-      score1, score2, duration_seconds, court,
+      score1, score2, duration_seconds, court: isEdit ? court : canchaPorDefecto(tournament, court ?? null),
       sets_format: setsData.sets_format ?? null,
       sets:        setsData.sets ?? [],
       ...(setsData.liveId ? { liveId: setsData.liveId } : {}),

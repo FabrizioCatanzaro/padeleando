@@ -32,7 +32,7 @@ padeliando/
     ├── components/
     │   ├── shared/                 # Reusable UI primitives
     │   │   ├── Header.jsx          # Top nav: logo, user menu, theme toggle, help
-    │   │   ├── Footer.jsx          # Footer
+    │   │   ├── Footer.jsx          # Footer: logo, © year Padeleando and version
     │   │   ├── Modal.jsx           # Generic modal wrapper
     │   │   ├── FadeInCard.jsx      # Card with fade-in animation
     │   │   ├── Skeleton.jsx        # Loading skeleton placeholder
@@ -40,7 +40,7 @@ padeliando/
     │   │   ├── PlayerAvatar.jsx    # User avatar with premium ring; PairAvatar for two players
     │   │   ├── AvatarCropper.jsx   # Crop/preview image before uploading avatar
     │   │   ├── AlertStack.jsx      # Floating blurred alerts (tournament news + bell); fed by AlertContext
-    │   │   ├── ShareAppModal.jsx   # "Invitar amigos": shares the app link (header menu + footer)
+    │   │   ├── ShareAppModal.jsx   # "Invitar amigos": shares the app link (header menu + Ayuda)
     │   │   ├── SignupEditor.jsx    # Price + contact channels for signing up (category and jornada)
     │   │   └── MapPicker.jsx       # Location picker for group address (Google Maps embed)
     │   │
@@ -144,12 +144,9 @@ padeliando/
     │   │   ├── SubscriptionTest.jsx
     │   │   └── SubscriptionSuccess.jsx
     │   │
-    │   └── Tutorial/
-    │       ├── TutorialView.jsx    # Tutorial landing with section list
-    │       ├── TutorialSection.jsx # Section wrapper component
-    │       ├── TutorialMedia.jsx   # Screenshot display: picks vertical/horizontal per viewport
-    │       ├── tutorialImages.js   # Screenshot catalog: name → Cloudinary ids + sizes (generated)
-    │       └── sections/           # One file per tutorial topic
+    │   └── Ayuda/
+    │       ├── AyudaView.jsx       # /ayuda: FAQ, contact and the links that left the footer
+    │       └── ayudaFaq.js         # FAQ groups and questions
     │           ├── RegistroSection.jsx
     │           ├── PerfilSection.jsx
     │           ├── CrearTorneoSection.jsx
@@ -210,7 +207,7 @@ padeliando/
 | `PhotoGallery` | (tab in Main) | Tournament photos (premium upload) |
 | `ReadonlyView` | `/view/:id` | Public shareable view (old `/readonly/:id` redirects here) |
 | `InvitationsView` | `/invitations` | Pending invitations |
-| `TutorialView` | `/tutorial` | Help/onboarding guide |
+| `AyudaView` | `/ayuda` | FAQ, contact and site links |
 | `NotFoundView` | `*` | 404 con easter egg jugable (`Fronton`) |
 | `AdminDashboard` | `/admin` | Site stats — admin only |
 | `AdminUsers` | `/admin/users` | User management — admin only |
@@ -234,7 +231,7 @@ padeliando/
 | `/u/:username` | ProfileView |
 | `/view/:id` | ReadonlyView (old `/readonly/:id` redirects here) |
 | `/invitacion/:token` | InviteAccept (landing para aceptar co-organización o transferencia por link) |
-| `/tutorial` | TutorialView |
+| `/ayuda` | AyudaView (`/faq` and `/tutorial` redirect here) |
 | `/cat/:groupId` | GroupView |
 | `/cat/:groupId/torneo/:tournamentId` | Main (public — no RequireAuth) |
 | `*` | NotFoundView (404 con el frontón jugable) |

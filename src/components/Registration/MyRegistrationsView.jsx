@@ -7,7 +7,7 @@ import { levelLabel } from '../../utils/category';
 import { formatPrice } from '../../utils/signup';
 import { fmtDate } from '../../utils/bookings';
 import Btn from '../shared/Btn';
-import { fmtCierre, ESTADO_META } from './format';
+import { fmtCierre, ESTADO_META, pesos } from './format';
 
 const ACTIVAS = ['pending', 'approved', 'waitlist'];
 
@@ -88,13 +88,16 @@ function MyRegistrationCard({ r, onCancel }) {
   const [busy, setBusy] = useState(false);
   const meta = ESTADO_META[r.status];
   const nivel = levelLabel(r.level);
-  const precio = formatPrice(r.price, r.price_unit);
+  const precio = r.pay_at_club ? `${pesos(r.price_amount)} en el club`
+    : r.balance_amount ? `${pesos(r.total_amount)} de seña, ${pesos(r.balance_amount)} en el club`
+      : r.total_amount ? pesos(r.total_amount) : formatPrice(r.price, r.price_unit);
   const cierre = fmtCierre(r.closes_at);
   const fecha = r.event_date ? fmtDate(String(r.event_date).slice(0, 10)) : null;
   const hora = r.event_time ? String(r.event_time).slice(0, 5) : null;
   const texto = r.status === 'rejected'
     ? (r.reject_reason?.trim() || 'Por motivos que definió el organizador.')
-    : ESTADO_TEXTO[r.status];
+    : r.status === 'waitlist' && r.pay_at_club ? (r.paid ? 'El organizador ya registró tu pago. Te suma cuando haya lugar.' : 'Pagá en el club. El organizador te suma cuando recibe el pago.')
+      : ESTADO_TEXTO[r.status];
 
   async function confirmar() {
     setBusy(true);
@@ -132,7 +135,8 @@ function MyRegistrationCard({ r, onCancel }) {
       {texto && <p className="m-0 text-[12.5px] text-soft leading-relaxed">{texto}</p>}
 
       {r.can_cancel && (confirming ? (
-        <div className="flex gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          {r.keeps_deposit && <span className="basis-full text-[12.5px] text-danger">Si cancelás, la seña no se devuelve.</span>}
           <Btn variant="secondary" onClick={() => setConfirming(false)} disabled={busy}>Volver</Btn>
           <Btn variant="danger" onClick={confirmar} loading={busy}>Sí, cancelar</Btn>
         </div>

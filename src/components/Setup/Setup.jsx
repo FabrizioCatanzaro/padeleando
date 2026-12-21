@@ -101,7 +101,8 @@ export default function Setup() {
   const [eventTime, setEventTime] = useState("");
   const [group, setGroup]         = useState(null);
   // Vacío a propósito: lo que no se cargue queda en null y se hereda.
-  const [signup, setSignup]       = useState({ open: false, price: null, unit: 'player', contacts: [], online: false, fee_payer: 'player', payment_note: '' });
+  const [signup, setSignup]       = useState({ open: false, price: null, unit: 'player', contacts: [], online: false, fee_payer: 'player', payment_note: '',
+    deposit_type: null, deposit_value: null, deposit_refundable: true, pay_later: false });
   const [creating, setCreating]   = useState(false);
   const [liga, setLiga] = useState({ liga_mode: 'jornada', allow_rematch: false, winner_format: 'tabla', playoff_size: null });
   const [copa, setCopa] = useState(() => ({ ...defaultCopaConfig('zonas'), points_win: 3, points_loss: 0, premio1: '', premio2: '', premio3: '' }));
@@ -226,6 +227,10 @@ export default function Setup() {
         signup_online:        signup.open && signup.online === true,
         signup_fee_payer:     signup.fee_payer ?? 'player',
         signup_payment_note:  signup.payment_note?.trim() || null,
+        signup_deposit_type:       signup.deposit_type ?? null,
+        signup_deposit_value:      signup.deposit_type ? signup.deposit_value : null,
+        signup_deposit_refundable: signup.deposit_refundable !== false,
+        signup_pay_later:          signup.pay_later === true,
         liga: fmt === 'liga' ? liga : null,
         copa: fmt === 'copa' ? {
           copa_config: copaConfigBody(copa),

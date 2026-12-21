@@ -3,6 +3,7 @@ import ClubTile from '../shared/ClubTile'
 import TournamentRow from '../shared/tournament/TournamentRow'
 import { cardModel, countLabel } from '../../utils/tournamentCard'
 import { resolveSignup, showsSignup, formatPrice } from '../../utils/signup'
+import { playerPrice } from '../../utils/commission'
 
 const byPairs = (t) => t.format !== 'liga'
 
@@ -18,7 +19,10 @@ function Slot({ t, m, group }) {
   // La inscripción se hereda de la categoría: sin showsSignup aparecería en todos los torneos.
   const signup = resolveSignup(t, group, group?.owner_profile)
   if (showsSignup(t, signup)) {
-    const price = formatPrice(signup.price, signup.unit)
+    const price = formatPrice(playerPrice({
+      price: signup.price, unit: signup.unit, online: t.signup_online && group?.owner_mp_connected,
+      payer: t.signup_fee_payer, organizerPlan: group?.owner_is_premium,
+    }), signup.unit)
     return (
       <span className="block">
         <span className="block font-bold text-green">Inscripción abierta</span>

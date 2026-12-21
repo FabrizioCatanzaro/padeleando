@@ -5,6 +5,7 @@ import FriendlyOpenCard from '../../Friendly/FriendlyOpenCard'
 import TournamentTile from '../../shared/tournament/TournamentTile'
 import { SignupFooter } from '../../shared/tournament/TileFooters'
 import { cardModel } from '../../../utils/tournamentCard'
+import { useTournamentPath } from '../../../hooks/useTournamentPath'
 import { RADIUS_KM } from './useInicio'
 
 const MAX = 6
@@ -22,6 +23,7 @@ function Tab({ on, onClick, icon, label, n }) {
 
 // Amistosos con lugar libre (cerca si hay permiso de ubicación) y torneos con inscripción abierta.
 export default function ParaSumarte({ signup = [], datos }) {
+  const pathFor = useTournamentPath()
   const [tab, setTab] = useState(null)
   const { result } = datos
   const friendlies = result.rows
@@ -65,7 +67,7 @@ export default function ParaSumarte({ signup = [], datos }) {
         <>
           <div className="@container">
             <div className="grid gap-3 @2xl:grid-cols-2">
-              {signup.slice(0, MAX).map((t) => <TournamentTile key={t.id} m={cardModel(t)} to={`/view/${t.id}`} footer={<SignupFooter t={t} />} />)}
+              {signup.slice(0, MAX).map((t) => <TournamentTile key={t.id} m={cardModel(t)} to={pathFor(t)} footer={<SignupFooter t={t} />} />)}
             </div>
           </div>
           <Link to="/torneos" className="inline-block mt-3 font-sans text-[13px] font-bold text-brand no-underline hover:underline">Ver en Torneos →</Link>
