@@ -1,14 +1,18 @@
-import { useEffect, useState } from 'react'
-import { ArrowDownLeft, ArrowUpRight, Lock, LockOpen, Package, Receipt } from 'lucide-react'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { ArrowDownLeft, ArrowUpRight, Lock, LockOpen, Package, Receipt, ShoppingCart } from 'lucide-react'
 import { api } from '../../../utils/api'
 import { formatMoney } from '../../../utils/money'
 import { cashMethods, movementAmount, movementText, timeText, whenText } from '../../../utils/cash'
 import { useToast } from '../../../context/useToast'
+import { useAuth } from '../../../context/useAuth'
+import { shopPerms } from '../../../utils/clubShop'
 import Btn from '../../shared/Btn'
 import AbrirCaja from './AbrirCaja'
 import Movimiento from './Movimiento'
 import Cierre from './Cierre'
 import Historial from './Historial'
+
+const Venta = lazy(() => import('./Venta/Venta'))
 
 const chip = (on) => `shrink-0 min-h-10 px-3.5 rounded-full border text-[14px] font-semibold cursor-pointer inline-flex items-center gap-2 ${on ? 'bg-brand text-base border-brand' : 'bg-transparent text-content border-border-strong hover:border-soft'}`
 const tabCls = (on) => `px-1 h-11 border-0 border-b-2 bg-transparent text-[14px] cursor-pointer ${on ? 'border-brand text-white font-bold' : 'border-transparent text-secondary font-semibold'}`
@@ -16,6 +20,7 @@ const tabCls = (on) => `px-1 h-11 border-0 border-b-2 bg-transparent text-[14px]
 // Panel › Caja: turno de cada caja, movimientos y arqueo
 export default function Caja({ club }) {
   const { showToast } = useToast()
+  const { user } = useAuth()
   const [cash, setCash] = useState(null)
   const [error, setError] = useState(null)
   const [regId, setRegId] = useState(null)
@@ -38,6 +43,16 @@ export default function Caja({ club }) {
   const nombre = new Map(cash.payment_methods.map((m) => [m.id, m.name]))
   const hecho = (c, msg) => { setCash(c); setModal(null); showToast(msg) }
 
+  if (vista === 'vender' && s) {
+    return (
+      <Suspense fallback={<div className="min-h-[60vh]" />}>
+        <Venta club={club} register={reg} methods={cash.payment_methods.filter((m) => m.active && m.kind !== 'account')}
+          canSaveProducts={shopPerms(club, user?.role === 'admin').stock}
+          onBack={() => setVista('hoy')} onSold={(r) => setCash({ registers: r.registers, payment_methods: r.payment_methods, low_stock: r.low_stock })} />
+      </Suspense>
+    )
+  }
+
   return (
     <div>
       <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
@@ -51,7 +66,8 @@ export default function Caja({ club }) {
           <div className="grid grid-cols-2 gap-2 w-full sm:flex sm:w-auto">
             <Btn className="min-h-11" onClick={() => setModal('in')}><ArrowDownLeft size={16} aria-hidden="true" /> Ingreso</Btn>
             <Btn className="min-h-11" onClick={() => setModal('out')}><ArrowUpRight size={16} aria-hidden="true" /> Egreso</Btn>
-            <Btn variant="primary" className="col-span-2 min-h-11" onClick={() => setModal('close')}><Lock size={16} aria-hidden="true" /> Cerrar caja</Btn>
+            <Btn className="min-h-11" onClick={() => setModal('close')}><Lock size={16} aria-hidden="true" /> Cerrar caja</Btn>
+            <Btn variant="primary" className="min-h-11" onClick={() => setVista('vender')}><ShoppingCart size={16} aria-hidden="true" /> Vender</Btn>
           </div>
         )}
       </div>
@@ -118,8 +134,8 @@ export default function Caja({ club }) {
 
           <aside className="flex flex-col gap-4">
             <div className="rounded-2xl border border-border-mid bg-surface p-4">
-              <h2 className="m-0 mb-1 text-[15px] font-bold text-white flex items-center gap-2"><Receipt size={16} className="text-brand" aria-hidden="true" /> Ventas del bar</h2>
-              <p className="m-0 text-[14px] text-secondary leading-relaxed">Las ventas y las cuentas abiertas se suman a esta caja con el bar, que llega en la próxima etapa.</p>
+              <h2 className="m-0 mb-1 text-[15px] font-bold text-white flex items-center gap-2"><Receipt size={16} className="text-brand" aria-hidden="true" /> Cuentas abiertas</h2>
+              <p className="m-0 text-[14px] text-secondary leading-relaxed">Las mesas y la cuenta de cada cancha llegan con el bar, en la próxima etapa.</p>
             </div>
             {cash.low_stock.length > 0 && (
               <div className="rounded-2xl border border-border-mid bg-surface p-4">

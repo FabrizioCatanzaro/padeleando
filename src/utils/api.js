@@ -180,6 +180,7 @@ export const api = {
       get:      (clubId)                  => req('GET',  `/clubs/${clubId}/cash`),
       open:     (clubId, body)            => req('POST', `/clubs/${clubId}/cash/open`, body),
       movement: (clubId, body)            => req('POST', `/clubs/${clubId}/cash/movements`, body),
+      sale:     (clubId, body)            => req('POST', `/clubs/${clubId}/cash/sales`, body),
       close:    (clubId, sessionId, body) => req('POST', `/clubs/${clubId}/cash/sessions/${sessionId}/close`, body),
       history:  (clubId, { register, before } = {}) => req('GET', `/clubs/${clubId}/cash/history?${new URLSearchParams({ ...(register ? { register } : {}), ...(before ? { before } : {}) })}`),
     },
