@@ -6,6 +6,7 @@ import { formatMoney } from '../../utils/money'
 import { fmtDate, fmtDateTime, groupBookings, cancelPreview, pagoTexto } from '../../utils/bookings'
 import { useToast } from '../../context/useToast'
 import Btn from '../shared/Btn'
+import MisTurnosFijos from './TurnosFijos/MisTurnosFijos'
 
 const FILTERS = [
   { id: 'pending',   label: 'PENDIENTES' },
@@ -58,6 +59,7 @@ export default function MyBookingsView() {
 
   return (
     <div>
+      <MisTurnosFijos />
       <div className="flex gap-1.5 overflow-x-auto pb-1 mb-3">
         {FILTERS.map((f) => (
           <button key={f.id} type="button" onClick={() => setFilter(f.id)}

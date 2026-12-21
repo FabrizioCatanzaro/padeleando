@@ -172,6 +172,13 @@ export const api = {
     pricing: {
       save: (clubId, body) => req('PUT', `/clubs/${clubId}/pricing`, body),
     },
+    fixedTurns: {
+      list:    (clubId)                       => req('GET',    `/clubs/${clubId}/fixed-turns`),
+      preview: (clubId, body)                 => req('POST',   `/clubs/${clubId}/fixed-turns`, { ...body, preview: true }),
+      create:  (clubId, body)                 => req('POST',   `/clubs/${clubId}/fixed-turns`, body),
+      date:    (clubId, turnId, date, action) => req('POST',   `/clubs/${clubId}/fixed-turns/${turnId}/dates/${date}`, { action }),
+      end:     (clubId, turnId)               => req('DELETE', `/clubs/${clubId}/fixed-turns/${turnId}`),
+    },
     staff: {
       list:         (clubId)               => req('GET',    `/clubs/${clubId}/staff`),
       invite:       (clubId, body)         => req('POST',   `/clubs/${clubId}/staff/invites`, body),
@@ -200,6 +207,9 @@ export const api = {
   bookings: {
     mine:       ()               => req('GET',   '/bookings/mine'),
     cancelMine: (groupId, body)  => req('PATCH', `/bookings/mine/${groupId}`, body),
+    fixed:       ()              => req('GET',    '/bookings/fixed'),
+    absence:     (turnId, date)  => req('POST',   `/bookings/fixed/${turnId}/absence`, { date }),
+    undoAbsence: (turnId, date)  => req('DELETE', `/bookings/fixed/${turnId}/absence/${date}`),
   },
   players: {
     search:               (q, groupId, mine) => req('GET', `/players?q=${encodeURIComponent(q)}${groupId ? `&groupId=${groupId}` : ''}${mine ? '&mine=true' : ''}`),

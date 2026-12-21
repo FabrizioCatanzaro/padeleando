@@ -8,11 +8,13 @@ import { fmtDate, fmtDateTime, groupBookings } from '../../utils/bookings'
 import { useToast } from '../../context/useToast'
 import { useAuth } from '../../context/useAuth'
 import Btn from '../shared/Btn'
+import TurnosFijos from './TurnosFijos/TurnosFijos'
 
 const FILTERS = [
   { id: 'pending',   label: 'PENDIENTES' },
   { id: 'confirmed', label: 'CONFIRMADAS' },
   { id: 'rejected',  label: 'RECHAZADAS' },
+  { id: 'fixed',     label: 'TURNOS FIJOS' },
 ]
 
 // Gestión del dueño: aprobar, rechazar y liberar; cada decisión se aplica al estado local
@@ -84,7 +86,7 @@ export default function ClubBookingManage({ club, onPendingCountChange }) {
   if (loading) return <p className="text-xs font-mono text-dim">Cargando reservas...</p>
   if (error)   return <p className="text-xs font-mono text-danger">{error}</p>
 
-  const list = byStatus[filter]
+  const list = byStatus[filter] ?? []
 
   return (
     <div>
@@ -94,12 +96,14 @@ export default function ClubBookingManage({ club, onPendingCountChange }) {
             className={`shrink-0 px-3 py-1.5 rounded-lg text-[11px] font-condensed font-bold tracking-wide border cursor-pointer transition-colors ${
               filter === f.id ? 'bg-brand text-base border-brand' : 'bg-transparent text-muted border-border-mid hover:text-white'
             }`}>
-            {f.label}{byStatus[f.id].length > 0 ? ` (${byStatus[f.id].length})` : ''}
+            {f.label}{byStatus[f.id]?.length > 0 ? ` (${byStatus[f.id].length})` : ''}
           </button>
         ))}
       </div>
 
-      {list.length === 0 && (
+      {filter === 'fixed' && <TurnosFijos club={club} />}
+
+      {filter !== 'fixed' && list.length === 0 && (
         <p className="text-[12.5px] text-dim">
           No hay reservas {filter === 'pending' ? 'pendientes' : filter === 'confirmed' ? 'confirmadas' : 'rechazadas'}.
         </p>

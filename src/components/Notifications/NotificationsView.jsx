@@ -454,7 +454,7 @@ function NotifText({ n, navigate }) {
       </div>
     );
   }
-  if (n.type === 'booking_requested' || n.type === 'booking_decided' || n.type === 'booking_cancelled') {
+  if (n.type === 'booking_requested' || n.type === 'booking_decided' || n.type === 'booking_cancelled' || n.type === 'fixed_turn_created' || n.type === 'fixed_turn_absence') {
     // El body ya viene armado del back: sin esta rama notifSummary lo recortaba a 120 caracteres
     return (
       <div className="text-[13px] text-secondary">

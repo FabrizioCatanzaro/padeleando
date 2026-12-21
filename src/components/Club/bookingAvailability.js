@@ -36,3 +36,8 @@ export function maxConsecutiveFree(bookings, court, slots, startIndex, cap) {
   }
   return n
 }
+
+// La media hora es de un turno fijo (fila virtual de la API)
+export function isSlotFixed(bookings, courtId, slot) {
+  return bookings.some((b) => b.fixed && b.date === slot.date && b.start_time.slice(0, 5) === slot.time && sameCourt(b, courtId))
+}

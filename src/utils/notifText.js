@@ -110,6 +110,8 @@ const BY_TYPE = {
   admin_message:      (n) => n.body ?? 'Mensaje del equipo',
   booking_decided:    (n) => n.body ?? 'Novedades sobre tu turno',
   booking_requested:  (n) => n.body ?? 'Nueva solicitud de turno',
+  fixed_turn_created: (n) => n.body ?? 'Tenés un turno fijo nuevo',
+  fixed_turn_absence: (n) => n.body ?? 'Un turno fijo avisó que no viene',
   booking_cancelled:  (n) => n.body ?? 'Se canceló una reserva',
   ...Object.fromEntries(Object.keys(FRIENDLY_TEXT).map((t) => [t, friendlyText])),
 };
