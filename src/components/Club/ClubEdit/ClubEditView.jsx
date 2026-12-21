@@ -13,6 +13,8 @@ import ClubFormFields from '../ClubFormFields'
 import ClubCourtsManager from '../ClubCourtsManager'
 import PreciosEditor from '../Precios/PreciosEditor'
 import EncargadosEditor from '../Encargados/EncargadosEditor'
+import ReservasConfig from '../ReservasConfig/ReservasConfig'
+import { reservasForm, reservasPayload, reservasError } from '../ReservasConfig/reservasForm'
 import ClubPhotosEditor from './ClubPhotosEditor'
 import courtBg from '../../../assets/padelcourt.webp'
 import Loader from '../../Loader/Loader'
@@ -20,10 +22,6 @@ import LazyNotFound from '../../NotFound/LazyNotFound'
 import Btn from '../../shared/Btn'
 
 const ACCEPT = 'image/jpeg,image/png,image/webp'
-const ANTICIPACION = [
-  { days: 7, label: '1 semana' }, { days: 14, label: '2 semanas' }, { days: 21, label: '3 semanas' },
-  { days: 30, label: '1 mes' }, { days: 60, label: '2 meses' }, { days: 90, label: '3 meses' },
-]
 
 function Card({ id, title, hint, children }) {
   return (
@@ -76,7 +74,7 @@ export default function ClubEditView() {
   const [amenities, setAmenities] = useState([])
   const [amenitiesOther, setAmenitiesOther] = useState('')
   const [email, setEmail] = useState('')
-  const [horizon, setHorizon] = useState(14)
+  const [reservas, setReservas] = useState(null)
   const [saving, setSaving] = useState(false)
   const savePrecios = useRef(null)
   const [saveError, setSaveError] = useState(null)
@@ -96,7 +94,7 @@ export default function ClubEditView() {
         setAmenities(c.amenities ?? [])
         setAmenitiesOther(c.amenities_other ?? '')
         setEmail(c.contact_email ?? '')
-        setHorizon(c.booking_horizon_days ?? 14)
+        setReservas(reservasForm(c))
         resetHeader(c.header_url ?? null)
         resetPhoto(c.photo_url ?? null)
       })
@@ -121,6 +119,8 @@ export default function ClubEditView() {
   async function save() {
     if (!form.name.trim() || form.name.trim().length < 2) { setSaveError('El nombre del club debe tener más de 2 caracteres'); return }
     if (form.lat == null || form.lon == null) { setSaveError('Marcá la ubicación del club en el mapa'); return }
+    const errReservas = reservas && reservasError(reservas)
+    if (errReservas) { setSaveError(errReservas); return }
     setSaveError(null)
     setSaving(true)
     try {
@@ -130,7 +130,7 @@ export default function ClubEditView() {
         amenities,
         amenities_other: amenitiesOther.trim() || null,
         contact_email: email.trim() || null,
-        booking_horizon_days: horizon,
+        ...(reservas ? reservasPayload(reservas) : {}),
       })
       if (photo.file) await api.clubs.uploadPhoto(club.id, photo.file)
       else if (photo.removed && club.photo_url) await api.clubs.deletePhoto(club.id)
@@ -233,14 +233,11 @@ export default function ClubEditView() {
           <ClubCourtsManager clubId={club.id} onCourtsChange={handleCourtsChange} />
         </Card>
 
-        <Card id="reservas" title="Reservas" hint="Hasta cuándo pueden reservar los jugadores desde la app. Vos y tus encargados pueden bloquear turnos más adelante.">
-          <label className="block max-w-[280px]">
-            <span className="block text-[12px] text-soft mb-1.5">Anticipación máxima</span>
-            <select className={INPUT} value={horizon} onChange={(e) => setHorizon(Number(e.target.value))}>
-              {ANTICIPACION.map((o) => <option key={o.days} value={o.days}>{o.label}</option>)}
-            </select>
-          </label>
-        </Card>
+        {reservas && (
+          <Card id="reservas" title="Reservas" hint="Cómo se confirma y se paga un turno, hasta cuándo se reserva y qué pasa si se cancela.">
+            <ReservasConfig club={club} form={reservas} onChange={setReservas} />
+          </Card>
+        )}
 
         {(club.courts_list ?? []).length > 0 && (
           <Card id="precios" title="Franjas de precio" hint="Precios por día y horario, y el adicional de luz.">

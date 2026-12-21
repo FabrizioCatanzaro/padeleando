@@ -131,8 +131,9 @@ export default function ClubProfileView() {
     else if (mp === 'error') showToast('No se pudo vincular Mercado Pago. Probá de nuevo.', 'error')
     else if (pago === 'exito') showToast('Pago recibido. Tu turno se confirma en cuanto Mercado Pago lo acredite.')
     else if (pago === 'pendiente') showToast('Tu pago quedó pendiente en Mercado Pago.')
-    else if (pago === 'error') showToast('El pago no se pudo completar.', 'error')
-    navigate(`/club/${id}`, { replace: true })
+    else if (pago === 'error') showToast('El pago no se completó. El turno sigue guardado unos minutos: reintentalo desde Tus reservas.', 'error', 6000)
+    const tab = params.get('tab')
+    navigate(`/club/${id}${tab ? `?tab=${tab}` : ''}`, { replace: true })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id])
 

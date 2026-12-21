@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { LayoutGrid } from 'lucide-react'
 import { api } from '../../utils/api'
 import { formatMoney } from '../../utils/money'
-import { fmtDate, fmtDateTime, groupBookings } from '../../utils/bookings'
+import { fmtDate, fmtDateTime, groupBookings, cancelPreview, pagoTexto } from '../../utils/bookings'
 import { useToast } from '../../context/useToast'
 import Btn from '../shared/Btn'
 
@@ -34,7 +34,7 @@ export default function MyBookingsView() {
     const groups = groupBookings(rows)
     const byKey = (g) => `${g.date} ${g.startTime}`
     return {
-      pending:   groups.filter((g) => g.status === 'pending').sort((a, b) => byKey(a).localeCompare(byKey(b))),
+      pending:   groups.filter((g) => g.status === 'pending' || g.status === 'awaiting_payment').sort((a, b) => byKey(a).localeCompare(byKey(b))),
       confirmed: groups.filter((g) => g.status === 'confirmed').sort((a, b) => byKey(a).localeCompare(byKey(b))),
       rejected:  groups.filter((g) => g.status === 'rejected').sort((a, b) => (b.decided_at ?? '').localeCompare(a.decided_at ?? '')),
     }
@@ -44,10 +44,11 @@ export default function MyBookingsView() {
     const result = await api.bookings.cancelMine(groupId, { decision_reason: reason || undefined })
     setRows((rs) => rs.map((r) => (
       r.group_id === groupId
-        ? { ...r, status: 'rejected', decision_reason: result.decision_reason, decided_at: new Date().toISOString() }
+        ? { ...r, status: result.status, decision_reason: result.decision_reason ?? null, decided_at: new Date().toISOString(),
+            refund_amount: result.refund_amount ?? null, refund_status: result.refund_status ?? null }
         : r
     )))
-    showToast('Reserva cancelada')
+    showToast(result.refund_amount > 0 ? `Reserva cancelada. Te devolvemos ${formatMoney(result.refund_amount)}.` : 'Reserva cancelada')
   }
 
   if (loading) return <p className="text-xs font-mono text-dim">Cargando tus reservas...</p>
@@ -122,8 +123,18 @@ function MyBookingCard({ g, onCancel, showToast }) {
         Solicitado el {fmtDateTime(g.created_at)}
         {g.decided_at && ` · Decidido el ${fmtDateTime(g.decided_at)}`}
       </div>
+      {pagoTexto(g) && <div className="text-[12px] text-secondary mt-1.5">{pagoTexto(g)}</div>}
+      {g.refund_status === 'refunded' && <div className="text-[12px] text-green mt-1">Te devolvimos {formatMoney(g.refund_amount)}.</div>}
+      {g.refund_status === 'refund_failed' && <div className="text-[12px] text-danger mt-1">El reintegro de {formatMoney(g.refund_amount)} quedó pendiente. Escribile al club.</div>}
       {g.status === 'rejected' && g.decision_reason && (
         <div className="text-[11px] font-mono text-dim mt-1.5">Motivo: {g.decision_reason}</div>
+      )}
+
+      {g.status === 'awaiting_payment' && g.checkout_url && !cancelling && (
+        <div className="flex gap-2 mt-3">
+          <a href={g.checkout_url} className="inline-flex items-center px-3 py-1.5 rounded-sm bg-brand text-base text-xs font-condensed font-bold tracking-widest no-underline">PAGAR</a>
+          <Btn size="sm" onClick={() => setCancelling(true)}>SOLTAR EL TURNO</Btn>
+        </div>
       )}
 
       {(g.status === 'pending' || g.status === 'confirmed') && !cancelling && (
@@ -136,6 +147,7 @@ function MyBookingCard({ g, onCancel, showToast }) {
 
       {cancelling && (
         <div className="mt-3">
+          {cancelPreview(g) && <p className="m-0 mb-2 text-[12px] text-premium">{cancelPreview(g)}</p>}
           <label className="block text-[10px] font-mono tracking-widest text-muted mb-1.5">MOTIVO (OPCIONAL)</label>
           <textarea
             className="w-full bg-surface border border-border-mid text-white px-3 py-2 rounded-sm text-sm outline-none font-sans"

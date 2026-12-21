@@ -2,6 +2,7 @@ import { Lightbulb, Minus, Plus, X } from 'lucide-react'
 import { slotRange, shortDayLabel, DAYS, dayGridIndex } from './scheduleGrid'
 import { maxConsecutiveFree } from './bookingAvailability'
 import { priceForSlots } from '../../utils/bookingPrice'
+import { payConfig, payOptions } from '../../utils/bookingPolicy'
 import { formatMoney } from '../../utils/money'
 import { PagasConMercadoPago } from '../shared/MercadoPagoLogo'
 
@@ -20,7 +21,9 @@ export default function SlotSelectionPanel({
   const price = priceForSlots(court, club.price_bands, selectedSlots)
   const totalPrice = price.total
   const maxFree = maxConsecutiveFree(bookings, court, slots, selection.startIndex, maxSlotsPerBooking)
-  const online = !!club.mp_connected && totalPrice != null
+  const cfg = payConfig(club)
+  const options = payOptions(cfg, { online: !!club.mp_connected && !!club.can_collect_online, hasPrice: totalPrice != null })
+  const onlyOnline = !options.includes('club')
   const day = selectedDate ? `${DAYS[dayGridIndex(selectedDate)].abbr} ${Number(selectedDate.slice(8))} · ` : ''
   const btn = 'w-11 h-11 rounded-lg bg-border-mid text-white border-0 cursor-pointer flex items-center justify-center disabled:opacity-35 disabled:cursor-not-allowed'
 
@@ -62,14 +65,15 @@ export default function SlotSelectionPanel({
 
       <button type="button" onClick={onConfirm}
         className="w-full min-h-[46px] border-0 rounded-[11px] bg-brand text-base font-sans font-bold text-[15px] cursor-pointer">
-        {canManage ? 'Marcar como reservado' : online ? 'Reservar y pagar' : 'Pedir el turno'}
+        {canManage ? 'Marcar como reservado' : onlyOnline ? 'Reservar y pagar' : 'Reservar'}
       </button>
-      {!canManage && online && <PagasConMercadoPago />}
+      {!canManage && onlyOnline && <PagasConMercadoPago />}
       {!canManage && (
         <p className="m-0 text-[12px] text-secondary leading-relaxed">
-          {online
-            ? 'El turno queda tuyo cuando se acredita el pago.'
-            : 'El club confirma tu pedido y te avisamos.'}
+          {onlyOnline ? 'El turno queda tuyo cuando se acredita el pago.'
+            : options.length > 1 ? 'En el paso siguiente elegís cómo pagar.'
+              : cfg.autoConfirm ? 'Se confirma al instante y pagás en el club.'
+                : 'El club confirma tu pedido y te avisamos.'}
         </p>
       )}
     </div>

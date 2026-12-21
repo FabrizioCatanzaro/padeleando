@@ -9,10 +9,22 @@ import BookingManualBlockModal from './BookingManualBlockModal'
 import { courtSummary, courtFloorColor, courtWallColor } from '../../utils/clubProfile'
 import ClubMyBookings from './ClubMyBookings'
 import OtraFecha from './OtraFecha'
+import { payConfig, payOptions } from '../../utils/bookingPolicy'
 
 const STRIP_DAYS = 7
 const MANAGER_HORIZON_DAYS = 180
 const MAX_SLOTS_PER_BOOKING = 8 // igual al tope del backend (routes/clubs.js)
+
+// Cómo se paga y se confirma en este club, en una o dos líneas
+function comoFunciona(club) {
+  const cfg = payConfig(club)
+  const opts = payOptions(cfg, { online: !!club.mp_connected && !!club.can_collect_online, hasPrice: true })
+  const pago = opts.length > 1 ? 'Elegís si pagás online con Mercado Pago o en el club.'
+    : opts[0] === 'club' ? 'Pagás en el club.' : 'Pagás online con Mercado Pago al reservar.'
+  const confirma = opts[0] !== 'club' || cfg.autoConfirm ? 'El turno se confirma al instante.' : 'El club confirma tu pedido y te avisamos por la app.'
+  const cancela = cfg.cancelHours > 0 ? `Si cancelás hasta ${cfg.cancelHours} h antes, se devuelve todo lo pagado.` : 'Podés cancelar con reintegro hasta que empiece el turno.'
+  return [`${pago} ${confirma}`, cancela]
+}
 
 function dayLongLabel(dateStr, i) {
   const name = DAYS[dayGridIndex(dateStr)].label
@@ -236,7 +248,7 @@ export default function ClubBooking({ club, canManage = false }) {
         <section aria-labelledby="bk-how" className="flex-[1_1_360px] rounded-xl border border-border-mid bg-surface p-4 sm:p-5">
           <h2 id="bk-how" className="m-0 mb-3 font-condensed font-bold text-[15px] text-white">Cómo funciona</h2>
           <ul className="m-0 pl-4.5 list-disc flex flex-col gap-1.5 text-sm text-soft leading-relaxed">
-            <li>{club.mp_connected ? 'Pagás online con Mercado Pago al reservar. El turno se confirma solo.' : 'Pedís el turno y el club lo confirma. Te avisamos por la app.'}</li>
+            {comoFunciona(club).map((t) => <li key={t}>{t}</li>)}
             <li>Podés reservar hasta {MAX_SLOTS_PER_BOOKING / 2} h seguidas, con hasta {club.booking_horizon_days ?? 14} días de anticipación.</li>
             {grid.some((d) => d.open && d.to <= d.from) && <li>Los turnos después de medianoche aparecen en el día del club.</li>}
             <li>Si cancelás, el club recibe el aviso al instante.</li>

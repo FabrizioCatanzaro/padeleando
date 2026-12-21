@@ -1,3 +1,4 @@
+import { refundOnCancel } from './bookingPolicy.js'
 import { addMinutes } from '../components/Club/scheduleGrid'
 
 // Helpers compartidos por ClubBookingManage y MyBookingsView
@@ -38,6 +39,18 @@ export function groupBookings(rows) {
         created_by_name: r.created_by_name ?? null,
         decided_by_name: r.decided_by_name ?? null,
         payment_status: r.payment_status ?? null,
+        pay_mode: r.pay_mode ?? null,
+        online_amount: r.online_amount != null ? Number(r.online_amount) : null,
+        deposit_amount: r.deposit_amount != null ? Number(r.deposit_amount) : null,
+        balance_amount: r.balance_amount != null ? Number(r.balance_amount) : null,
+        amount_paid: r.amount_paid != null ? Number(r.amount_paid) : null,
+        hold_until: r.hold_until ?? null,
+        cancel_until: r.cancel_until ?? null,
+        checkout_url: r.checkout_url ?? null,
+        refund_amount: r.refund_amount != null ? Number(r.refund_amount) : null,
+        refund_status: r.refund_status ?? null,
+        balance_paid_at: r.balance_paid_at ?? null,
+        balance_paid_by_name: r.balance_paid_by_name ?? null,
         other_pending_count: r.other_pending_count ?? 0,
         slots: [],
         totalPrice: 0,
@@ -61,3 +74,31 @@ export function groupBookings(rows) {
     }
   })
 }
+
+// Qué pasa con la plata si el jugador cancela ahora
+export function cancelPreview(g, now = new Date()) {
+  if (g.status === 'awaiting_payment') return 'Todavía no pagaste: si lo soltás, el turno queda libre.'
+  const paid = g.amount_paid ?? 0
+  if (!paid) return null
+  const { refund, kept, late } = refundOnCancel({ by: 'player', paid, deposit: g.deposit_amount, cancelUntil: g.cancel_until, now })
+  if (!late) {
+    const until = g.cancel_until ? new Date(g.cancel_until) : null
+    const cuando = until ? ` hasta el ${until.toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric', month: 'numeric' })} a las ${until.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}` : ''
+    return `Cancelás con reintegro total${cuando}.`
+  }
+  return refund > 0
+    ? `Ya pasó el plazo: si cancelás, el club conserva ${formatPesos(kept)} y te devolvemos ${formatPesos(refund)}.`
+    : `Ya pasó el plazo: si cancelás, el club conserva lo que pagaste.`
+}
+
+// "Seña pagada $19.800 · pagás en el club $46.200"
+export function pagoTexto(g) {
+  const paid = g.amount_paid ?? 0
+  if (g.status === 'awaiting_payment') return 'Falta pagar para confirmar el turno'
+  if (g.pay_mode === 'deposit' && paid) return `Seña pagada ${formatPesos(paid)} · pagás en el club ${formatPesos(g.balance_amount ?? 0)}`
+  if (paid) return `Pagaste por la app ${formatPesos(paid)}`
+  if (g.pay_mode === 'club') return 'Pagás en el club'
+  return null
+}
+
+const formatPesos = (n) => `$${Math.round(Number(n)).toLocaleString('es-AR')}`

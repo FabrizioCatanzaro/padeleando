@@ -9,7 +9,7 @@ PADELEANDO is a full-stack web app for managing padel tennis tournaments. It sup
 ## Current Status (updated 2026-12-20)
 
 - **In progress: Clubes base** — branch `feat/clubes-base` (both repos), stage A of the plan Club (Project doc `claude/plan-club.md`). Province and locality for clubs, the location filter, "Solicitar club" with the owner claim and the admin location review (see [Clubes y ubicación](#clubes-y-ubicación)). Mockup: https://claude.ai/artifact/6UySQdZE4u4ReJxggKXUxW. Pending: the real test, and "Completar con Georef" once in Admin › Clubes › Ubicaciones after the deploy.
-- **In progress: Reservas v2** — branch `feat/reservas-v2` (both repos), stage B of the club plan (Project doc `claude/plan-club.md`). B1 and B2 done: price bands, courts without light and the light fee (see [Precios de reservas](#precios-de-reservas)); club staff with permissions by area (see [Encargados de club](#encargados-de-club)).
+- **In progress: Reservas v2** — branch `feat/reservas-v2` (both repos), stage B of the club plan (Project doc `claude/plan-club.md`). B1 and B2 done: price bands, courts without light and the light fee (see [Precios de reservas](#precios-de-reservas)); club staff with permissions by area (see [Encargados de club](#encargados-de-club)). B3 done: online full payment, deposit or pay at the club, 10-min hold, cancellation deadline and refunds (see [Cobro de reservas](#cobro-de-reservas)).
 - **In progress: Panel de admin** — branch `feat/admin` (both repos). Administración is a module with Resumen · Usuarios · Torneos · Clubes · Notificaciones (see [Administración](#administración)). Plan: Project doc `claude/admin-plan.md`. Mockup: https://claude.ai/artifact/LZVgbwzhvAVnmdGcDLRwLT
 - **In progress: Ayuda** — branch `feat/ayuda` (front only). The footer keeps only the logo, "© year Padeleando" and the version; its links moved to `/ayuda`, which replaces the tutorial with screenshots and the old FAQ (see [Ayuda](#ayuda)).
 - **In progress: Editar categoría** — branch `feat/categoria-editar` (front only, no API change). The category edit moved to its own page, `/cat/:id/editar`, and every on/off setting uses one switch (see [Editar categoría](#editar-categoría)).
@@ -396,6 +396,13 @@ Rules that keep the three from drifting:
 - `GET /clubs/:id` returns `can_manage` (owner, admin or `config`), `viewer_perms` and `can_manage_bookings` (also `reservas`). Use those, never `is_owner`, to show management UI. Mercado Pago and the owner's visibility stay owner-only.
 - `user.owned_clubs` includes the clubs where the user is staff (`is_owner`, `perms`), so "Tus clubes" lists them too.
 - `Club/Encargados/EncargadosEditor.jsx` lives in `/club/:id/editar` until the club panel exists. Invites arrive as `club_staff_invite` notifications (accept/reject like `collab_invite`) or through `/invitacion/:token` (`kind: 'club_staff'`).
+
+### Cobro de reservas
+
+- `utils/bookingPolicy.js` mirrors the API's `lib/bookingPolicy.js`; use `payConfig(club)` and `payOptions(...)` instead of reading `club.mp_connected` to decide how a player pays.
+- `BookingFormModal` lets the player pick "Pagar todo ahora", "Pagar una seña" or "Pagar en el club" (only when there is more than one), shows the cancellation rule and goes to `checkout_url` with `window.location.assign`.
+- `Club/ReservasConfig/` is the Reservas card of `/club/:id/editar` (confirmation, ways to pay, deposit, horizon and cancellation deadline), saved with the page bar. Helpers in `reservasForm.js`.
+- `ClubBookingManage` shows how each booking was paid, the balance with "Marcar el saldo como cobrado", refunds, and `awaiting_payment` as "Pagando". The player's lists show `pagoTexto(g)`, a "Pagar" link while the hold lasts and `cancelPreview(g)` before cancelling (`utils/bookings.js`).
 
 ### Interruptores
 

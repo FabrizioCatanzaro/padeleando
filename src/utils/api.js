@@ -185,6 +185,7 @@ export const api = {
       list:         (clubId, from, to) => req('GET',  `/clubs/${clubId}/bookings?from=${from}&to=${to}`),
       create:       (clubId, body)     => req('POST', `/clubs/${clubId}/bookings`, body),
       createManual: (clubId, body)     => req('POST', `/clubs/${clubId}/bookings/manual`, body),
+      markBalancePaid: (clubId, groupId) => req('PATCH', `/clubs/${clubId}/bookings/${groupId}`, { balance_paid: true }),
       manage:       (clubId)           => req('GET',   `/clubs/${clubId}/bookings/manage`),
       occupancy:    (clubId)           => req('GET',   `/clubs/${clubId}/bookings/occupancy`),
       decide:       (clubId, groupId, body) => req('PATCH', `/clubs/${clubId}/bookings/${groupId}`, body),
