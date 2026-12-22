@@ -414,7 +414,7 @@ Rules that keep the three from drifting:
 
 ### Panel del club
 
-- `/club/:id/panel` (`ClubPanel/ClubPanelView.jsx`) lives outside the Layout: its own sidebar (from 1024 px) or top bar with tabs, no ads, no bottom nav. Sections by permission: Agenda and Reservas (`can_manage_bookings`), Configuración (`can_manage` or admin); Caja, Bar, Stock and Reportes show "Pronto". `?tab=` and `?sec=` keep the place.
+- `/club/:id/panel` (`ClubPanel/ClubPanelView.jsx`) lives outside the Layout: its own sidebar (from 1024 px) or top bar with tabs, no ads, no bottom nav. Sections by permission: Agenda and Reservas (`can_manage_bookings`), Configuración (`can_manage` or admin), Caja and Bar (caja permission), Stock; Reportes shows "Pronto". `?tab=` and `?sec=` keep the place.
 - Agenda (`Agenda.jsx`, one `GET /clubs/:id/agenda` per day): day strip and `OtraFecha` (180 days), KPIs (turns, occupancy, pending, collected by the app), a timeline per court from 1024 px (blocks Fijo / Eventual / Por confirmar / Pagando, past and "Sin luz" shaded, free half hours open "Marcar como reservado") and a list below. Right column: Por confirmar and Avisos de falta. Pure rules in `agendaBlocks.js` (tests in `test/clubPanelAgenda.test.js`): never name a file in that folder like a component in lowercase (`agenda.js` next to `Agenda.jsx` breaks the import on Windows).
 - `ReservaDetalle.jsx` is the side sheet of a booking (player, WhatsApp, payment and balance, cancellation, history, confirm, reject or free) or of a fixed-turn date (skip or release). `NuevaReservaModal.jsx` picks court, start and duration before the manual block.
 - Reservas reuses `ClubBookingManage` (lists and TURNOS FIJOS). Configuración has Reservas (`PATCH /booking-settings`), Precios (`PreciosEditor`: the base price of each court, the bands, the light fee and "Probá un precio", one save button), Encargados and Datos del club (`ClubDatosForm`).
@@ -427,7 +427,7 @@ Rules that keep the three from drifting:
 - `ClubPanel/Shop/`: `CajaBarConfig` (Configuración › Caja y bar: cajas with opening float and one principal, payment methods with switches and own ones, bar tables, court tabs and kitchen orders, food extras with price, categories with the extras switch and their order), `Stock` (panel › Stock › Productos: filters, table, Compras and Proveedores "Pronto") and `ProductoModal` (photo, category, price, optional cost with the margin, stock control, registers where it sells, archive).
 - Rules in `utils/clubShop.js` (tests in `test/clubShop.test.js`): `shopPerms` (caja, stock, config from `viewer_perms`; owner and admin everything), `shopForm` / `shopPayload` / `shopError`, `productForm` / `productPayload` / `productError`, `marginText`, `stockState`.
 - One `GET /clubs/:id/shop` feeds both screens; Caja y bar saves everything with one `PUT` and the panel's `SaveBar`. Products save on the spot, photo after the product exists.
-- The panel shows Stock to whoever has stock or config; Bar and Reportes stay "Pronto" until their stage.
+- The panel shows Stock to whoever has stock or config; Reportes stays "Pronto" until its stage.
 
 ### Plan Club
 
@@ -455,6 +455,15 @@ Rules that keep the three from drifting:
 - The Caja adds the queue to the expected totals and lists it first ("En cola"); the banner says how many are waiting. Opening and closing need the network, and closing waits until the session's queue is empty.
 - Vender keeps the last catalog in `localStorage` (`padeleando:catalogo:<club>`) and uses it when the network drops; a queued sale lowers the stock shown on the spot.
 - The panel itself still needs the network to load: there is no service worker for it.
+
+### Bar del club
+
+- `ClubPanel/Bar/` (lazy, caja permission): `Bar` (open accounts and what is left to collect, "Vender sin mesa" to Caja › Vender through `?tab=caja&vender=1`, one card per table, free tables open with an optional name, and Comandas para la cocina with "Marcar entregadas") and `Cuenta` (`?cuenta=<id>`: items with "en cocina" and "sin cargar", Del catálogo and Sin cargar, quitar, Pidió la cuenta, the total, Dividir entre N with editable names, Cobrar per part and Cobrar lo que falta).
+- `Caja/Venta/Catalogo.jsx` is the product grid shared by Vender and the account; `Adicionales` and `ProductoLibre` take `addLabel`. `linePayload` (`utils/sale.js`) is the line the API expects, for a sale and for a tab.
+- Rules in `utils/tabs.js` (tests in `test/tabs.test.js`): `splitEqual` (the remainder goes to the first part), `tabParts` (a part is paid when a payment carries its name), `defaultNames`, `elapsed`, `tableGrid`, `payRegister` (the chosen open register, else the main one, else the first open) and `kitchenGroups`.
+- A part's name travels as the payment's `label`, so who paid survives a reload; the names of the split are kept in `localStorage` (`padeleando:cuenta-partes:<tab>`) until the account closes.
+- Every write answers `{ bar, tab }` and replaces both. The bar refreshes every 30 s while visible and no account is open.
+- Caja › Cuentas abiertas lists `cash.open_tabs` and links to each account.
 
 ### Interruptores
 

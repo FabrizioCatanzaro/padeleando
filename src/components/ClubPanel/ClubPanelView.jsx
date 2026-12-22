@@ -17,16 +17,17 @@ const Configuracion = lazy(() => import('./Configuracion'))
 const ClubBookingManage = lazy(() => import('../Club/ClubBookingManage'))
 const Stock = lazy(() => import('./Shop/Stock'))
 const Caja = lazy(() => import('./Caja/Caja'))
+const Bar = lazy(() => import('./Bar/Bar'))
 
 const SECCIONES = [
   { id: 'agenda', label: 'Agenda', icon: CalendarDays, need: 'reservas' },
   { id: 'reservas', label: 'Reservas', icon: ClipboardList, need: 'reservas' },
   { id: 'caja', label: 'Caja', icon: Receipt, need: 'caja' },
+  { id: 'bar', label: 'Bar', icon: ShoppingCart, need: 'caja' },
   { id: 'stock', label: 'Stock', icon: Package, need: 'stock' },
   { id: 'config', label: 'Configuración', icon: Settings, need: 'config' },
 ]
 const PRONTO = [
-  { label: 'Bar', icon: ShoppingCart },
   { label: 'Reportes', icon: BarChart3 },
 ]
 
@@ -135,6 +136,7 @@ export default function ClubPanelView() {
               </>
             )}
             {tab === 'caja' && <Caja club={club} />}
+            {tab === 'bar' && <Bar club={club} />}
             {tab === 'stock' && <Stock club={club} />}
             {tab === 'config' && <Configuracion club={club} me={user} onChange={(patch) => setClub((c) => ({ ...c, ...patch }))} />}
           </Suspense>

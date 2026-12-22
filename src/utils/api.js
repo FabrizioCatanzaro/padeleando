@@ -177,6 +177,17 @@ export const api = {
     shop:            (clubId)       => req('GET',   `/clubs/${clubId}/shop`),
     shopConfig:      (clubId, body) => req('PUT',   `/clubs/${clubId}/shop/config`, body),
     planRequest:     (clubId, body) => req('POST',  `/clubs/${clubId}/plan-request`, body),
+    bar: {
+      get:       (clubId)                 => req('GET',    `/clubs/${clubId}/bar`),
+      tab:       (clubId, tabId)          => req('GET',    `/clubs/${clubId}/bar/tabs/${tabId}`),
+      open:      (clubId, body)           => req('POST',   `/clubs/${clubId}/bar/tabs`, body),
+      update:    (clubId, tabId, body)    => req('PATCH',  `/clubs/${clubId}/bar/tabs/${tabId}`, body),
+      addItems:  (clubId, tabId, items)   => req('POST',   `/clubs/${clubId}/bar/tabs/${tabId}/items`, { items }),
+      voidItem:  (clubId, tabId, itemId)  => req('DELETE', `/clubs/${clubId}/bar/tabs/${tabId}/items/${itemId}`),
+      cancel:    (clubId, tabId)          => req('POST',   `/clubs/${clubId}/bar/tabs/${tabId}/cancel`),
+      pay:       (clubId, tabId, body)    => req('POST',   `/clubs/${clubId}/bar/tabs/${tabId}/payments`, body),
+      delivered: (clubId, itemIds)        => req('POST',   `/clubs/${clubId}/bar/kitchen/delivered`, { item_ids: itemIds }),
+    },
     cash: {
       get:      (clubId)                  => req('GET',  `/clubs/${clubId}/cash`),
       open:     (clubId, body)            => req('POST', `/clubs/${clubId}/cash/open`, body),

@@ -85,13 +85,18 @@ export function paymentError({ total, method, split, method2, amount2 }) {
   return null
 }
 
+/** Un producto como lo espera la API: del catálogo con sus adicionales, o sin cargar con su precio. */
+export function linePayload(l) {
+  return l.product_id
+    ? { product_id: l.product_id, qty: l.qty, unlisted: !!l.unlisted, extras: (l.extras ?? []).map((e) => (e.id ? { id: e.id } : { name: e.name, price: e.price })), removals: l.removals ?? [], note: l.note || null }
+    : { name: l.name, price: l.unit_price, qty: l.qty, note: l.note || null }
+}
+
 export function salePayload(lines, { sessionId, payments }) {
   return {
     session_id: sessionId,
     total: saleTotal(lines),
     payments,
-    items: lines.map((l) => (l.product_id
-      ? { product_id: l.product_id, qty: l.qty, unlisted: !!l.unlisted, extras: l.extras.map((e) => (e.id ? { id: e.id } : { name: e.name, price: e.price })), removals: l.removals, note: l.note || null }
-      : { name: l.name, price: l.unit_price, qty: l.qty, note: l.note || null })),
+    items: lines.map(linePayload),
   }
 }

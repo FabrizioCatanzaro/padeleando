@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowDownLeft, ArrowUpRight, CloudOff, Lock, LockOpen, Package, Receipt, RotateCw, ShoppingCart, Trash2 } from 'lucide-react'
 import { api } from '../../../utils/api'
 import { formatMoney } from '../../../utils/money'
@@ -19,7 +20,7 @@ import Historial from './Historial'
 const Venta = lazy(() => import('./Venta/Venta'))
 
 const chip = (on) => `shrink-0 min-h-10 px-3.5 rounded-full border text-[14px] font-semibold cursor-pointer inline-flex items-center gap-2 ${on ? 'bg-brand text-base border-brand' : 'bg-transparent text-content border-border-strong hover:border-soft'}`
-const pick = (r) => ({ registers: r.registers, payment_methods: r.payment_methods, low_stock: r.low_stock })
+const pick = (r) => ({ registers: r.registers, payment_methods: r.payment_methods, low_stock: r.low_stock, open_tabs: r.open_tabs ?? [] })
 const TONE = { danger: 'border-danger/50 bg-danger/10', premium: 'border-premium/50 bg-premium/10', secondary: 'border-border-mid bg-surface' }
 const tabCls = (on) => `px-1 h-11 border-0 border-b-2 bg-transparent text-[14px] cursor-pointer ${on ? 'border-brand text-white font-bold' : 'border-transparent text-secondary font-semibold'}`
 
@@ -30,7 +31,8 @@ export default function Caja({ club }) {
   const [cash, setCash] = useState(null)
   const [error, setError] = useState(null)
   const [regId, setRegId] = useState(null)
-  const [vista, setVista] = useState('hoy')
+  const [params, setParams] = useSearchParams()
+  const [vista, setVista] = useState(() => (params.get('vender') ? 'vender' : 'hoy'))
   const [modal, setModal] = useState(null)
   const queue = useCashQueue(club.id, (r) => setCash(pick(r)))
 
@@ -63,7 +65,7 @@ export default function Caja({ club }) {
         <Venta club={club} register={reg} methods={cash.payment_methods.filter((m) => m.active && m.kind !== 'account')}
           canSaveProducts={shopPerms(club, user?.role === 'admin').stock} online={queue.online} queued={enCola.length}
           onQueue={queue.enqueue} onOffline={queue.setOnline}
-          onBack={() => setVista('hoy')} onSold={(r) => setCash(pick(r))} />
+          onBack={() => { setVista('hoy'); if (params.get('vender')) setParams({ tab: 'caja' }, { replace: true }) }} onSold={(r) => setCash(pick(r))} />
       </Suspense>
     )
   }
@@ -172,7 +174,18 @@ export default function Caja({ club }) {
           <aside className="flex flex-col gap-4">
             <div className="rounded-2xl border border-border-mid bg-surface p-4">
               <h2 className="m-0 mb-1 text-[15px] font-bold text-white flex items-center gap-2"><Receipt size={16} className="text-brand" aria-hidden="true" /> Cuentas abiertas</h2>
-              <p className="m-0 text-[14px] text-secondary leading-relaxed">Las mesas y la cuenta de cada cancha llegan con el bar, en la próxima etapa.</p>
+              {!cash.open_tabs.length ? <p className="m-0 text-[14px] text-secondary leading-relaxed">No hay mesas ni canchas con cuenta abierta.</p> : (
+                <ul className="list-none m-0 mt-2 p-0 flex flex-col">
+                  {cash.open_tabs.map((t) => (
+                    <li key={t.id}>
+                      <Link to={`?tab=bar&cuenta=${t.id}`} className="flex justify-between gap-3 py-2 border-t border-border first:border-t-0 text-[14px] no-underline hover:text-white">
+                        <span className="text-content truncate">{t.label}{t.asked_bill && <span className="text-premium"> · pidió la cuenta</span>}</span>
+                        <span className="text-white font-bold tabular-nums">{formatMoney(t.remaining)}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
             {cash.low_stock.length > 0 && (
               <div className="rounded-2xl border border-border-mid bg-surface p-4">

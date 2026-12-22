@@ -11,7 +11,7 @@ import { Stepper } from './parts'
 const onlyDigits = (v) => v.replace(/\D/g, '').slice(0, 7)
 
 // Comida con adicionales que suman, cosas que se quitan sin cambiar el precio y nota para la cocina
-export default function Adicionales({ product, extras, line, removalHints = [], onClose, onSave, onRemove }) {
+export default function Adicionales({ product, extras, line, removalHints = [], addLabel = 'Agregar a la venta', onClose, onSave, onRemove }) {
   const [sel, setSel] = useState(line?.extras ?? [])
   const [removals, setRemovals] = useState(line?.removals ?? [])
   const [note, setNote] = useState(line?.note ?? '')
@@ -98,7 +98,7 @@ export default function Adicionales({ product, extras, line, removalHints = [], 
       <div className="flex gap-2">
         {line ? <Btn type="button" variant="danger" className="flex-1 min-h-12" onClick={onRemove}>Quitar de la venta</Btn>
           : <Btn type="button" className="flex-1 min-h-12" onClick={onClose}>Cancelar</Btn>}
-        <Btn type="submit" variant="primary" className="flex-[2] min-h-12">{line ? 'Guardar' : 'Agregar a la venta'}</Btn>
+        <Btn type="submit" variant="primary" className="flex-[2] min-h-12">{line ? 'Guardar' : addLabel}</Btn>
       </div>
     </ModalShell>
   )

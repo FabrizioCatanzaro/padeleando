@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, ChevronUp, Package, Plus, Search } from 'lucide-react'
+import { ArrowLeft, ChevronUp } from 'lucide-react'
 import { api } from '../../../../utils/api'
 import { formatMoney } from '../../../../utils/money'
-import { clubPhotoUrl } from '../../../../utils/clubPhotos'
-import { stockState } from '../../../../utils/clubShop'
 import { addLine, productsFor, replaceLine, saleCount, saleTotal, salePayload, salePayments, setQty } from '../../../../utils/sale'
 import { useToast } from '../../../../context/useToast'
 import { isNetworkError, newClientId } from '../../../../utils/cashQueue'
@@ -11,19 +9,11 @@ import Btn from '../../../shared/Btn'
 import Adicionales from './Adicionales'
 import ProductoLibre from './ProductoLibre'
 import Ticket from './Ticket'
-import { chip } from './styles'
+import Catalogo from './Catalogo'
 
 const salePayloadLabel = (lines) => lines.map((l) => `${l.qty} ${l.name}`).join(', ').slice(0, 120)
 const readJSON = (store, key, fallback) => { try { return JSON.parse(store.getItem(key)) ?? fallback } catch { return fallback } }
 const writeJSON = (store, key, v) => { try { store.setItem(key, JSON.stringify(v)) } catch { /* sin almacenamiento */ } }
-
-function tileSub(p, conAdicionales) {
-  const st = stockState(p)
-  if (st === 'out') return { t: 'Sin stock', c: 'text-danger' }
-  if (p.track_stock) return { t: `Quedan ${p.stock_qty}`, c: st === 'low' ? 'text-premium' : 'text-secondary' }
-  if (conAdicionales) return { t: 'Con adicionales', c: 'text-secondary' }
-  return { t: '', c: '' }
-}
 
 // Venta de mostrador: catálogo de la caja a la izquierda, la venta y el cobro a la derecha
 export default function Venta({ club, register, methods, canSaveProducts, online, queued, onQueue, onOffline, onBack, onSold }) {
@@ -33,8 +23,6 @@ export default function Venta({ club, register, methods, canSaveProducts, online
   const shopKey = `padeleando:catalogo:${club.id}`
   const [shop, setShop] = useState(null)
   const [error, setError] = useState(null)
-  const [cat, setCat] = useState('todo')
-  const [q, setQ] = useState('')
   const [lines, setLines] = useState(() => readJSON(sessionStorage, ticketKey, []))
   const [pay, setPay] = useState(() => ({ method: methods.find((m) => m.kind === 'cash')?.id ?? methods[0]?.id, split: false }))
   const [modal, setModal] = useState(null)
@@ -59,9 +47,6 @@ export default function Venta({ club, register, methods, canSaveProducts, online
 
   const extrasCats = useMemo(() => new Set((shop?.categories ?? []).filter((c) => c.extras).map((c) => c.id)), [shop])
   const productos = useMemo(() => productsFor(shop, register.id), [shop, register.id])
-  const cats = (shop?.categories ?? []).filter((c) => productos.some((p) => p.category_id === c.id))
-  const busca = q.trim().toLowerCase()
-  const visibles = productos.filter((p) => (cat === 'todo' || p.category_id === cat) && (!busca || p.name.toLowerCase().includes(busca)))
   const total = saleTotal(lines)
   const byId = new Map(productos.map((p) => [p.id, p]))
 
@@ -136,48 +121,8 @@ export default function Venta({ club, register, methods, canSaveProducts, online
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_380px] items-start">
         <div className="min-w-0 flex flex-col gap-3">
-          <label className="flex items-center gap-2 bg-surface border border-border-mid rounded-xl px-3.5 focus-within:border-brand">
-            <Search size={16} className="text-muted shrink-0" aria-hidden="true" />
-            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar producto" aria-label="Buscar producto"
-              className="w-full min-w-0 h-11 bg-transparent border-0 text-white font-sans text-[15px] outline-none" />
-          </label>
-          <div className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]" role="group" aria-label="Categorías">
-            {[{ id: 'todo', name: 'Todo' }, ...cats].map((c) => <button key={c.id} type="button" aria-pressed={cat === c.id} className={`shrink-0 ${chip(cat === c.id)}`} onClick={() => setCat(c.id)}>{c.name}</button>)}
-          </div>
-
-          {!shop ? <div className="min-h-[50vh]" /> : (
-            <ul className="list-none m-0 p-0 grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-2.5">
-              {visibles.map((p) => {
-                const sub = tileSub(p, extrasCats.has(p.category_id))
-                const enVenta = lines.filter((l) => l.product_id === p.id).reduce((a, l) => a + l.qty, 0)
-                return (
-                  <li key={p.id}>
-                    <button type="button" onClick={() => tocar(p)}
-                      className={`relative w-full h-full min-h-[132px] text-left rounded-xl border bg-surface p-3 flex flex-col gap-2 cursor-pointer hover:border-soft ${enVenta ? 'border-brand' : 'border-border-mid'} ${sub.t === 'Sin stock' ? 'opacity-60' : ''}`}>
-                      <span className="w-11 h-11 rounded-lg bg-base border border-border overflow-hidden flex items-center justify-center shrink-0">
-                        {p.photo_url ? <img src={clubPhotoUrl(p.photo_url, { w: 88 })} alt="" width="44" height="44" loading="lazy" className="w-full h-full object-cover" /> : <Package size={17} className="text-dim" aria-hidden="true" />}
-                      </span>
-                      <span className="text-[14px] font-semibold text-white leading-snug line-clamp-2">{p.name}</span>
-                      <span className="mt-auto flex items-end justify-between gap-2">
-                        <span className={`text-[12px] ${sub.c}`}>{sub.t}</span>
-                        <span className="text-[15px] font-bold text-white tabular-nums">{formatMoney(p.price)}</span>
-                      </span>
-                      {enVenta > 0 && <span className="absolute top-2 right-2 min-w-6 h-6 px-1.5 rounded-full bg-brand text-base text-[12px] font-bold flex items-center justify-center" aria-label={`${enVenta} en la venta`}>{enVenta}</span>}
-                    </button>
-                  </li>
-                )
-              })}
-              <li>
-                <button type="button" onClick={() => setModal({ kind: 'libre' })}
-                  className="w-full h-full min-h-[132px] text-left rounded-xl border border-dashed border-border-strong bg-transparent p-3 flex flex-col gap-2 cursor-pointer hover:border-soft">
-                  <span className="w-11 h-11 rounded-lg border border-border-strong flex items-center justify-center text-brand"><Plus size={18} aria-hidden="true" /></span>
-                  <span className="text-[14px] font-semibold text-white">Producto sin cargar</span>
-                  <span className="mt-auto text-[12px] text-secondary">Nombre, precio y cantidad</span>
-                </button>
-              </li>
-            </ul>
-          )}
-          {shop && !visibles.length && busca && <p className="m-0 text-[14px] text-secondary">No hay productos con «{q.trim()}». Cargalo como producto sin cargar.</p>}
+          <Catalogo shop={shop} productos={productos} extrasCats={extrasCats} onPick={tocar} onLibre={() => setModal({ kind: 'libre' })}
+            cuenta={(id) => lines.filter((l) => l.product_id === id).reduce((a, l) => a + l.qty, 0)} />
         </div>
 
         <aside className="hidden lg:block sticky top-5 rounded-2xl border border-border-mid bg-surface p-4 max-h-[calc(100vh-40px)] overflow-y-auto">

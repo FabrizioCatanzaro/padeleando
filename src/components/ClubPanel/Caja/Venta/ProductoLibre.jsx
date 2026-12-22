@@ -9,7 +9,7 @@ import ModalShell from '../ModalShell'
 import { Stepper } from './parts'
 
 // Algo que no está en el catálogo: nombre, precio y cantidad; opcionalmente queda guardado
-export default function ProductoLibre({ club, canSave, onClose, onAdd }) {
+export default function ProductoLibre({ club, canSave, addLabel = 'Agregar a la venta', onClose, onAdd }) {
   const [name, setName] = useState('')
   const [price, setPrice] = useState('')
   const [qty, setQty] = useState(1)
@@ -53,7 +53,7 @@ export default function ProductoLibre({ club, canSave, onClose, onAdd }) {
       </div>
       <div className="flex gap-2">
         <Btn type="button" className="flex-1 min-h-12" onClick={onClose}>Cancelar</Btn>
-        <Btn type="submit" variant="primary" className="flex-[2] min-h-12" loading={saving} disabled={!listo}>Agregar a la venta</Btn>
+        <Btn type="submit" variant="primary" className="flex-[2] min-h-12" loading={saving} disabled={!listo}>{addLabel}</Btn>
       </div>
     </ModalShell>
   )
