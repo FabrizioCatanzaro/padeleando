@@ -23,3 +23,11 @@ test('planBanner', () => {
   const off = planBanner({ enabled: true, via: null, trial_ends_at: 'x', requested_at: 'y' }, { isOwner: true })
   assert.deepEqual([off.tone, off.canRequest, off.text], ['danger', false, 'Ya pediste el plan: te vamos a contactar.'])
 })
+
+test('abono: canchas activas por el turno de 1 h de la más cara (espejo de la API)', async () => {
+  const { clubMonthlyPrice, CLUB_MIN_PRICE } = await import('../src/utils/plan.js')
+  const c = (price_60, active = true) => ({ price_60, active })
+  assert.equal(clubMonthlyPrice([c(40000), c(40000), c(20000), c(30000)]), 160000)
+  assert.equal(clubMonthlyPrice([c(50000), c(90000, false)]), 50000)
+  assert.equal(clubMonthlyPrice([c(10000)]), CLUB_MIN_PRICE)
+})

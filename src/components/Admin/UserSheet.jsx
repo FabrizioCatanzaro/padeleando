@@ -65,6 +65,7 @@ export default function UserSheet({ id, onClose, onChanged }) {
   const courtesy = paid && sub.billing_period === 'trial'
   const manual = paid && !sub.mercado_pago && (sub.billing_period === 'monthly' || sub.billing_period === 'annual')
   const ownsClub = u?.clubs?.length > 0
+  const nuevoAbono = manual && sub.plan === 'club' && u.club_plan_price && u.club_plan_price !== Number(sub.amount) ? u.club_plan_price : null
 
   return (
     <>
@@ -109,9 +110,10 @@ export default function UserSheet({ id, onClose, onChanged }) {
                 </>
               ) : <div className="font-sans text-[14px] text-secondary">Gratis</div>}
               {ownsClub && <div className="font-sans text-[13px] text-muted mt-1.5">Dueño de {u.clubs.map((c) => c.name).join(', ')} · {trialText(u.club_trial_ends_at)}</div>}
+              {nuevoAbono && <div className="font-sans text-[13px] text-premium mt-1.5">Con las canchas y precios de hoy el abono es de {formatMoney(nuevoAbono)}: se cobra así desde la próxima renovación.</div>}
               <div className="flex flex-wrap gap-2 mt-3">
                 {courtesy && <button type="button" className={BTN} disabled={busy} onClick={() => run(() => api.admin.extendPlan(u.id, 30), 'Plan extendido 30 días.')}>Extender 30 días</button>}
-                {manual && <button type="button" className={BTN} disabled={busy} onClick={() => run(() => api.admin.renewPlan(u.id), sub.billing_period === 'annual' ? 'Abono renovado un año.' : 'Abono renovado un mes.')}>{sub.billing_period === 'annual' ? 'Renovar un año' : 'Renovar un mes'}</button>}
+                {manual && <button type="button" className={BTN} disabled={busy} onClick={() => run(() => api.admin.renewPlan(u.id), sub.billing_period === 'annual' ? 'Abono renovado un año.' : 'Abono renovado un mes.')}>{sub.billing_period === 'annual' ? 'Renovar un año' : 'Renovar un mes'}{nuevoAbono ? ` por ${formatMoney(nuevoAbono)}` : ''}</button>}
                 {ownsClub && !clubForm && <button type="button" className={BTN} onClick={() => setClubForm(true)}>{sub?.plan === 'club' ? 'Cargar otro abono' : 'Dar el plan Club'}</button>}
                 <button type="button" className={BTN} onClick={() => setModal({ kind: 'grant', plan: sub?.plan && sub.plan !== 'premium' ? sub.plan : 'combo', days: 30, preapproval: '' })}>{paid ? 'Cambiar plan' : 'Otorgar plan'}</button>
                 {paid && <button type="button" className={BTN_DANGER} onClick={() => setModal({ kind: 'revoke' })}>Revocar</button>}

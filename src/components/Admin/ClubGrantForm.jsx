@@ -36,7 +36,7 @@ export default function ClubGrantForm({ userId, suggested, courts, onDone, onCan
           <input inputMode="numeric" className={INPUT} value={form.amount} onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value.replace(/\D/g, '').slice(0, 9) }))} />
         </label>
       </div>
-      {suggested > 0 && <p className="m-0 font-sans text-[13px] text-muted">Sugerido: {formatMoney(suggested)} por mes{courts ? ` (${courts} canchas × turno de 1 h)` : ''}.</p>}
+      {suggested > 0 && <p className="m-0 font-sans text-[13px] text-muted">Sugerido: {formatMoney(suggested)} por mes{courts ? ` (${courts} canchas × el turno de 1 h de la más cara)` : ''}.</p>}
       <ErrorText>{error}</ErrorText>
       <div className="flex flex-wrap gap-2.5 justify-end">
         {extra}

@@ -461,7 +461,7 @@ function NotifText({ n, navigate }) {
         {clubPlanText(n)}{' '}
         {href && (
           <button onClick={() => navigate(href)} className="text-brand hover:underline bg-transparent border-none cursor-pointer p-0 font-mono text-[12px]">
-            {n.type === 'club_plan_request' ? 'Ver pedidos →' : 'Ir al panel →'}
+            {n.type === 'club_plan_request' ? 'Ver pedidos →' : n.type === 'club_plan_price' ? 'Ver la cuenta →' : 'Ir al panel →'}
           </button>
         )}
       </div>

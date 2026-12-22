@@ -82,7 +82,7 @@ function PlanCard({ plan, billing, highlighted, current, loading, onChoose }) {
           <>
             <p className="font-condensed font-bold text-2xl text-white">{info.priceLabel}</p>
             <p className="text-[11px] text-muted mt-1">
-              Canchas activas × precio del turno de 1 h. Mínimo AR${fmt(CLUB_MIN_PRICE)} por mes.
+              Canchas activas × el turno de 1 h de la cancha más cara. Mínimo AR${fmt(CLUB_MIN_PRICE)} por mes.
             </p>
           </>
         )}

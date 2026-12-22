@@ -112,8 +112,7 @@ export function clubMonthlyPrice(courts = []) {
   const active = courts.filter((c) => c.active !== false);
   const priced = active.map((c) => Number(c.price_60)).filter((p) => Number.isFinite(p) && p > 0);
   if (!active.length || !priced.length) return CLUB_MIN_PRICE;
-  const avg = priced.reduce((a, b) => a + b, 0) / priced.length;
-  return Math.max(CLUB_MIN_PRICE, Math.round(active.length * avg));
+  return Math.max(CLUB_MIN_PRICE, Math.round(active.length * Math.max(...priced)));
 }
 
 export const COMPARISON_PLANS = ['free', 'jugador_plus', 'organizador', 'combo'];

@@ -138,10 +138,19 @@ export function notifTitle(n) {
 export function clubPlanText(n) {
   if (n.type === 'club_trial_ending') return n.body === '1' ? 'Tu prueba del plan Club termina mañana. Pedí el plan desde el panel del club.' : 'Tu prueba del plan Club termina en menos de una semana. Pedí el plan desde el panel del club.'
   if (n.type === 'club_plan_request') return `${actor(n)} pidió el plan Club para ${n.body ?? 'su club'}`
+  if (n.type === 'club_plan_price') {
+    const d = (() => { try { return JSON.parse(n.body) } catch { return {} } })()
+    const $ = (v) => `$${Number(v ?? 0).toLocaleString('es-AR')}`
+    return `Cambiaron las canchas o los precios de ${d.club ?? 'un club'}: su abono pasa de ${$(d.from)} a ${$(d.to)} al renovarlo.`
+  }
   return `Ya tenés el plan Club ${n.body === 'annual' ? 'anual' : 'mensual'}. Caja, bar, stock y encargados quedan activos.`
 }
 
-export const clubPlanHref = (n) => (n.type === 'club_plan_request' ? '/admin/clubs/plan' : n.entity_id ? `/club/${n.entity_id}/panel` : null)
+export function clubPlanHref(n) {
+  if (n.type === 'club_plan_request') return '/admin/clubs/plan'
+  if (n.type === 'club_plan_price') return n.entity_id ? `/admin/users?u=${n.entity_id}` : '/admin/users'
+  return n.entity_id ? `/club/${n.entity_id}/panel` : null
+}
 
 export function notifSummary(n) {
   if (!n) return '';

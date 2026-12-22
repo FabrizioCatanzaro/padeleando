@@ -436,7 +436,8 @@ Rules that keep the three from drifting:
 - `ClubPanel/PlanClub.jsx`: `PlanBanner` at the top of the panel (trial days left, trial over, active plan with its amount and dates for the owner), `PedirPlan` (WhatsApp and a note, `api.clubs.planRequest`), `PlanLockNote` and `StaffSinPlan` (a staff member of a club without the plan sees only that).
 - Without the plan: Caja keeps the list, the closes and Cerrar, and disables Abrir, Ingreso, Egreso and Vender; Stock disables new and edit; Configuración › Caja y bar wraps the form in a disabled `fieldset` and hides the save bar.
 - Admin › Clubes › Plan Club (`/admin/clubs/plan`, `Admin/ClubPlanRequests.jsx`): each request with the owner's contact, courts, trial state and `ClubGrantForm`; a request without a club first shows `AsignarClub` (search among clubs without owner, Asignar) (monthly or annual, from a date, amount suggested from the courts). The user sheet shows the subscription's amount and dates, Renovar un mes/año and Dar el plan Club for any club owner. Rules in `utils/admin.js`: `clubGrantForm`, `clubGrantError`, `trialText`.
-- Notifications `club_trial_ending`, `club_plan_request` and `club_plan_granted` share `clubPlanText` and `clubPlanHref` (`utils/notifText.js`).
+- Notifications `club_trial_ending`, `club_plan_request`, `club_plan_granted` and `club_plan_price` (to the admin when courts or prices change the abono; it opens the owner's sheet) share `clubPlanText` and `clubPlanHref` (`utils/notifText.js`).
+- The abono is active courts × the 1 h price of the most expensive court (`clubMonthlyPrice` in `utils/plan.js`, mirror of the API). The user sheet shows the abono with today's courts when it differs, and "Renovar" charges it.
 
 ### Caja del club
 
