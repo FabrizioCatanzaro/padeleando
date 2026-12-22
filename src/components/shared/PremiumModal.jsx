@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import ClubPlanContact from './ClubPlanContact';
 import { X, Check, ChevronDown, Loader2, UserRound, Trophy, Layers, Building2 } from 'lucide-react';
 import { api } from '../../utils/api';
 import { useAuth } from '../../context/useAuth';
@@ -46,7 +47,7 @@ function PlanCard({ plan, billing, highlighted, current, loading, onChoose }) {
   return (
     <div className={`relative flex flex-col rounded-xl p-5 ${
       highlighted ? 'border-2 border-brand bg-brand/5' : 'border border-border-strong'
-    } ${available ? '' : 'opacity-70'}`}>
+    } ${available || plan === 'club' ? '' : 'opacity-70'}`}>
       {highlighted && available && (
         <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-brand text-black text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-widest whitespace-nowrap">
           Para vos
@@ -99,7 +100,7 @@ function PlanCard({ plan, billing, highlighted, current, loading, onChoose }) {
       <button
         type="button"
         onClick={() => onChoose(plan)}
-        disabled={!available || current || loading}
+        disabled={(!available && plan !== 'club') || current || loading}
         className={`w-full flex items-center justify-center gap-2 font-condensed font-bold tracking-wide py-3 rounded-xl transition cursor-pointer disabled:cursor-not-allowed ${
           highlighted
             ? 'bg-brand text-black hover:brightness-110 active:brightness-90 disabled:opacity-60'
@@ -107,7 +108,7 @@ function PlanCard({ plan, billing, highlighted, current, loading, onChoose }) {
         }`}
       >
         {loading && <Loader2 size={16} className="animate-spin" />}
-        {current ? 'Tu plan actual' : plan === 'club' ? 'Se pide desde el panel de tu club' : !available ? 'Próximamente' : loading ? 'Redirigiendo a Mercado Pago...' : `Elegir ${info.name}`}
+        {current ? 'Tu plan actual' : plan === 'club' ? 'Quiero el plan Club' : !available ? 'Próximamente' : loading ? 'Redirigiendo a Mercado Pago...' : `Elegir ${info.name}`}
       </button>
     </div>
   );
@@ -128,8 +129,10 @@ export default function PremiumModal({ onClose, reason, focus }) {
   const [openFaq, setOpenFaq] = useState(null);
   const [loadingPlan, setLoadingPlan] = useState(null);
   const [error, setError] = useState(null);
+  const [contacto, setContacto] = useState(false);
 
   async function handleCheckout(plan) {
+    if (plan === 'club') { setContacto(true); return; }
     setLoadingPlan(plan);
     setError(null);
     try {
@@ -147,6 +150,7 @@ export default function PremiumModal({ onClose, reason, focus }) {
         className="bg-surface border border-border-strong rounded-2xl w-full max-w-md lg:max-w-6xl xl:max-w-7xl relative"
         onClick={(e) => e.stopPropagation()}
       >
+        {contacto && <ClubPlanContact onClose={() => setContacto(false)} />}
         <button type="button" onClick={onClose} aria-label="Cerrar" className="absolute top-4 right-4 text-muted hover:text-white transition p-1 z-10 cursor-pointer">
           <X size={20} />
         </button>

@@ -356,6 +356,7 @@ export const api = {
     grantClubPlan: (userId, body)           => req('POST', `/admin/users/${userId}/grant-club-plan`, body),
     clubPlanRequests: (status)              => req('GET', `/admin/club-plan-requests${status ? `?status=${status}` : ''}`),
     dismissClubPlanRequest: (id)            => req('PATCH', `/admin/club-plan-requests/${id}`, { status: 'dismissed' }),
+    assignClubPlanRequest: (id, clubId)     => req('PATCH', `/admin/club-plan-requests/${id}/club`, { club_id: clubId }),
     revokePremium: (userId)                 => req('POST', `/admin/users/${userId}/revoke-premium`),
     deleteUser:    (userId)                 => req('DELETE', `/admin/users/${userId}`),
     setGender:     (userId, gender)         => req('PATCH', `/admin/users/${userId}/gender`, { gender }),
@@ -418,6 +419,8 @@ export const api = {
     tournaments: () => req('GET', '/me/tournaments'),
     organize:    () => req('GET', '/me/organize'),
     agenda:  (from, to) => req('GET', `/me/agenda${from ? `?from=${from}${to ? `&to=${to}` : ''}` : ''}`),
+    clubPlan: () => req('GET', '/me/club-plan'),
+    clubPlanRequest: (body) => req('POST', '/me/club-plan-request', body),
   },
   // Amistosos (routes/friendlies.js del back). `t` es el token de un partido visible solo por link.
   friendlies: {

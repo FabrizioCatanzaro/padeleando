@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { PADELEANDO_WHATSAPP } from '../../utils/contacto'
 import { Link } from 'react-router-dom'
 import { ChevronDown, ChevronRight, FileText, Info, Mail, ShieldCheck, UserPlus } from 'lucide-react'
 import AdBanner from '../shared/AdBanner'
@@ -8,7 +9,7 @@ import { WhatsAppIcon } from '../shared/ShareModal'
 import { GRUPOS } from './ayudaFaq'
 
 const MAIL = 'soporte@padeleando.ar'
-const WHATSAPP = 'https://wa.me/5491125031107'
+const WHATSAPP = PADELEANDO_WHATSAPP
 
 const ENLACES = [
   { to: '/sobre-nosotros', label: 'Sobre nosotros', icon: Info },
