@@ -9,11 +9,12 @@ import ModalShell from '../ModalShell'
 import { Stepper } from './parts'
 
 // Algo que no está en el catálogo: nombre, precio y cantidad; opcionalmente queda guardado
-export default function ProductoLibre({ club, canSave, addLabel = 'Agregar a la venta', onClose, onAdd }) {
+export default function ProductoLibre({ club, canSave, kitchenToggle = false, addLabel = 'Agregar a la venta', onClose, onAdd }) {
   const [name, setName] = useState('')
   const [price, setPrice] = useState('')
   const [qty, setQty] = useState(1)
   const [guardar, setGuardar] = useState(false)
+  const [cocina, setCocina] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
   const total = (Number(price) || 0) * qty
@@ -22,7 +23,7 @@ export default function ProductoLibre({ club, canSave, addLabel = 'Agregar a la 
   async function submit(e) {
     e.preventDefault()
     if (!listo) return
-    const base = { name: name.trim(), unit_price: Number(price), qty, unlisted: true }
+    const base = { name: name.trim(), unit_price: Number(price), qty, unlisted: true, kitchen: kitchenToggle && cocina }
     if (!guardar) return onAdd(base)
     setSaving(true); setError(null)
     try {
@@ -41,6 +42,10 @@ export default function ProductoLibre({ club, canSave, addLabel = 'Agregar a la 
         <MoneyInput id="libre-precio" label="Precio" value={price} onChange={setPrice} />
         <Stepper value={qty} onChange={setQty} />
       </div>
+      {kitchenToggle && (
+        <SwitchRow checked={cocina} onChange={setCocina} title={cocina ? 'Va a la cocina' : 'No va a la cocina'}
+          hint={cocina ? 'Aparece en las comandas del bar.' : 'Se entrega en el mostrador.'} />
+      )}
       {canSave && (
         <SwitchRow checked={guardar} onChange={setGuardar} title="Guardarlo en el catálogo"
           hint={guardar ? 'Aparece la próxima vez. Sin control de stock hasta que lo edites.' : 'Queda solo en esta venta.'} />

@@ -25,7 +25,7 @@ export function shopForm(shop) {
   return {
     registers: shop.registers.map((r) => ({ id: r.id, name: r.name, description: r.description ?? '', opening_float: str(r.opening_float), is_main: r.is_main })),
     payment_methods: shop.payment_methods.map((m) => ({ id: m.id, kind: m.kind, name: m.name, active: m.active })),
-    categories: shop.categories.map((c) => ({ id: c.id, name: c.name, extras: c.extras })),
+    categories: shop.categories.map((c) => ({ id: c.id, name: c.name, extras: c.extras, kitchen: !!c.kitchen })),
     extras: shop.extras.map((e) => ({ id: e.id, name: e.name, price: str(e.price) })),
     bar: { tables: String(shop.bar.tables), court_tabs: shop.bar.court_tabs, kitchen_orders: shop.bar.kitchen_orders },
   }
@@ -35,7 +35,7 @@ export function shopPayload(form) {
   return {
     registers: form.registers.map((r) => ({ id: r.id, name: trim(r.name), description: trim(r.description) || null, opening_float: num(r.opening_float) ?? 0, is_main: r.is_main })),
     payment_methods: form.payment_methods.map((m) => ({ id: m.id, kind: m.kind, name: trim(m.name), active: m.active })),
-    categories: form.categories.map((c) => ({ id: c.id, name: trim(c.name), extras: c.extras })),
+    categories: form.categories.map((c) => ({ id: c.id, name: trim(c.name), extras: c.extras, kitchen: c.kitchen })),
     extras: form.extras.map((e) => ({ id: e.id, name: trim(e.name), price: num(e.price) })),
     bar: { tables: Number(form.bar.tables || 0), court_tabs: form.bar.court_tabs, kitchen_orders: form.bar.kitchen_orders },
   }

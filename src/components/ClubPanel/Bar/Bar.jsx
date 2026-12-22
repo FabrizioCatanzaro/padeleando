@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { ChefHat, Clock, Plus, ShoppingCart } from 'lucide-react'
 import { api } from '../../../utils/api'
 import { formatMoney } from '../../../utils/money'
-import { elapsed, kitchenGroups, tableGrid } from '../../../utils/tabs'
+import { courtWhen, elapsed, kitchenGroups, tableGrid } from '../../../utils/tabs'
 import { lineDetail } from '../../../utils/sale'
 import { planLocked } from '../../../utils/clubPlan'
 import { useToast } from '../../../context/useToast'
@@ -58,12 +58,16 @@ export default function Bar({ club }) {
       </div>
       {locked && <PlanLockNote>Sin el plan Club, el bar queda para ver: no se abren mesas ni se cargan consumos.</PlanLockNote>}
 
-      {canchas.length > 0 && (
+      {(bar.court_tabs || canchas.length > 0) && (
         <section aria-labelledby="bar-canchas">
           <h2 id="bar-canchas" className="m-0 mb-3 text-[12px] font-bold tracking-wider uppercase text-secondary">Canchas</h2>
-          <ul className="list-none m-0 p-0 grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
-            {canchas.map((t) => <li key={t.id}><TabCard tab={t} onOpen={() => ir(t.id)} /></li>)}
-          </ul>
+          {!canchas.length ? (
+            <p className="m-0 text-[14px] text-secondary">La cuenta de cada turno se abre sola 15 minutos antes, con el saldo de la cancha.</p>
+          ) : (
+            <ul className="list-none m-0 p-0 grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+              {canchas.map((t) => <li key={t.id}><CourtCard tab={t} onOpen={() => ir(t.id)} /></li>)}
+            </ul>
+          )}
         </section>
       )}
 
@@ -130,6 +134,21 @@ function TabCard({ tab, number, onOpen }) {
       </span>
       <span className="text-[14px] text-content truncate">{number ? tab.name ?? 'Sin nombre' : `${tab.items} consumos`}</span>
       <span className="text-[13px] text-secondary inline-flex items-center gap-1"><Clock size={13} aria-hidden="true" /> {elapsed(tab.opened_at)}</span>
+      <span className="mt-auto font-condensed font-bold text-[20px] text-white tabular-nums">{formatMoney(tab.remaining)}</span>
+    </button>
+  )
+}
+
+function CourtCard({ tab, onOpen }) {
+  return (
+    <button type="button" onClick={onOpen}
+      className="w-full h-full min-h-[112px] rounded-xl border border-border-mid bg-surface p-3.5 text-left flex flex-col gap-1 cursor-pointer hover:border-soft">
+      <span className="flex items-start justify-between gap-2">
+        <span className="font-condensed font-bold text-[19px] text-white leading-tight">{tab.court_label}</span>
+        <span className="text-[11px] font-bold tracking-wider uppercase text-cyan shrink-0">Cancha</span>
+      </span>
+      <span className="text-[14px] text-content truncate">{tab.name ?? 'Sin nombre'}{tab.items ? ` · ${tab.items} consumos` : ''}</span>
+      {courtWhen(tab) && <span className="text-[13px] text-secondary inline-flex items-center gap-1"><Clock size={13} aria-hidden="true" /> {courtWhen(tab)}</span>}
       <span className="mt-auto font-condensed font-bold text-[20px] text-white tabular-nums">{formatMoney(tab.remaining)}</span>
     </button>
   )

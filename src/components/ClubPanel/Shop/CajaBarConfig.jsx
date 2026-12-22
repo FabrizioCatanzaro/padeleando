@@ -130,9 +130,9 @@ export default function CajaBarConfig({ club }) {
               onChange={(e) => set('bar', (b) => ({ ...b, tables: e.target.value.replace(/\D/g, '').slice(0, 2) }))} />
           </div>
           <SwitchRow checked={form.bar.court_tabs} onChange={(v) => set('bar', (b) => ({ ...b, court_tabs: v }))}
-            title="Cuenta de cada cancha" hint="Se abre antes del turno, con el saldo de la cancha." />
+            title="Cuenta de cada cancha" hint="Se abre sola 15 minutos antes del turno, con el saldo de la cancha." />
           <SwitchRow checked={form.bar.kitchen_orders} onChange={(v) => set('bar', (b) => ({ ...b, kitchen_orders: v }))}
-            title="Comandas para la cocina" hint="Las comidas quedan en una lista hasta que se entregan." />
+            title="Comandas para la cocina" hint="Lo de las categorías con Cocina queda en una lista hasta que se entrega, en mesas, canchas y mostrador." />
         </section>
 
         <section aria-labelledby="cb-adic" className={CARD}>
@@ -162,21 +162,27 @@ export default function CajaBarConfig({ club }) {
               <div key={c.id ?? `n${i}`} className={`${ROW} flex flex-wrap items-center gap-2`}>
                 <input className={`${INPUT} flex-1 min-w-[150px]`} aria-label="Nombre de la categoría" placeholder="Nombre" maxLength={30} value={c.name}
                   onChange={(e) => set('categories', (l) => setAt(l, i, { name: e.target.value }))} />
-                <span className="flex items-center gap-2 shrink-0 mr-auto text-[13px] text-content">
+                <span className="flex items-center gap-2 shrink-0 text-[13px] text-content">
                   <Switch checked={c.extras} label={`Adicionales en ${c.name || 'esta categoría'}`}
                     onChange={(v) => set('categories', (l) => setAt(l, i, { extras: v }))} />
                   <span aria-hidden="true">Adicionales</span>
                 </span>
+                <span className="flex items-center gap-2 shrink-0 text-[13px] text-content">
+                  <Switch checked={c.kitchen} label={`${c.name || 'Esta categoría'} va a la cocina`}
+                    onChange={(v) => set('categories', (l) => setAt(l, i, { kitchen: v }))} />
+                  <span aria-hidden="true">Cocina</span>
+                </span>
+                <span className="mr-auto" aria-hidden="true" />
                 <button type="button" className={ICON} aria-label="Subir" disabled={i === 0} onClick={() => set('categories', (l) => swap(l, i, -1))}><ChevronUp size={16} /></button>
                 <button type="button" className={ICON} aria-label="Bajar" disabled={i === form.categories.length - 1} onClick={() => set('categories', (l) => swap(l, i, 1))}><ChevronDown size={16} /></button>
                 <button type="button" className={ICON} aria-label={`Quitar ${c.name || 'la categoría'}`} onClick={() => set('categories', (l) => without(l, i))}><Trash2 size={15} /></button>
               </div>
             ))}
           </div>
-          <button type="button" className={ADD} onClick={() => set('categories', (l) => [...l, { id: null, name: '', extras: false }])}>
+          <button type="button" className={ADD} onClick={() => set('categories', (l) => [...l, { id: null, name: '', extras: false, kitchen: false }])}>
             <Plus size={15} aria-hidden="true" /> Nueva categoría
           </button>
-          <p className="m-0 text-[13px] text-secondary">El orden es el que aparece al vender. Si quitás una categoría, sus productos quedan sin categoría.</p>
+          <p className="m-0 text-[13px] text-secondary">El orden es el que aparece al vender. Con Cocina encendida, lo que se vende de esa categoría llega a las comandas. Si quitás una categoría, sus productos quedan sin categoría.</p>
         </section>
       </div>
 

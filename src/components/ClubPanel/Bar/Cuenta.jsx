@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, ChefHat, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ArrowLeft, ChefHat, Lightbulb, Pencil, Plus, Trash2 } from 'lucide-react'
 import { api } from '../../../utils/api'
 import { formatMoney } from '../../../utils/money'
-import { elapsed, defaultNames, payRegister, tabParts } from '../../../utils/tabs'
+import { courtWhen, defaultNames, elapsed, lightCharge, payRegister, tabParts, tabSplit } from '../../../utils/tabs'
 import { lineDetail, linePayload, productsFor } from '../../../utils/sale'
 import { newClientId } from '../../../utils/cashQueue'
 import { useToast } from '../../../context/useToast'
@@ -18,22 +18,23 @@ import { Stepper } from '../Caja/Venta/parts'
 import { chip } from '../Caja/Venta/styles'
 
 const H = 'm-0 text-[12px] font-bold tracking-wider uppercase text-secondary'
+const SELECT = `${INPUT} h-9 w-auto max-w-[9.5rem] py-0 text-[13px]`
 
-// Cuenta de una mesa o una cancha: consumos, cocina, partes iguales y cobro en la caja
+// Cuenta de una mesa o una cancha: consumos, cocina, división y cobro en la caja
 export default function Cuenta({ club, bar, tabId, locked, onBar, onBack }) {
   const { showToast } = useToast()
   const [tab, setTab] = useState(null)
   const [error, setError] = useState(null)
   const [shop, setShop] = useState(null)
   const [modal, setModal] = useState(null)
-  const [names, setNamesState] = useState(() => leerPartes(tabId))
+  const [split, setSplit] = useState(null)
   const [regId, setRegId] = useState(null)
   const [busy, setBusy] = useState(false)
-  const setNames = (n) => { setNamesState(n); guardarPartes(tabId, n) }
+  const [editando, setEditando] = useState(null)
 
   useEffect(() => {
     let alive = true
-    api.clubs.bar.tab(club.id, tabId).then((t) => { if (alive) setTab(t) }).catch((e) => { if (alive) setError(e.message) })
+    api.clubs.bar.tab(club.id, tabId).then((t) => { if (alive) { setTab(t); setSplit(tabSplit(t)) } }).catch((e) => { if (alive) setError(e.message) })
     return () => { alive = false }
   }, [club.id, tabId])
   useEffect(() => {
@@ -47,15 +48,19 @@ export default function Cuenta({ club, bar, tabId, locked, onBar, onBack }) {
   const extrasCats = useMemo(() => new Set((shop?.categories ?? []).filter((c) => c.extras).map((c) => c.id)), [shop])
 
   if (error) return <p className="m-0 text-sm text-danger">{error}</p>
-  if (!tab) return <div className="min-h-[60vh]" />
+  if (!tab || !split) return <div className="min-h-[60vh]" />
 
   const open = tab.status === 'open'
   const can = open && !locked
+  const court = tab.kind === 'court'
   const reg = payRegister(bar.registers, regId)
   const abiertas = bar.registers.filter((r) => r.session_id)
-  const partes = tabParts(tab, names ?? defaultNames(1))
+  const partes = tabParts(tab, split)
+  const porConsumo = split.mode === 'items' && split.names.length > 1
   const items = tab.items.filter((i) => !i.voided_at)
   const nItems = (id) => items.filter((i) => i.product_id === id).reduce((a, i) => a + i.qty, 0)
+  const luz = court ? lightCharge(bar.light_fee, tab.court_minutes) : 0
+  const conLuz = items.some((i) => !i.product_id && i.name === 'Luz')
 
   function aplicar(r, msg) {
     onBar(r.bar)
@@ -68,6 +73,16 @@ export default function Cuenta({ club, bar, tabId, locked, onBar, onBack }) {
     try { return aplicar(await fn(), msg) } catch (e) { showToast(e.message, 'error') } finally { setBusy(false) }
   }
   const sumar = (lines, msg) => run(() => api.clubs.bar.addItems(club.id, tab.id, lines.map(linePayload)), msg)
+  function guardarSplit(next, rename = null) {
+    setSplit(next)
+    api.clubs.bar.update(club.id, tab.id, { split: next, ...(rename ? { rename } : {}) }).then((r) => aplicar(r)).catch((e) => showToast(e.message, 'error'))
+  }
+  function renombrar(i) {
+    const names = split.names.map((x, k) => x.trim() || `Jugador ${k + 1}`)
+    const from = editando?.i === i ? editando.from : null
+    setEditando(null)
+    guardarSplit({ ...split, names }, from && from !== names[i] ? { from, to: names[i] } : null)
+  }
 
   function elegir(p) {
     if (extrasCats.has(p.category_id)) setModal({ kind: 'extras', product: p })
@@ -79,25 +94,31 @@ export default function Cuenta({ club, bar, tabId, locked, onBar, onBack }) {
       <div className="flex flex-wrap items-center gap-3 mb-5">
         <button type="button" onClick={onBack} aria-label="Volver al bar" className="w-10 h-10 rounded-lg border border-border-strong bg-transparent text-content cursor-pointer flex items-center justify-center hover:text-white"><ArrowLeft size={17} /></button>
         <div className="min-w-0 flex-1">
-          <p className="m-0 text-[12px] font-bold tracking-wider uppercase text-secondary">{open ? (tab.asked_bill ? 'Pidió la cuenta' : 'Abierta') : tab.status === 'closed' ? 'Cobrada' : 'Cerrada'} · {elapsed(tab.opened_at)}</p>
+          <p className="m-0 text-[12px] font-bold tracking-wider uppercase text-secondary">
+            {open ? (tab.asked_bill ? 'Pidió la cuenta' : 'Abierta') : tab.status === 'closed' ? 'Cobrada' : 'Cerrada'} · {court && courtWhen(tab) ? `Turno ${courtWhen(tab)}` : elapsed(tab.opened_at)}
+          </p>
           <h1 className="m-0 font-condensed font-bold text-[24px] text-white leading-tight flex items-center gap-2">
             {tab.label}
-            {can && tab.kind === 'table' && <button type="button" aria-label="Cambiar el nombre" onClick={() => setModal({ kind: 'nombre' })} className="w-8 h-8 rounded-lg border-0 bg-transparent text-secondary cursor-pointer hover:text-white flex items-center justify-center"><Pencil size={15} /></button>}
+            {can && !court && <button type="button" aria-label="Cambiar el nombre" onClick={() => setModal({ kind: 'nombre' })} className="w-8 h-8 rounded-lg border-0 bg-transparent text-secondary cursor-pointer hover:text-white flex items-center justify-center"><Pencil size={15} /></button>}
           </h1>
         </div>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_380px] items-start">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_380px] items-start">
         <section aria-labelledby="cta-consumos" className="rounded-2xl border border-border-mid bg-surface p-4 flex flex-col gap-3 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 id="cta-consumos" className={H}>Consumos</h2>
             {can && (
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Btn size="sm" className="min-h-10" onClick={() => setModal({ kind: 'catalogo' })}><Plus size={14} aria-hidden="true" /> Del catálogo</Btn>
                 <Btn size="sm" className="min-h-10" onClick={() => setModal({ kind: 'libre' })}><Plus size={14} aria-hidden="true" /> Sin cargar</Btn>
+                {luz > 0 && !conLuz && (
+                  <Btn size="sm" className="min-h-10" onClick={() => sumar([{ name: 'Luz', unit_price: luz, qty: 1 }], 'Luz sumada')}><Lightbulb size={14} aria-hidden="true" /> Luz {formatMoney(luz)}</Btn>
+                )}
               </div>
             )}
           </div>
+          {porConsumo && <p className="m-0 -mt-1 text-[13px] text-secondary">Elegí de quién es cada consumo. Lo que queda en «Todos» se reparte en partes iguales.</p>}
           {!items.length ? <p className="m-0 py-4 text-[14px] text-secondary">Todavía no hay consumos.</p> : (
             <ul className="list-none m-0 p-0">
               {items.map((i) => (
@@ -108,8 +129,15 @@ export default function Cuenta({ club, bar, tabId, locked, onBar, onBack }) {
                     {lineDetail(i) && <span className="block text-[13px] text-content">{lineDetail(i)}</span>}
                     <span className="flex flex-wrap gap-x-2 text-[12px] font-bold tracking-wide">
                       {i.kitchen === 'pending' && <span className="text-premium inline-flex items-center gap-1"><ChefHat size={12} aria-hidden="true" />en cocina</span>}
-                      {i.unlisted && <span className="text-premium">sin cargar</span>}
+                      {i.unlisted && !(court && i.name === 'Luz') && <span className="text-premium">sin cargar</span>}
                     </span>
+                    {porConsumo && (
+                      <select className={`${SELECT} mt-1.5`} aria-label={`De quién es ${i.name}`} disabled={!can} value={split.names.includes(i.part) ? i.part : ''}
+                        onChange={(e) => run(() => api.clubs.bar.setPart(club.id, tab.id, i.id, e.target.value || null))}>
+                        <option value="">Todos</option>
+                        {split.names.map((n) => <option key={n} value={n}>{n}</option>)}
+                      </select>
+                    )}
                   </span>
                   <span className="text-[15px] font-bold text-white tabular-nums text-right">{formatMoney(i.line_total)}</span>
                   {can ? <button type="button" aria-label={`Quitar ${i.name}`} onClick={() => setModal({ kind: 'anular', item: i })} className="w-8 h-8 rounded-lg border-0 bg-transparent text-dim cursor-pointer hover:text-danger flex items-center justify-center"><Trash2 size={15} /></button> : <span />}
@@ -117,14 +145,16 @@ export default function Cuenta({ club, bar, tabId, locked, onBar, onBack }) {
               ))}
             </ul>
           )}
-          {can && tab.kind === 'table' && !items.length && !tab.payments.length && (
+          {can && !items.length && !tab.payments.length && (
             <button type="button" className="self-start bg-transparent border-0 text-[13px] text-secondary underline cursor-pointer hover:text-white"
-              onClick={() => run(() => api.clubs.bar.cancel(club.id, tab.id), `${tab.label} cerrada`).then((r) => { if (r) onBack() })}>Cerrar la mesa sin cobrar</button>
+              onClick={() => run(() => api.clubs.bar.cancel(club.id, tab.id), `${tab.label} cerrada`).then((r) => { if (r) onBack() })}>
+              {court ? 'Cerrar la cuenta sin cobrar' : 'Cerrar la mesa sin cobrar'}
+            </button>
           )}
         </section>
 
-        <aside className="rounded-2xl border border-border-mid bg-surface p-4 flex flex-col gap-4">
-          {tab.cancha > 0 && <Fila label="Cancha" value={formatMoney(tab.cancha)} />}
+        <aside className="rounded-2xl border border-border-mid bg-surface p-4 flex flex-col gap-4 min-w-0">
+          {court && <Fila label={tab.cancha > 0 ? 'Saldo de la cancha' : 'Cancha'} value={tab.cancha > 0 ? formatMoney(tab.cancha) : 'Pagada'} />}
           <Fila label="Consumos" value={formatMoney(tab.consumos)} />
           <div className="flex items-baseline justify-between border-t border-border pt-3">
             <span className="text-[15px] font-bold text-white">Total</span>
@@ -146,7 +176,7 @@ export default function Cuenta({ club, bar, tabId, locked, onBar, onBack }) {
                 <span className="text-[14px] text-secondary">Falta cobrar</span>
                 <span className="font-condensed font-bold text-[22px] text-white tabular-nums">{formatMoney(tab.remaining)}</span>
               </div>
-              {can && tab.kind === 'table' && (
+              {can && !court && (
                 <SwitchRow checked={tab.asked_bill} onChange={(v) => run(() => api.clubs.bar.update(club.id, tab.id, { asked_bill: v }))}
                   title={tab.asked_bill ? 'Pidió la cuenta' : 'Todavía no pidió la cuenta'} hint="Se marca en la tarjeta de la mesa" />
               )}
@@ -154,19 +184,28 @@ export default function Cuenta({ club, bar, tabId, locked, onBar, onBack }) {
                 <>
                   <div className="flex items-center justify-between gap-3">
                     <span className="text-[14px] font-semibold text-white">Dividir entre</span>
-                    <Stepper size="sm" value={partes.length} onChange={(n) => setNames(defaultNames(n, names ?? []))} label="Cantidad de partes" />
+                    <Stepper size="sm" value={split.names.length} label="Cantidad de partes"
+                      onChange={(n) => guardarSplit({ ...split, names: defaultNames(n, split.names) })} />
                   </div>
-                  {partes.length > 1 && (
-                    <ul className="list-none m-0 p-0 flex flex-col gap-2">
-                      {partes.map((p, i) => (
-                        <li key={i} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 items-center">
-                          <input className={`${INPUT} h-10`} aria-label={`Nombre de la parte ${i + 1}`} value={p.label} maxLength={40} disabled={p.paid > 0}
-                            onChange={(e) => setNames(partes.map((x, k) => (k === i ? e.target.value : x.label)))} />
-                          {p.done ? <span className="text-[13px] font-bold text-green px-2">Pagó</span>
-                            : <Btn size="sm" className="min-h-10" disabled={!can || !reg} onClick={() => setModal({ kind: 'cobro', amount: p.amount, label: p.label })}>Cobrar {formatMoney(p.amount)}</Btn>}
-                        </li>
-                      ))}
-                    </ul>
+                  {split.names.length > 1 && (
+                    <>
+                      <div className="flex gap-1.5" role="group" aria-label="Cómo dividir">
+                        <button type="button" aria-pressed={!porConsumo} className={chip(!porConsumo)} onClick={() => guardarSplit({ ...split, mode: 'equal' })}>Partes iguales</button>
+                        <button type="button" aria-pressed={porConsumo} className={chip(porConsumo)} onClick={() => guardarSplit({ ...split, mode: 'items' })}>Por consumo</button>
+                      </div>
+                      <ul className="list-none m-0 p-0 flex flex-col gap-2">
+                        {partes.map((p, i) => (
+                          <li key={i} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 items-center">
+                            <input className={`${INPUT} h-10`} aria-label={`Nombre de la parte ${i + 1}`} value={split.names[i]} maxLength={40} disabled={p.paid > 0 || !can}
+                              onFocus={() => setEditando({ i, from: split.names[i] })}
+                              onChange={(e) => setSplit({ ...split, names: split.names.map((x, k) => (k === i ? e.target.value : x)) })}
+                              onBlur={() => renombrar(i)} />
+                            {p.done ? <span className="text-[13px] font-bold text-green px-2">Pagó</span>
+                              : <Btn size="sm" className="min-h-10" disabled={!can || !reg} onClick={() => setModal({ kind: 'cobro', amount: p.amount, label: p.label })}>Cobrar {formatMoney(p.amount)}</Btn>}
+                          </li>
+                        ))}
+                      </ul>
+                    </>
                   )}
                   {abiertas.length > 1 && (
                     <div className="flex flex-wrap gap-1.5" role="group" aria-label="Caja donde entra el cobro">
@@ -174,7 +213,7 @@ export default function Cuenta({ club, bar, tabId, locked, onBar, onBack }) {
                     </div>
                   )}
                   <Btn variant="primary" className="min-h-13 text-[16px]" disabled={!can || !reg || busy} onClick={() => setModal({ kind: 'cobro', amount: tab.remaining, label: null })}>
-                    Cobrar lo que falta {formatMoney(tab.remaining)}
+                    Cobrar <span className="max-[420px]:hidden">lo que falta</span> {formatMoney(tab.remaining)}
                   </Btn>
                   <p className="m-0 -mt-2 text-[13px] text-secondary text-center">{reg ? `Cada cobro entra a la caja ${reg.name}` : 'Abrí una caja para cobrar'}</p>
                 </>
@@ -197,7 +236,7 @@ export default function Cuenta({ club, bar, tabId, locked, onBar, onBack }) {
           onSave={(item) => { sumar([item], `${item.name} sumado`); setModal({ kind: 'catalogo' }) }} />
       )}
       {modal?.kind === 'libre' && (
-        <ProductoLibre addLabel="Sumar a la cuenta" club={club} canSave={false} onClose={() => setModal(null)}
+        <ProductoLibre addLabel="Sumar a la cuenta" club={club} canSave={false} kitchenToggle={bar.kitchen_orders} onClose={() => setModal(null)}
           onAdd={(item) => { sumar([item], `${item.name} sumado`); setModal(null) }} />
       )}
       {modal?.kind === 'anular' && (
@@ -209,18 +248,10 @@ export default function Cuenta({ club, bar, tabId, locked, onBar, onBack }) {
       )}
       {modal?.kind === 'cobro' && reg && (
         <Cobro club={club} tab={tab} reg={reg} methods={bar.payment_methods} amount={modal.amount} label={modal.label} onClose={() => setModal(null)}
-          onDone={(r) => { setModal(null); aplicar(r, r.closed ? `${tab.label} cobrada` : 'Cobro registrado'); if (r.closed) { guardarPartes(tabId, []); onBack() } }} />
+          onDone={(r) => { setModal(null); aplicar(r, r.closed ? `${tab.label} cobrada` : 'Cobro registrado'); if (r.closed) onBack() }} />
       )}
     </div>
   )
-}
-
-const partesKey = (id) => `padeleando:cuenta-partes:${id}`
-function leerPartes(id) {
-  try { const v = JSON.parse(localStorage.getItem(partesKey(id))); return Array.isArray(v) && v.length ? v : null } catch { return null }
-}
-function guardarPartes(id, names) {
-  try { if (names.length > 1) localStorage.setItem(partesKey(id), JSON.stringify(names)); else localStorage.removeItem(partesKey(id)) } catch { /* sin storage */ }
 }
 
 function Fila({ label, value }) {

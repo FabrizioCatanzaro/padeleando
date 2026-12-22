@@ -162,7 +162,7 @@ export default function Venta({ club, register, methods, canSaveProducts, online
           }} />
       )}
       {modal?.kind === 'libre' && (
-        <ProductoLibre club={club} canSave={canSaveProducts} onClose={() => setModal(null)}
+        <ProductoLibre club={club} canSave={canSaveProducts} kitchenToggle={!!shop?.bar?.kitchen_orders} onClose={() => setModal(null)}
           onAdd={(item, nuevo) => {
             if (nuevo) setShop((s) => ({ ...s, products: [...s.products, nuevo] }))
             cambiar((l) => addLine(l, item)); setModal(null)
