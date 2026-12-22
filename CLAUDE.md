@@ -424,10 +424,19 @@ Rules that keep the three from drifting:
 
 ### Catálogo del club
 
-- `ClubPanel/Shop/`: `CajaBarConfig` (Configuración › Caja y bar: cajas with opening float and one principal, payment methods with switches and own ones, bar tables, court tabs and kitchen orders, food extras with price, categories with the Adicionales and Cocina switches and their order), `Stock` (panel › Stock › Productos: filters, table, Compras and Proveedores "Pronto") and `ProductoModal` (photo, category, price, optional cost with the margin, stock control, registers where it sells, archive).
+- `ClubPanel/Shop/`: `CajaBarConfig` (Configuración › Caja y bar: cajas with opening float and one principal, payment methods with switches and own ones, bar tables, court tabs and kitchen orders, food extras with price, categories with the Adicionales and Cocina switches and their order), `Stock` (panel › Stock: Productos, Compras and Proveedores, see [Stock del club](#stock-del-club)) and `ProductoModal` (photo, category, price, optional cost with the margin, stock control, registers where it sells, archive).
 - Rules in `utils/clubShop.js` (tests in `test/clubShop.test.js`): `shopPerms` (caja, stock, config from `viewer_perms`; owner and admin everything), `shopForm` / `shopPayload` / `shopError`, `productForm` / `productPayload` / `productError`, `marginText`, `stockState`.
 - One `GET /clubs/:id/shop` feeds both screens; Caja y bar saves everything with one `PUT` and the panel's `SaveBar`. Products save on the spot, photo after the product exists.
 - The panel shows Stock to whoever has stock or config; Reportes stays "Pronto" until its stage.
+
+### Stock del club
+
+- `Stock` has three tabs in `?sec=`: Productos (default), `compras` and `proveedores`. It loads `GET /clubs/:id/shop` and `GET /clubs/:id/stock` (suppliers, last purchases, registers with their open session) in parallel.
+- **Ajustar** (`AjusteModal`, only for products that track stock): − / + or a typed difference, a reason (Rotura, Vencimiento, Consumo del club, Conteo, Otro, which asks for a note) and what is left.
+- **Cargar compra** (`CompraModal`): supplier (or a new one created right there, or none), date (no future), one row per product with quantity and unit cost (prefilled with the product's last cost) and the total. Pay now from an open register with a method (an egreso "Pago a proveedor"), or leave it as a debt with the supplier, which needs a supplier. Saving adds the units to the products that track stock and updates every product's cost.
+- **Proveedores** (`Proveedores`): what is owed in total and to each one, a row that opens its purchases and payments, Registrar un pago (from an open register or "por fuera de la caja", never above the debt), Nueva compra for that supplier, edit and archive. **Compras** (`Compras`): the last 50, "A cuenta" or "Pagada" with register and method.
+- Rules in `utils/purchases.js` (tests in `test/purchases.test.js`): `purchaseLine`, `purchaseTotals`, `purchaseError`, `purchasePayload`, `purchaseNote`, `adjustPreview`, `ledgerText`, `arToday`.
+- An absolutely positioned child (`sr-only` included) inside an `overflow-x-auto` box needs a `relative` box, or it widens the page on mobile: the products table had it.
 
 ### Plan Club
 
