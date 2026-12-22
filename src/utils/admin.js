@@ -38,7 +38,7 @@ export const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`
 export function inboxItems(inbox, now = Date.now()) {
   if (!inbox) return []
   const out = []
-  const { requests, claims, refunds_failed: refunds = [], overdue = [] } = inbox
+  const { requests, claims, plan_requests: planes, refunds_failed: refunds = [], overdue = [] } = inbox
   if (requests?.count > 0) {
     const nuevas = requests.count - (requests.edits ?? 0)
     const partes = [nuevas > 0 && plural(nuevas, 'alta nueva', 'altas nuevas'), requests.edits > 0 && plural(requests.edits, 'edición', 'ediciones')].filter(Boolean)
@@ -53,6 +53,13 @@ export function inboxItems(inbox, now = Date.now()) {
       key: 'claims', tone: 'brand', to: '/admin/clubs/claims', action: 'Revisar',
       title: plural(claims.count, 'reclamo de club', 'reclamos de club'),
       detail: claims.count === 1 && claims.club ? `Por ${claims.club} · ${haceCuanto(claims.oldest, now)}` : `El más viejo, ${haceCuanto(claims.oldest, now)}`,
+    })
+  }
+  if (planes?.count > 0) {
+    out.push({
+      key: 'plan_requests', tone: 'brand', to: '/admin/clubs/plan', action: 'Contactar',
+      title: plural(planes.count, 'pedido del plan Club', 'pedidos del plan Club'),
+      detail: planes.count === 1 && planes.club ? `${planes.club} · ${haceCuanto(planes.oldest, now)}` : `El más viejo, ${haceCuanto(planes.oldest, now)}`,
     })
   }
   if (refunds.length > 0) {
@@ -182,3 +189,29 @@ const ACTIONS = {
 }
 
 export const actionText = (a) => (ACTIONS[a.action] ?? (() => a.action))(a.detail)
+
+const isoDay = (t) => new Date(t - 3 * 60 * 60 * 1000).toISOString().slice(0, 10)
+
+/** Formulario del abono del plan Club: hoy por defecto y el monto sugerido. */
+export function clubGrantForm(request, now = Date.now()) {
+  return { billing_period: 'monthly', starts_at: isoDay(now), amount: String(request?.suggested_amount ?? '') }
+}
+
+export function clubGrantError(form, now = Date.now()) {
+  if (!form.starts_at) return 'Elegí la fecha de inicio'
+  if (form.starts_at > isoDay(now)) return 'La fecha de inicio no puede ser futura'
+  if (!(Number(form.amount) > 0)) return 'Poné el monto del abono'
+  const start = Date.parse(`${form.starts_at}T00:00:00-03:00`)
+  const months = form.billing_period === 'annual' ? 12 : 1
+  const end = new Date(start); end.setMonth(end.getMonth() + months)
+  if (end.getTime() <= now) return 'Con esa fecha de inicio el período ya terminó'
+  if (now - start > 366 * DAY) return 'La fecha de inicio es de hace más de un año'
+  return null
+}
+
+/** "Prueba hasta el 21/1" o "Prueba terminada" para la cuenta del dueño. */
+export function trialText(endsAt, now = Date.now()) {
+  if (!endsAt) return 'Sin prueba'
+  const t = new Date(endsAt)
+  return t.getTime() > now ? `Prueba hasta el ${t.getDate()}/${t.getMonth() + 1}` : 'Prueba terminada'
+}

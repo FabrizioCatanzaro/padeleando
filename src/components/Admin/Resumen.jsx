@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Inbox, ShieldCheck, TriangleAlert, Clock, ChevronRight, CircleCheck } from 'lucide-react'
+import { Inbox, ShieldCheck, TriangleAlert, Clock, ChevronRight, CircleCheck, Sparkles } from 'lucide-react'
 import { api } from '../../utils/api'
 import { CLUB_PLAN_ENABLED } from '../../utils/plan'
 import { canchaTexto, bracketPhaseLabel } from '../../utils/helpers'
@@ -10,7 +10,7 @@ import { SetsLinea } from '../Live/LiveMatchCard'
 import { useTournamentPath } from '../../hooks/useTournamentPath'
 import { CARD, H2, BTN, Spinner, ErrorText } from './parts/ui'
 
-const INBOX_ICON = { requests: Inbox, claims: ShieldCheck, refunds: TriangleAlert, overdue: Clock }
+const INBOX_ICON = { requests: Inbox, claims: ShieldCheck, plan_requests: Sparkles, refunds: TriangleAlert, overdue: Clock }
 const INBOX_TONE = { brand: 'bg-brand/10 text-brand', danger: 'bg-danger/10 text-danger', warn: 'bg-premium/10 text-premium' }
 const RANGES = [7, 30, 90]
 const SERIES = [

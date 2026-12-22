@@ -176,6 +176,7 @@ export const api = {
     bookingSettings: (clubId, body) => req('PATCH', `/clubs/${clubId}/booking-settings`, body),
     shop:            (clubId)       => req('GET',   `/clubs/${clubId}/shop`),
     shopConfig:      (clubId, body) => req('PUT',   `/clubs/${clubId}/shop/config`, body),
+    planRequest:     (clubId, body) => req('POST',  `/clubs/${clubId}/plan-request`, body),
     cash: {
       get:      (clubId)                  => req('GET',  `/clubs/${clubId}/cash`),
       open:     (clubId, body)            => req('POST', `/clubs/${clubId}/cash/open`, body),
@@ -351,6 +352,10 @@ export const api = {
     setClubLocation: (id, place)            => req('PATCH', `/admin/clubs/${id}/location`, place),
     grantPremium:  (userId, duration_days, preapproval_id, plan) => req('POST', `/admin/users/${userId}/grant-premium`, { duration_days, preapproval_id, plan }),
     extendPlan:    (userId, days)           => req('POST', `/admin/users/${userId}/extend-plan`, { days }),
+    renewPlan:     (userId)                 => req('POST', `/admin/users/${userId}/extend-plan`, { renew: true }),
+    grantClubPlan: (userId, body)           => req('POST', `/admin/users/${userId}/grant-club-plan`, body),
+    clubPlanRequests: (status)              => req('GET', `/admin/club-plan-requests${status ? `?status=${status}` : ''}`),
+    dismissClubPlanRequest: (id)            => req('PATCH', `/admin/club-plan-requests/${id}`, { status: 'dismissed' }),
     revokePremium: (userId)                 => req('POST', `/admin/users/${userId}/revoke-premium`),
     deleteUser:    (userId)                 => req('DELETE', `/admin/users/${userId}`),
     setGender:     (userId, gender)         => req('PATCH', `/admin/users/${userId}/gender`, { gender }),

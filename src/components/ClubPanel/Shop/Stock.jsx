@@ -4,6 +4,8 @@ import { api } from '../../../utils/api'
 import { formatMoney } from '../../../utils/money'
 import { stockState } from '../../../utils/clubShop'
 import ProductoModal from './ProductoModal'
+import { planLocked } from '../../../utils/clubPlan'
+import { PlanLockNote } from '../PlanClub'
 
 const chip = (on, tone = '') => `shrink-0 min-h-9 px-3.5 rounded-full border text-[13px] font-semibold cursor-pointer ${
   on ? 'bg-brand text-base border-brand' : `bg-transparent border-border-strong hover:border-soft ${tone || 'text-content'}`}`
@@ -51,12 +53,13 @@ export default function Stock({ club }) {
           <span role="tab" aria-selected="false" aria-disabled="true" className="h-10 px-3 flex items-center gap-1.5 text-[15px] font-semibold text-dim">Compras <span className="text-[9px] font-bold tracking-wider border border-border-strong rounded px-1 py-0.5">PRONTO</span></span>
           <span role="tab" aria-selected="false" aria-disabled="true" className="hidden sm:flex h-10 px-3 items-center gap-1.5 text-[15px] font-semibold text-dim">Proveedores <span className="text-[9px] font-bold tracking-wider border border-border-strong rounded px-1 py-0.5">PRONTO</span></span>
         </div>
-        <button type="button" onClick={() => setEditando(null)}
-          className="ml-auto min-h-11 px-4 rounded-lg border-0 bg-brand text-base text-[15px] font-bold cursor-pointer inline-flex items-center gap-1.5">
+        <button type="button" onClick={() => setEditando(null)} disabled={planLocked(club)}
+          className="ml-auto disabled:opacity-40 disabled:cursor-not-allowed min-h-11 px-4 rounded-lg border-0 bg-brand text-base text-[15px] font-bold cursor-pointer inline-flex items-center gap-1.5">
           <Plus size={16} aria-hidden="true" /> Producto
         </button>
       </div>
 
+      {planLocked(club) && <PlanLockNote>Sin el plan Club, el stock queda para ver: no se cargan ni editan productos.</PlanLockNote>}
       <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <button type="button" aria-pressed={filtro === 'todos'} className={chip(filtro === 'todos')} onClick={() => setFiltro('todos')}>Todos · {activos.length}</button>
         {bajos.length > 0 && <button type="button" aria-pressed={filtro === 'bajo'} className={chip(filtro === 'bajo', 'text-premium')} onClick={() => setFiltro('bajo')}>Bajo o sin stock · {bajos.length}</button>}
@@ -71,7 +74,7 @@ export default function Stock({ club }) {
         <div className="rounded-xl border border-dashed border-border-strong p-8 text-center flex flex-col items-center gap-3">
           <Package size={28} className="text-dim" aria-hidden="true" />
           <p className="m-0 text-[15px] text-content">Todavía no hay productos. Cargá lo que vendés en el bar y la tienda.</p>
-          <button type="button" onClick={() => setEditando(null)} className="min-h-11 px-4 rounded-lg border-0 bg-brand text-base text-[15px] font-bold cursor-pointer">Agregar el primero</button>
+          <button type="button" onClick={() => setEditando(null)} disabled={planLocked(club)} className="disabled:opacity-40 min-h-11 px-4 rounded-lg border-0 bg-brand text-base text-[15px] font-bold cursor-pointer">Agregar el primero</button>
         </div>
       ) : lista.length === 0 ? (
         <p className="m-0 text-[15px] text-secondary">No hay productos acá.</p>
@@ -105,7 +108,7 @@ export default function Stock({ club }) {
                     <td className={`${TD} text-right tabular-nums ${est ? `${est.c} font-bold` : 'text-white font-semibold'}`}>{p.track_stock ? p.stock_qty : <span className="text-secondary font-normal">No controla</span>}</td>
                     <td className={`${TD} text-right tabular-nums text-secondary`}>{p.track_stock && p.stock_min != null ? p.stock_min : '—'}</td>
                     <td className={`${TD} text-right`}>
-                      <button type="button" onClick={() => setEditando(p)} className="min-h-9 px-3 rounded-lg border border-border-strong bg-transparent text-white text-[13px] font-semibold cursor-pointer hover:border-soft">Editar</button>
+                      <button type="button" onClick={() => setEditando(p)} disabled={planLocked(club)} className="disabled:opacity-40 disabled:cursor-not-allowed min-h-9 px-3 rounded-lg border border-border-strong bg-transparent text-white text-[13px] font-semibold cursor-pointer hover:border-soft">Editar</button>
                     </td>
                   </tr>
                 )

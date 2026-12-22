@@ -347,7 +347,14 @@ export default function SubscriptionManage() {
 
               <Rail cells={railCells} />
 
-              {isPremium && !isCancelled && sub?.plan_ends_at && (
+              {isPremium && sub?.managed && sub?.plan_ends_at && (
+                <p className="text-sm text-secondary leading-relaxed">
+                  Este plan lo administra Padeleando. Vence el <span className="text-soft">{fmtLong(sub.plan_ends_at)}</span>
+                  {priceText ? ` y el abono es de AR$ ${priceText}${perLabel}` : ''}. Para renovarlo o cambiarlo, escribinos a soporte@padeleando.ar.
+                </p>
+              )}
+
+              {isPremium && !sub?.managed && !isCancelled && sub?.plan_ends_at && (
                 <div className="flex items-center gap-2.5 text-sm text-secondary">
                   <CreditCard size={14} className="text-muted flex-shrink-0" />
                   <span>
@@ -499,7 +506,7 @@ export default function SubscriptionManage() {
         <div className="flex flex-col gap-6 min-w-0">
 
           {/* Próximo cobro: en teléfono ya lo dice el carnet */}
-          {isPremium && !isCancelled && sub?.plan_ends_at && priceText && (
+          {isPremium && !sub?.managed && !isCancelled && sub?.plan_ends_at && priceText && (
             <div className="hidden lg:block bg-surface-alt border border-border-strong rounded-2xl p-5">
               <p className="text-[10px] font-mono tracking-widest text-dim uppercase mb-3.5">Próximo cobro</p>
               <div className="flex items-baseline gap-1.5">
@@ -526,7 +533,7 @@ export default function SubscriptionManage() {
 
           {/* Acciones */}
           <div className={`flex-col gap-3 ${isPremium ? 'flex' : 'hidden'}`}>
-            {isPremium && !isCancelled && cancelStep !== 'done' && (
+            {isPremium && !sub?.managed && !isCancelled && cancelStep !== 'done' && (
               <>
                 {cancelStep === 'idle' && (
                   <button

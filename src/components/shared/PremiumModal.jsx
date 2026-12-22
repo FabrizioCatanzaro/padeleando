@@ -107,7 +107,7 @@ function PlanCard({ plan, billing, highlighted, current, loading, onChoose }) {
         }`}
       >
         {loading && <Loader2 size={16} className="animate-spin" />}
-        {!available ? 'Próximamente' : current ? 'Tu plan actual' : loading ? 'Redirigiendo a Mercado Pago...' : `Elegir ${info.name}`}
+        {current ? 'Tu plan actual' : plan === 'club' ? 'Se pide desde el panel de tu club' : !available ? 'Próximamente' : loading ? 'Redirigiendo a Mercado Pago...' : `Elegir ${info.name}`}
       </button>
     </div>
   );

@@ -19,7 +19,7 @@ export const isPaidPlan = (plan) => !!ROLES[plan];
 export const userPlan   = (user) => user?.subscription?.plan ?? 'free';
 export const userHasRole = (user, role) => hasRole(userPlan(user), role);
 
-export const CLUB_PLAN_ENABLED = false;
+export const CLUB_PLAN_ENABLED = true;
 export const CLUB_MIN_PRICE    = 30000;
 
 // El anual cobra 10 meses y usa 12.
@@ -76,9 +76,11 @@ export const PLAN_INFO = {
     name: 'Club',
     tagline: 'Tu club en la app',
     priceLabel: 'Según tus canchas',
-    available: CLUB_PLAN_ENABLED,
+    available: false,
+    requestOnly: true,
     features: [
       'Cobro online de reservas',
+      'Caja, bar y stock',
       'Estadísticas de ocupación e ingresos',
       'Encargados que gestionan las reservas',
       'Organizador y Jugador+ para el dueño',
@@ -95,7 +97,8 @@ export const PLAN_INFO = {
 };
 
 export const planName = (plan) => PLAN_INFO[plan]?.name ?? PLAN_INFO.free.name;
-export const isPurchasable = (plan) => PLAN_ORDER.includes(plan) && (plan !== 'club' || CLUB_PLAN_ENABLED);
+// El plan Club no se compra en la app: el dueño lo pide desde el panel del club y el admin carga el abono.
+export const isPurchasable = (plan) => PLAN_ORDER.includes(plan) && plan !== 'club';
 
 /** Precio por período en AR$, o null si el plan no tiene precio fijo. */
 export function planPrice(plan, billing = 'monthly', { list = false } = {}) {

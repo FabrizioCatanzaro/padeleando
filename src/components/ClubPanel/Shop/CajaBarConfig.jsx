@@ -7,6 +7,8 @@ import { INPUT } from '../../ProfileEdit/fields'
 import { MoneyInput } from '../../Friendly/parts'
 import Switch, { SwitchRow } from '../../shared/Switch'
 import SaveBar from '../SaveBar'
+import { planLocked } from '../../../utils/clubPlan'
+import { PlanLockNote } from '../PlanClub'
 
 const CARD = 'rounded-xl border border-border-mid bg-surface p-5 flex flex-col gap-3 min-w-0'
 const H = 'm-0 text-[12px] font-bold tracking-widest text-secondary'
@@ -57,8 +59,11 @@ export default function CajaBarConfig({ club }) {
     } catch (e) { setError(e.message) } finally { setSaving(false) }
   }
 
+  const locked = planLocked(club)
   return (
     <div className="flex flex-col max-w-[980px]">
+      {locked && <PlanLockNote>Sin el plan Club, la configuración de caja y bar queda para ver.</PlanLockNote>}
+      <fieldset disabled={locked} className="contents border-0 p-0 m-0 min-w-0">
       <div className="grid gap-4 lg:grid-cols-2 items-start">
         <section aria-labelledby="cb-cajas" className={CARD}>
           <h2 id="cb-cajas" className={H}>CAJAS</h2>
@@ -175,7 +180,8 @@ export default function CajaBarConfig({ club }) {
         </section>
       </div>
 
-      <SaveBar dirty={dirty} saving={saving} error={error} onSave={save} onDiscard={() => { setForm(JSON.parse(saved)); setError(null) }} />
+      </fieldset>
+      {!locked && <SaveBar dirty={dirty} saving={saving} error={error} onSave={save} onDiscard={() => { setForm(JSON.parse(saved)); setError(null) }} />}
     </div>
   )
 }

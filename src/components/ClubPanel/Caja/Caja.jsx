@@ -8,6 +8,8 @@ import { useAuth } from '../../../context/useAuth'
 import { shopPerms } from '../../../utils/clubShop'
 import { mergeExpected, pendingOf, queueBanner, queuedExpected, queuedRows } from '../../../utils/cashQueue'
 import useCashQueue from '../../../hooks/useCashQueue'
+import { planLocked } from '../../../utils/clubPlan'
+import { PlanLockNote } from '../PlanClub'
 import Btn from '../../shared/Btn'
 import AbrirCaja from './AbrirCaja'
 import Movimiento from './Movimiento'
@@ -53,8 +55,9 @@ export default function Caja({ club }) {
   const encolar = (entry, msg) => { queue.enqueue(entry); setModal(null); showToast(msg) }
   const banner = queueBanner({ online: queue.online, pending: queue.pending, errors: queue.errors, sending: queue.sending })
   const colaPendiente = enCola.filter((i) => !i.error).length
+  const locked = planLocked(club)
 
-  if (vista === 'vender' && s) {
+  if (vista === 'vender' && s && !locked) {
     return (
       <Suspense fallback={<div className="min-h-[60vh]" />}>
         <Venta club={club} register={reg} methods={cash.payment_methods.filter((m) => m.active && m.kind !== 'account')}
@@ -66,7 +69,7 @@ export default function Caja({ club }) {
   }
 
   return (
-    <div className={s && vista === 'hoy' ? 'pb-24 sm:pb-0' : ''}>
+    <div className={s && vista === 'hoy' && !locked ? 'pb-24 sm:pb-0' : ''}>
       <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
         <div>
           <h1 className="m-0 font-condensed font-bold text-[24px] text-white">Caja</h1>
@@ -76,14 +79,15 @@ export default function Caja({ club }) {
         </div>
         {s && vista === 'hoy' && (
           <div className="grid grid-cols-3 gap-2 w-full sm:flex sm:w-auto">
-            <Btn className="min-h-11 px-2!" onClick={() => setModal('in')}><ArrowDownLeft size={16} aria-hidden="true" /> Ingreso</Btn>
-            <Btn className="min-h-11 px-2!" onClick={() => setModal('out')}><ArrowUpRight size={16} aria-hidden="true" /> Egreso</Btn>
+            <Btn className="min-h-11 px-2!" disabled={locked} onClick={() => setModal('in')}><ArrowDownLeft size={16} aria-hidden="true" /> Ingreso</Btn>
+            <Btn className="min-h-11 px-2!" disabled={locked} onClick={() => setModal('out')}><ArrowUpRight size={16} aria-hidden="true" /> Egreso</Btn>
             <Btn className="min-h-11 px-2!" disabled={!queue.online || colaPendiente > 0} onClick={() => setModal('close')}><Lock size={16} aria-hidden="true" /> Cerrar<span className="hidden sm:inline">&nbsp;caja</span></Btn>
-            <Btn variant="primary" className="max-sm:hidden min-h-11" onClick={() => setVista('vender')}><ShoppingCart size={16} aria-hidden="true" /> Vender</Btn>
+            <Btn variant="primary" className="max-sm:hidden min-h-11" disabled={locked} onClick={() => setVista('vender')}><ShoppingCart size={16} aria-hidden="true" /> Vender</Btn>
           </div>
         )}
       </div>
 
+      {locked && <PlanLockNote>Sin el plan Club, la caja queda para ver: podés revisar los cierres y cerrar la caja abierta, pero no cargar movimientos ni vender.</PlanLockNote>}
       {banner && (
         <div role="status" className={`rounded-xl border px-4 py-3 mb-4 flex gap-3 items-start ${TONE[banner.tone]}`}>
           <CloudOff size={18} className={`shrink-0 mt-0.5 ${banner.tone === 'danger' ? 'text-danger' : banner.tone === 'premium' ? 'text-premium' : 'text-secondary'}`} aria-hidden="true" />
@@ -117,7 +121,7 @@ export default function Caja({ club }) {
           <h2 className="m-0 font-condensed font-bold text-[20px] text-white">{reg.name} está cerrada</h2>
           <p className="m-0 mt-2 text-[15px] text-content leading-relaxed">Abrila para registrar ingresos, egresos y, más adelante, las ventas del bar.</p>
           {reg.suggested_float > 0 && <p className="m-0 mt-2 text-[14px] text-secondary">Quedó un fondo de {formatMoney(reg.suggested_float)} del último cierre.</p>}
-          <Btn variant="primary" className="mt-5 min-h-12 w-full sm:w-auto" disabled={!queue.online} onClick={() => setModal('open')}>Abrir caja</Btn>
+          <Btn variant="primary" className="mt-5 min-h-12 w-full sm:w-auto" disabled={!queue.online || locked} onClick={() => setModal('open')}>Abrir caja</Btn>
         </div>
       ) : (
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_300px] items-start">
@@ -187,7 +191,7 @@ export default function Caja({ club }) {
         </div>
       )}
 
-      {s && vista === 'hoy' && (
+      {s && vista === 'hoy' && !locked && (
         <div className="sm:hidden fixed inset-x-0 bottom-0 z-40 p-3 pb-[calc(12px+env(safe-area-inset-bottom))] bg-base/95 backdrop-blur border-t border-border">
           <Btn variant="primary" full className="min-h-13 text-[16px]" onClick={() => setVista('vender')}><ShoppingCart size={17} aria-hidden="true" /> Vender</Btn>
         </div>

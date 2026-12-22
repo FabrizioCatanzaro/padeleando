@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Check, AlarmClock } from 'lucide-react';
 import { api } from '../../utils/api';
 import { renderRichText } from '../../utils/richText';
-import { notifSummary, registrationText, registrationHref, isRegistrationNotif, torneoConCategoria, isFriendlyNotif, friendlyText, friendlyHref, isClaimNotif, claimText, claimHref, bookingNotifHref } from '../../utils/notifText';
+import { notifSummary, registrationText, registrationHref, isRegistrationNotif, torneoConCategoria, isFriendlyNotif, friendlyText, friendlyHref, isClaimNotif, claimText, claimHref, bookingNotifHref, clubPlanText, clubPlanHref } from '../../utils/notifText';
 import { useAuth } from '../../context/useAuth';
 import PlayerAvatar from '../shared/PlayerAvatar';
 import Loader from '../Loader/Loader';
@@ -451,6 +451,19 @@ function NotifText({ n, navigate }) {
           className="text-white font-semibold cursor-pointer hover:text-brand transition-colors">
           {n.type === 'club_staff_invite' ? (n.body ?? 'un club') : (n.body ?? 'sus permisos')}
         </span>
+      </div>
+    );
+  }
+  if (n.type.startsWith('club_plan') || n.type === 'club_trial_ending') {
+    const href = clubPlanHref(n);
+    return (
+      <div className="text-[13px] text-secondary">
+        {clubPlanText(n)}{' '}
+        {href && (
+          <button onClick={() => navigate(href)} className="text-brand hover:underline bg-transparent border-none cursor-pointer p-0 font-mono text-[12px]">
+            {n.type === 'club_plan_request' ? 'Ver pedidos →' : 'Ir al panel →'}
+          </button>
+        )}
       </div>
     );
   }

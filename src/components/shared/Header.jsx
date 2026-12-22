@@ -13,7 +13,7 @@ import logoTxtUrl from '../../assets/padeleando-txt.webp'
 import PlayerAvatar from './PlayerAvatar'
 import { useAlerts } from '../../context/useAlerts'
 import { playTone, TONES } from '../../utils/sound'
-import { notifTitle, notifSummary, registrationText, registrationHref, isRegistrationNotif, torneoConCategoria, isFriendlyNotif, friendlyText, friendlyHref, isClaimNotif, claimText, claimHref, bookingNotifHref } from '../../utils/notifText'
+import { notifTitle, notifSummary, registrationText, registrationHref, isRegistrationNotif, torneoConCategoria, isFriendlyNotif, friendlyText, friendlyHref, isClaimNotif, claimText, claimHref, bookingNotifHref, clubPlanText, clubPlanHref } from '../../utils/notifText'
 import ShareAppModal from './ShareAppModal'
 import HeaderSearch from './HeaderSearch'
 import { useSummary } from '../../hooks/useSummary'
@@ -138,6 +138,7 @@ function NotifItemText({ n, onNavigate }) {
   if (n.type === 'booking_requested') return <>{n.body}</>;
   if (n.type === 'club_staff_invite') return <>{actor} te invitó a ser encargado de <span className="text-white font-semibold">{n.body ?? 'un club'}</span></>;
   if (n.type === 'club_staff_joined') return <>{actor} ahora es encargado de tu club: {n.body}</>;
+  if (n.type.startsWith('club_plan') || n.type === 'club_trial_ending') return <>{clubPlanText(n)}</>;
   if (n.type === 'booking_decided')   return <>{n.body}</>;
   if (n.type === 'booking_cancelled') return <>{n.body}</>;
   if (n.type === 'fixed_turn_created' || n.type === 'fixed_turn_absence') return <>{n.body}</>;
@@ -618,7 +619,7 @@ function DropdownNotifItem({ n, onNavigate, onFollow, onInvitation, onJoinReques
 
   return (
     <div
-      className={`flex items-start gap-3 px-4 py-3 border-b border-border-mid last:border-b-0 transition-colors ${unread ? 'bg-brand/5' : ''} ${(n.type === 'admin_message' || n.type === 'premium_claim' || (n.type === 'booking_requested' || n.type === 'booking_decided' || n.type === 'booking_cancelled' || n.type === 'fixed_turn_created' || n.type === 'fixed_turn_absence') || ((n.type === 'club_request' || n.type === 'club_claim') && isAdminViewer) || (isRegistrationNotif(n) && registrationHref(n)) || isFriendlyNotif(n) || (isClaimNotif(n) && claimHref(n)) || n.type === 'commission_due') ? 'cursor-pointer hover:bg-white/5' : ''}`}
+      className={`flex items-start gap-3 px-4 py-3 border-b border-border-mid last:border-b-0 transition-colors ${unread ? 'bg-brand/5' : ''} ${(n.type === 'admin_message' || n.type === 'premium_claim' || (n.type === 'booking_requested' || n.type === 'booking_decided' || n.type === 'booking_cancelled' || n.type === 'fixed_turn_created' || n.type === 'fixed_turn_absence') || ((n.type === 'club_request' || n.type === 'club_claim') && isAdminViewer) || (isRegistrationNotif(n) && registrationHref(n)) || isFriendlyNotif(n) || (isClaimNotif(n) && claimHref(n)) || n.type === 'commission_due' || n.type.startsWith('club_plan') || n.type === 'club_trial_ending') ? 'cursor-pointer hover:bg-white/5' : ''}`}
       onClick={
         n.type === 'admin_message' ? () => onNavigate('/notifications')
           : n.type === 'club_request' && isAdminViewer ? () => onNavigate('/admin/clubs/requests')
@@ -630,6 +631,7 @@ function DropdownNotifItem({ n, onNavigate, onFollow, onInvitation, onJoinReques
           : isFriendlyNotif(n) ? () => onNavigate(friendlyHref(n))
           : isClaimNotif(n) && claimHref(n) ? () => onNavigate(claimHref(n))
           : n.type === 'commission_due' ? () => onNavigate('/torneos/cobros')
+          : (n.type.startsWith('club_plan') || n.type === 'club_trial_ending') && clubPlanHref(n) ? () => onNavigate(clubPlanHref(n))
           : undefined
       }
     >

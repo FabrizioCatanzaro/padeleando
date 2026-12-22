@@ -9,6 +9,8 @@ import LazyNotFound from '../NotFound/LazyNotFound'
 import Modal from '../shared/Modal'
 import { PanelGuardContext } from './panelGuard'
 import { shopPerms } from '../../utils/clubShop'
+import { planLocked } from '../../utils/clubPlan'
+import { PlanBanner, StaffSinPlan } from './PlanClub'
 
 const Agenda = lazy(() => import('./Agenda'))
 const Configuracion = lazy(() => import('./Configuracion'))
@@ -52,6 +54,7 @@ export default function ClubPanelView() {
   if (!club) return <Loader minHeight="100vh" />
 
   const isAdmin = user?.role === 'admin'
+  const staffBloqueado = planLocked(club) && !club.is_owner && !isAdmin
   const puede = { reservas: !!club.can_manage_bookings, config: isAdmin || !!club.can_manage, stock: shopPerms(club, isAdmin).stock, caja: shopPerms(club, isAdmin).caja }
   const visibles = SECCIONES.filter((s) => puede[s.need])
   if (!visibles.length) return <Navigate to={`/club/${id}`} replace />
@@ -121,6 +124,8 @@ export default function ClubPanelView() {
         </header>
 
         <main className="px-4 sm:px-6 lg:px-8 py-5 lg:py-7 max-w-[1500px]">
+          {staffBloqueado ? <StaffSinPlan club={club} /> : <>
+          <PlanBanner club={club} me={user} onRequested={(r) => setClub((c) => ({ ...c, club_plan: { ...c.club_plan, requested_at: r.requested_at } }))} />
           <Suspense fallback={<div className="min-h-[60vh]" />}>
             {tab === 'agenda' && <Agenda club={club} />}
             {tab === 'reservas' && (
@@ -133,6 +138,7 @@ export default function ClubPanelView() {
             {tab === 'stock' && <Stock club={club} />}
             {tab === 'config' && <Configuracion club={club} me={user} onChange={(patch) => setClub((c) => ({ ...c, ...patch }))} />}
           </Suspense>
+          </>}
         </main>
       </div>
       {pendiente && (

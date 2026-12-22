@@ -194,6 +194,7 @@ export default function App() {
         <Route path="/admin/clubs/requests"                      element={<AdminRoute><Titled title="Solicitudes de clubes · Admin"><AdminView tab="clubes" section="solicitudes" /></Titled></AdminRoute>} />
         <Route path="/admin/clubs/claims"                        element={<AdminRoute><Titled title="Reclamos de clubes · Admin"><AdminView tab="clubes" section="reclamos" /></Titled></AdminRoute>} />
         <Route path="/admin/clubs/locations"                     element={<AdminRoute><Titled title="Ubicaciones de clubes · Admin"><AdminView tab="clubes" section="ubicaciones" /></Titled></AdminRoute>} />
+        <Route path="/admin/clubs/plan"                          element={<AdminRoute><Titled title="Plan Club · Admin"><AdminView tab="clubes" section="plan" /></Titled></AdminRoute>} />
         <Route path="/subscription/success"                      element={<PrivateRoute><Titled title="Suscripción"><SubscriptionSuccess /></Titled></PrivateRoute>} />
         <Route path="/subscription/failure"                      element={<PrivateRoute><Titled title="Suscripción"><SubscriptionFailure /></Titled></PrivateRoute>} />
         <Route path="/subscription/pending"                      element={<PrivateRoute><Titled title="Suscripción"><SubscriptionPending /></Titled></PrivateRoute>} />
