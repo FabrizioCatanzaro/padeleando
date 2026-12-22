@@ -465,6 +465,13 @@ Rules that keep the three from drifting:
 - Vender keeps the last catalog in `localStorage` (`padeleando:catalogo:<club>`) and uses it when the network drops; a queued sale lowers the stock shown on the spot.
 - The panel itself still needs the network to load: there is no service worker for it.
 
+### Cuenta corriente
+
+- Caja › Cuenta corriente (`Caja/CuentaCorriente.jsx`, `GET /clubs/:id/customers`): what the customers owe in total, one row per customer with balance and limit, and a side panel with the moves, Registrar un pago (to an open register or "por fuera de la caja", never above the debt), edit or close the account, and "Mandar el resumen por WhatsApp" (`whatsappSummary`, `whatsappLink` adds 549 when the number has no code).
+- Charging to an account is choosing the payment method **Cuenta corriente** (off by default, in Configuración › Caja y bar) when charging at the counter or a tab. `Caja/ClientePicker.jsx` picks the customer, creates one right there and says what is left before the limit. `paymentError` takes the account ids and asks for the customer.
+- What goes to an account never enters the register: the Caja lists it as "A cuenta corriente · No entra a la caja", out of the totals, the arqueo and the queued expected (`queuedExpected(items, accountIds)`). `Cierre` and `Movimiento` leave the method out.
+- Rules in `utils/customers.js` (tests in `test/customers.test.js`): `creditLeft`, `customerOption`, `chargeError`, `usesAccount`, `customerMoveText`, `whatsappSummary`, `whatsappLink`.
+
 ### Bar del club
 
 - `ClubPanel/Bar/` (lazy, caja permission): `Bar` (open accounts and what is left to collect, "Vender sin mesa" to Caja › Vender through `?tab=caja&vender=1`, one card per court tab with its time, one card per table, free tables open with an optional name, and Comandas para la cocina with "Marcar entregadas") and `Cuenta` (`?cuenta=<id>`: items with "en cocina" and "sin cargar", Del catálogo, Sin cargar, Luz for a court tab, quitar, Pidió la cuenta, the court balance, the total, Dividir entre N with editable names, Partes iguales or Por consumo, Cobrar per part and Cobrar lo que falta).

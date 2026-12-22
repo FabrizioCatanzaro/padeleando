@@ -16,6 +16,8 @@ import Adicionales from '../Caja/Venta/Adicionales'
 import ProductoLibre from '../Caja/Venta/ProductoLibre'
 import { Stepper } from '../Caja/Venta/parts'
 import { chip } from '../Caja/Venta/styles'
+import ClientePicker from '../Caja/ClientePicker'
+import { chargeError } from '../../../utils/customers'
 
 const H = 'm-0 text-[12px] font-bold tracking-wider uppercase text-secondary'
 const SELECT = `${INPUT} h-9 w-auto max-w-[9.5rem] py-0 text-[13px]`
@@ -251,7 +253,8 @@ export default function Cuenta({ club, bar, tabId, tab: base, onTab, queue, lock
         <Nombre tab={tab} onClose={() => setModal(null)} onSave={(name) => { setModal(null); run(() => api.clubs.bar.update(club.id, tab.id, { name }), 'Nombre guardado') }} />
       )}
       {modal?.kind === 'cobro' && reg && (
-        <Cobro club={club} tab={tab} reg={reg} methods={bar.payment_methods} amount={modal.amount} label={modal.label} onClose={() => setModal(null)}
+        <Cobro club={club} tab={tab} reg={reg} methods={bar.payment_methods} customers={bar.customers ?? []} onCustomers={(customers) => onBar({ ...bar, customers })}
+          amount={modal.amount} label={modal.label} onClose={() => setModal(null)}
           onQueue={(entry) => { queue.enqueue(entry); setModal(null); showToast('Sin conexión: el cobro quedó en cola') }}
           onDone={(r) => { setModal(null); aplicar(r, r.closed ? `${tab.label} cobrada` : 'Cobro registrado'); if (r.closed) onBack() }} />
       )}
@@ -276,15 +279,19 @@ function Nombre({ tab, onClose, onSave }) {
   )
 }
 
-function Cobro({ club, tab, reg, methods, amount, label, onClose, onDone, onQueue }) {
+function Cobro({ club, tab, reg, methods, customers, onCustomers, amount, label, onClose, onDone, onQueue }) {
   const [method, setMethod] = useState(methods.find((m) => m.kind === 'cash')?.id ?? methods[0]?.id)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
   const [clientId] = useState(newClientId)
+  const [customer, setCustomer] = useState(null)
+  const aCuenta = methods.find((m) => m.id === method)?.kind === 'account'
+  const problema = aCuenta ? chargeError(customers.find((c) => c.id === customer), amount) : null
   async function submit(e) {
     e.preventDefault()
+    if (problema) return setError(problema)
     setSaving(true); setError(null)
-    const body = { session_id: reg.session_id, payments: [{ method_id: method, amount }], label, client_id: clientId }
+    const body = { session_id: reg.session_id, payments: [{ method_id: method, amount }], label, client_id: clientId, ...(aCuenta ? { customer_id: customer } : {}) }
     try {
       onDone(await api.clubs.bar.pay(club.id, tab.id, body))
     } catch (e2) {
@@ -303,10 +310,11 @@ function Cobro({ club, tab, reg, methods, amount, label, onClose, onDone, onQueu
           {methods.map((m) => <button key={m.id} type="button" aria-pressed={method === m.id} className={chip(method === m.id)} onClick={() => setMethod(m.id)}>{m.name}</button>)}
         </div>
       </fieldset>
+      {aCuenta && <ClientePicker club={club} customers={customers} value={customer} amount={amount} onChange={setCustomer} onCustomers={onCustomers} />}
       {error && <p role="alert" className="m-0 text-[13px] text-danger">{error}</p>}
       <div className="flex gap-2">
         <Btn type="button" className="flex-1 min-h-12" onClick={onClose}>Cancelar</Btn>
-        <Btn type="submit" variant="primary" className="flex-[2] min-h-12" loading={saving} disabled={!method}>Cobrar</Btn>
+        <Btn type="submit" variant="primary" className="flex-[2] min-h-12" loading={saving} disabled={!method || !!problema}>{aCuenta ? 'Cargar a la cuenta' : 'Cobrar'}</Btn>
       </div>
     </ModalShell>
   )

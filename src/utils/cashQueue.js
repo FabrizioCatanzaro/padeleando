@@ -13,9 +13,10 @@ export function isNetworkError(err, online = true) {
 export const pendingOf = (items, sessionId) => items.filter((i) => !sessionId || i.body.session_id === sessionId)
 
 /** Lo que suman en cada medio los cobros en cola, para mostrar la caja al día. */
-export function queuedExpected(items) {
+export function queuedExpected(items, accountIds = []) {
   const out = {}
-  const add = (id, v) => { out[id] = (out[id] ?? 0) + v }
+  const skip = new Set(accountIds)
+  const add = (id, v) => { if (!skip.has(id)) out[id] = (out[id] ?? 0) + v }
   for (const i of items) {
     if (i.error) continue
     if (i.type === 'sale' || i.type === 'tab') i.body.payments.forEach((p) => add(p.method_id, p.amount))

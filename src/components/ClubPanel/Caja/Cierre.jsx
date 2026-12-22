@@ -14,7 +14,7 @@ const diffTxt = (d) => (d == null ? '—' : d === 0 ? '$0' : `${d < 0 ? '−' : 
 // Cerrar caja: contar cada medio, explicar la diferencia y dejar el fondo para la próxima
 export default function Cierre({ club, register, methods, onClose, onDone }) {
   const s = register.session
-  const lista = cashMethods(methods, s.expected)
+  const lista = cashMethods(methods.filter((m) => m.kind !== 'account'), s.expected)
   const [counted, setCounted] = useState({})
   const [note, setNote] = useState('')
   const [fondo, setFondo] = useState(register.suggested_float ? String(register.suggested_float) : '')

@@ -75,9 +75,10 @@ export function salePayments({ total, method, split, method2, amount2 }) {
   return [{ method_id: method, amount: total - b }, { method_id: method2, amount: b }]
 }
 
-export function paymentError({ total, method, split, method2, amount2 }) {
+export function paymentError({ total, method, split, method2, amount2, customer }, accountIds = []) {
   if (!total) return 'La venta está vacía'
   if (!method) return 'Elegí el medio de pago'
+  if ((accountIds.includes(method) || (split && accountIds.includes(method2))) && !customer) return 'Elegí a qué cliente cargarlo'
   if (!split) return null
   const b = Number(amount2) || 0
   if (!method2 || method2 === method) return 'Elegí un segundo medio distinto'

@@ -6,6 +6,8 @@ import { SwitchRow } from '../../../shared/Switch'
 import Btn from '../../../shared/Btn'
 import { chip, LEGEND } from './styles'
 import { Stepper } from './parts'
+import { chargeError } from '../../../../utils/customers'
+import ClientePicker from '../ClientePicker'
 
 const digits = (v) => v.replace(/\D/g, '').slice(0, 9)
 
@@ -23,11 +25,14 @@ function Money({ id, label, value, onChange }) {
 }
 
 // Lista de la venta, medio de pago y cobro
-export default function Ticket({ sheet = false, lines, products, methods, pay, setPay, onQty, canEdit, onEdit, onClear, onCharge, charging, error }) {
+export default function Ticket({ sheet = false, club, lines, products, methods, customers = [], onCustomers, pay, setPay, onQty, canEdit, onEdit, onClear, onCharge, charging, error }) {
   const [recibe, setRecibe] = useState('')
   const total = saleTotal(lines)
   const m = methods.find((x) => x.id === pay.method)
-  const errPago = paymentError({ total, ...pay })
+  const accIds = methods.filter((x) => x.kind === 'account').map((x) => x.id)
+  const dos = Number(pay.amount2) || 0
+  const aCuenta = (accIds.includes(pay.method) ? (pay.split ? total - dos : total) : 0) + (pay.split && accIds.includes(pay.method2) ? dos : 0)
+  const errPago = paymentError({ total, ...pay }, accIds) || (aCuenta > 0 ? chargeError(customers.find((c) => c.id === pay.customer), aCuenta) : null)
   const vuelto = Number(recibe) - total
   const nota = stockNote(lines, products)
   const libres = lines.filter((l) => l.unlisted).length
@@ -113,11 +118,16 @@ export default function Ticket({ sheet = false, lines, products, methods, pay, s
         </div>
       )}
 
+      {aCuenta > 0 && (
+        <ClientePicker club={club} customers={customers} value={pay.customer ?? null} amount={aCuenta}
+          onChange={(id) => setPay((p) => ({ ...p, customer: id }))} onCustomers={onCustomers} />
+      )}
+
       <button type="button" onClick={onClear} className="self-center bg-transparent border-0 text-[13px] text-secondary underline cursor-pointer hover:text-white">Vaciar la venta</button>
       <div className={`flex flex-col gap-2 ${sheet ? 'sticky bottom-0 -mx-4 px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] bg-surface border-t border-border' : ''}`}>
         {error && <p role="alert" className="m-0 text-[13px] text-danger">{error}</p>}
         <Btn variant="primary" className="min-h-13 text-[16px]" loading={charging} disabled={!!errPago} onClick={onCharge}>Cobrar {formatMoney(total)}</Btn>
-        {(errPago && pay.split) && <p className="m-0 text-[13px] text-secondary text-center">{errPago}</p>}
+        {errPago && (pay.split || aCuenta > 0) && <p className="m-0 text-[13px] text-secondary text-center">{errPago}</p>}
         {(nota || libres > 0) && (
           <p className="m-0 text-[13px] text-secondary text-center">
             {nota}{nota && libres ? '. ' : ''}{libres ? `${libres === 1 ? 'Un producto sin cargar' : `${libres} productos sin cargar`} no mueve el stock.` : ''}

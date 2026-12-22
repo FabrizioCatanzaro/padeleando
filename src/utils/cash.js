@@ -9,6 +9,8 @@ const num = (s) => (s === '' || s == null ? null : Number(String(s).replace(/\D/
 export function movementText(m) {
   if (m.kind === 'opening') return { title: 'Apertura', sub: 'Fondo inicial' }
   if (m.kind === 'sale') return { title: m.ref_type === 'tab' ? 'Cuenta' : 'Venta', sub: m.note ?? '' }
+  if (m.kind === 'account') return { title: 'A cuenta corriente', sub: [m.customer_name, m.note].filter(Boolean).join(' · ') }
+  if (m.kind === 'in' && m.reason === 'cuenta') return { title: 'Cobro de cuenta corriente', sub: m.note ?? '' }
   const r = (m.kind === 'in' ? IN_REASONS : OUT_REASONS)[m.reason] ?? (m.kind === 'in' ? 'Ingreso' : 'Egreso')
   return { title: r, sub: m.note ?? '' }
 }
@@ -17,7 +19,7 @@ export const movementSign = (m) => (m.kind === 'out' ? -1 : 1)
 
 /** "+$36.000", "−$15.000"; la apertura va sin signo. */
 export function movementAmount(m) {
-  if (m.kind === 'opening') return formatMoney(m.amount)
+  if (m.kind === 'opening' || m.kind === 'account') return formatMoney(m.amount)
   return `${m.kind === 'out' ? '−' : '+'}${formatMoney(m.amount)}`
 }
 

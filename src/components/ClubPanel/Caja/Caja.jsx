@@ -16,13 +16,14 @@ import AbrirCaja from './AbrirCaja'
 import Movimiento from './Movimiento'
 import Cierre from './Cierre'
 import Historial from './Historial'
+import CuentaCorriente from './CuentaCorriente'
 
 const Venta = lazy(() => import('./Venta/Venta'))
 
 const chip = (on) => `shrink-0 min-h-10 px-3.5 rounded-full border text-[14px] font-semibold cursor-pointer inline-flex items-center gap-2 ${on ? 'bg-brand text-base border-brand' : 'bg-transparent text-content border-border-strong hover:border-soft'}`
-const pick = (r) => ({ registers: r.registers, payment_methods: r.payment_methods, low_stock: r.low_stock, open_tabs: r.open_tabs ?? [] })
+const pick = (r) => ({ registers: r.registers, payment_methods: r.payment_methods, low_stock: r.low_stock, open_tabs: r.open_tabs ?? [], customers: r.customers ?? [] })
 const TONE = { danger: 'border-danger/50 bg-danger/10', premium: 'border-premium/50 bg-premium/10', secondary: 'border-border-mid bg-surface' }
-const tabCls = (on) => `px-1 h-11 border-0 border-b-2 bg-transparent text-[14px] cursor-pointer ${on ? 'border-brand text-white font-bold' : 'border-transparent text-secondary font-semibold'}`
+const tabCls = (on) => `shrink-0 px-1 h-11 border-0 border-b-2 bg-transparent text-[14px] cursor-pointer ${on ? 'border-brand text-white font-bold' : 'border-transparent text-secondary font-semibold'}`
 
 // Panel › Caja: turno de cada caja, movimientos y arqueo
 export default function Caja({ club }) {
@@ -48,10 +49,11 @@ export default function Caja({ club }) {
   const reg = cash.registers.find((r) => r.id === regId) ?? cash.registers.find((r) => r.session) ?? cash.registers[0]
   const s = reg?.session
   const enCola = s ? pendingOf(queue.items, s.id) : []
-  const esperado = s ? mergeExpected(s.expected, queuedExpected(enCola)) : {}
+  const cuentaIds = cash.payment_methods.filter((m) => m.kind === 'account').map((m) => m.id)
+  const esperado = s ? mergeExpected(s.expected, queuedExpected(enCola, cuentaIds)) : {}
   const metodos = s ? cashMethods(cash.payment_methods, esperado).filter((m) => m.kind !== 'account' || esperado[m.id]) : []
   const total = Object.values(esperado).reduce((a, n) => a + n, 0)
-  const movimientos = s ? [...queuedRows(enCola), ...s.movements] : []
+  const movimientos = s ? [...queuedRows(enCola), ...[...s.movements, ...(s.account ?? []).map((a) => ({ ...a, kind: 'account' }))].sort((a, b) => (a.created_at < b.created_at ? 1 : -1))] : []
   const nombre = new Map(cash.payment_methods.map((m) => [m.id, m.name]))
   const hecho = (c, msg) => { if (c) setCash(pick(c)); setModal(null); showToast(msg) }
   const encolar = (entry, msg) => { queue.enqueue(entry); setModal(null); showToast(msg) }
@@ -62,7 +64,7 @@ export default function Caja({ club }) {
   if (vista === 'vender' && s && !locked) {
     return (
       <Suspense fallback={<div className="min-h-[60vh]" />}>
-        <Venta club={club} register={reg} methods={cash.payment_methods.filter((m) => m.active && m.kind !== 'account')}
+        <Venta club={club} register={reg} methods={cash.payment_methods.filter((m) => m.active)} customers={cash.customers ?? []} onCustomers={(customers) => setCash((c) => ({ ...c, customers }))}
           canSaveProducts={shopPerms(club, user?.role === 'admin').stock} online={queue.online} queued={enCola.length}
           onQueue={queue.enqueue} onOffline={queue.setOnline}
           onBack={() => { setVista('hoy'); if (params.get('vender')) setParams({ tab: 'caja' }, { replace: true }) }} onSold={(r) => setCash(pick(r))} />
@@ -112,12 +114,13 @@ export default function Caja({ club }) {
         </div>
       )}
 
-      <div className="flex gap-5 border-b border-border mb-5">
+      <div className="flex gap-5 border-b border-border mb-5 overflow-x-auto [scrollbar-width:none]">
         <button type="button" className={tabCls(vista === 'hoy')} aria-pressed={vista === 'hoy'} onClick={() => setVista('hoy')}>Turno actual</button>
+        <button type="button" className={tabCls(vista === 'cuenta')} aria-pressed={vista === 'cuenta'} onClick={() => setVista('cuenta')}>Cuenta corriente</button>
         <button type="button" className={tabCls(vista === 'historial')} aria-pressed={vista === 'historial'} onClick={() => setVista('historial')}>Cierres anteriores</button>
       </div>
 
-      {vista === 'historial' ? <Historial club={club} register={reg} names={nombre} /> : !s ? (
+      {vista === 'cuenta' ? <CuentaCorriente club={club} locked={locked} /> : vista === 'historial' ? <Historial club={club} register={reg} names={nombre} /> : !s ? (
         <div className="rounded-2xl border border-border-mid bg-surface p-6 sm:p-8 max-w-xl">
           <span className="w-12 h-12 rounded-xl bg-base border border-border-strong flex items-center justify-center text-brand mb-4"><LockOpen size={22} aria-hidden="true" /></span>
           <h2 className="m-0 font-condensed font-bold text-[20px] text-white">{reg.name} está cerrada</h2>
@@ -153,10 +156,10 @@ export default function Caja({ club }) {
                         <span className="block text-[15px] font-semibold text-white truncate">{t.title}{t.sub && <span className="font-normal text-secondary"> · {t.sub}</span>}</span>
                         <span className="block text-[13px] text-secondary truncate">
                           {m.queued && <span className={`font-bold ${m.error ? 'text-danger' : 'text-premium'}`}>{m.error ? 'No se mandó' : 'En cola'} · </span>}
-                          {nombre.get(m.method_id)}{m.created_by_name ? ` · ${m.created_by_name}` : ''}
+                          {m.kind === 'account' ? 'No entra a la caja' : nombre.get(m.method_id)}{m.created_by_name ? ` · ${m.created_by_name}` : ''}
                         </span>
                       </span>
-                      <span className={`text-[15px] font-bold tabular-nums text-right ${m.error ? 'text-secondary line-through' : m.kind === 'out' ? 'text-danger' : m.kind === 'opening' || m.queued ? 'text-content' : 'text-green'}`}>{movementAmount(m)}</span>
+                      <span className={`text-[15px] font-bold tabular-nums text-right ${m.error ? 'text-secondary line-through' : m.kind === 'out' ? 'text-danger' : m.kind === 'opening' || m.kind === 'account' || m.queued ? 'text-content' : 'text-green'}`}>{movementAmount(m)}</span>
                       {m.error && !m.id.endsWith('-1') && (
                         <span className="col-start-2 col-span-2 flex flex-wrap items-center gap-2">
                           <span className="text-[13px] text-danger mr-auto">{m.error}</span>

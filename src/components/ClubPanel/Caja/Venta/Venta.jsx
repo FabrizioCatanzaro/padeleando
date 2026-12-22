@@ -16,7 +16,7 @@ const readJSON = (store, key, fallback) => { try { return JSON.parse(store.getIt
 const writeJSON = (store, key, v) => { try { store.setItem(key, JSON.stringify(v)) } catch { /* sin almacenamiento */ } }
 
 // Venta de mostrador: catálogo de la caja a la izquierda, la venta y el cobro a la derecha
-export default function Venta({ club, register, methods, canSaveProducts, online, queued, onQueue, onOffline, onBack, onSold }) {
+export default function Venta({ club, register, methods, customers = [], onCustomers, canSaveProducts, online, queued, onQueue, onOffline, onBack, onSold }) {
   const { showToast } = useToast()
   const ticketKey = `padeleando:venta:${register.id}`
   const hintsKey = `padeleando:quitar:${club.id}`
@@ -62,7 +62,7 @@ export default function Venta({ club, register, methods, canSaveProducts, online
   }
 
   function limpiar() {
-    setLines([]); setHoja(false); setVentas((n) => n + 1); setPay((p) => ({ ...p, split: false, method2: null, amount2: '' }))
+    setLines([]); setHoja(false); setVentas((n) => n + 1); setPay((p) => ({ ...p, split: false, method2: null, amount2: '', customer: null }))
   }
   function bajarStock(rows) {
     setShop((s) => {
@@ -76,7 +76,7 @@ export default function Venta({ club, register, methods, canSaveProducts, online
   async function cobrar() {
     setCharging(true); setSaleError(null)
     const clientId = newClientId()
-    const body = { ...salePayload(lines, { sessionId: register.session.id, payments: salePayments({ total, ...pay }) }), client_id: clientId }
+    const body = { ...salePayload(lines, { sessionId: register.session.id, payments: salePayments({ total, ...pay }) }), client_id: clientId, ...(pay.customer ? { customer_id: pay.customer } : {}) }
     const local = lines.filter((l) => byId.get(l.product_id)?.track_stock).map((l) => ({ id: l.product_id, qty: l.qty }))
     try {
       const r = await api.clubs.cash.sale(club.id, body)
@@ -102,7 +102,7 @@ export default function Venta({ club, register, methods, canSaveProducts, online
   if (error) return <p className="m-0 text-sm text-danger">{error}</p>
 
   const ticket = (
-    <Ticket key={ventas} sheet={hoja} lines={lines} products={productos} methods={methods} pay={pay} setPay={setPay}
+    <Ticket key={ventas} sheet={hoja} club={club} lines={lines} products={productos} methods={methods} customers={customers} onCustomers={onCustomers} pay={pay} setPay={setPay}
       onQty={(k, n) => cambiar((l) => setQty(l, k, n))}
       canEdit={(l) => l.product_id && byId.has(l.product_id) && extrasCats.has(byId.get(l.product_id).category_id)}
       onEdit={(l) => setModal({ kind: 'extras', product: byId.get(l.product_id), line: l })}
