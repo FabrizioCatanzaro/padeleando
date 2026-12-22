@@ -11,6 +11,8 @@ import { PanelGuardContext } from './panelGuard'
 import { shopPerms } from '../../utils/clubShop'
 import { planLocked } from '../../utils/clubPlan'
 import { PlanBanner, StaffSinPlan } from './PlanClub'
+import useBarAvisos from './useBarAvisos'
+import { avisosText } from '../../utils/tabs'
 
 const Agenda = lazy(() => import('./Agenda'))
 const Configuracion = lazy(() => import('./Configuracion'))
@@ -49,6 +51,11 @@ export default function ClubPanelView() {
   const load = useCallback(() => api.clubs.get(id).then(setClub).catch((e) => setError(e.status === 404 ? 'notfound' : e.message)), [id])
   useEffect(() => { load() }, [load])
   useDocumentTitle(club ? `Panel · ${club.name}` : 'Panel del club')
+  const avisos = useBarAvisos(id, !!club && shopPerms(club, user?.role === 'admin').caja)
+  const nAvisos = (avisos?.kitchen ?? 0) + (avisos?.asked ?? 0)
+  const badge = (sid, cls) => (sid === 'bar' && nAvisos > 0
+    ? <span className={`min-w-5 h-5 px-1.5 rounded-full bg-brand text-base text-[11px] font-bold inline-flex items-center justify-center tabular-nums ${cls}`} aria-label={avisosText(avisos)}>{nAvisos}</span>
+    : null)
 
   if (error === 'notfound') return <LazyNotFound subject="club" />
   if (error) return <p className="p-6 text-sm text-danger">{error}</p>
@@ -83,7 +90,7 @@ export default function ClubPanelView() {
             return (
               <button key={s.id} type="button" onClick={() => go(s.id)} aria-current={on ? 'page' : undefined}
                 className={`flex items-center gap-3 h-11 px-3 rounded-xl border-0 text-[14px] cursor-pointer text-left ${on ? 'bg-brand/10 text-brand font-bold' : 'bg-transparent text-content font-semibold hover:bg-surface-alt hover:text-white'}`}>
-                <Icon size={18} aria-hidden="true" />{s.label}
+                <Icon size={18} aria-hidden="true" />{s.label}{badge(s.id, 'ml-auto')}
               </button>
             )
           })}
@@ -117,8 +124,8 @@ export default function ClubPanelView() {
           <nav aria-label="Secciones del panel" className="flex gap-1 px-3 pt-2 overflow-x-auto [scrollbar-width:none]">
             {visibles.map((s) => (
               <button key={s.id} type="button" onClick={() => go(s.id)} aria-current={tab === s.id ? 'page' : undefined}
-                className={`shrink-0 px-3 h-10 border-0 border-b-2 bg-transparent text-[14px] cursor-pointer ${tab === s.id ? 'border-brand text-white font-bold' : 'border-transparent text-secondary font-semibold'}`}>
-                {s.label}
+                className={`shrink-0 px-3 h-10 border-0 border-b-2 bg-transparent text-[14px] cursor-pointer inline-flex items-center gap-1.5 ${tab === s.id ? 'border-brand text-white font-bold' : 'border-transparent text-secondary font-semibold'}`}>
+                {s.label}{badge(s.id)}
               </button>
             ))}
           </nav>

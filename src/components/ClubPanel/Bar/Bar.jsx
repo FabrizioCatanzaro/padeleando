@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { ChefHat, Clock, Plus, ShoppingCart } from 'lucide-react'
+import { ChefHat, Clock, CloudOff, Plus, RotateCw, ShoppingCart, Trash2 } from 'lucide-react'
 import { api } from '../../../utils/api'
 import { formatMoney } from '../../../utils/money'
-import { courtWhen, elapsed, kitchenGroups, tableGrid } from '../../../utils/tabs'
+import { barAvisos, courtWhen, elapsed, kitchenGroups, tableGrid } from '../../../utils/tabs'
+import { queueBanner, withQueuedPayments } from '../../../utils/cashQueue'
+import useCashQueue from '../../../hooks/useCashQueue'
+import { publishBarAvisos } from '../useBarAvisos'
 import { lineDetail } from '../../../utils/sale'
 import { planLocked } from '../../../utils/clubPlan'
 import { useToast } from '../../../context/useToast'
@@ -20,8 +23,14 @@ export default function Bar({ club }) {
   const [bar, setBar] = useState(null)
   const [error, setError] = useState(null)
   const [abrir, setAbrir] = useState(null)
+  const [cuenta, setCuenta] = useState(null)
   const tabId = params.get('cuenta')
   const locked = planLocked(club)
+  const queue = useCashQueue(club.id, (r) => {
+    if (r.bar) setBar(r.bar)
+    if (r.tab) setCuenta((c) => (c?.id === r.tab.id ? r.tab : c))
+  })
+  useEffect(() => { if (bar) publishBarAvisos(barAvisos(bar)) }, [bar])
 
   const load = useCallback(() => api.clubs.bar.get(club.id).then(setBar).catch((e) => setError(e.message)), [club.id])
   useEffect(() => { load() }, [load])
@@ -35,11 +44,21 @@ export default function Bar({ club }) {
 
   if (error) return <p className="m-0 text-sm text-danger">{error}</p>
   if (!bar) return <div className="min-h-[60vh]" />
-  if (tabId) return <Cuenta club={club} bar={bar} tabId={tabId} locked={locked} onBar={setBar} onBack={() => { ir(null); load() }} />
+  const banner = <ColaBar queue={queue} methods={bar.payment_methods} />
+  if (tabId) {
+    return (
+      <>
+        {banner}
+        <Cuenta club={club} bar={bar} tabId={tabId} tab={cuenta?.id === tabId ? cuenta : null} onTab={setCuenta} queue={queue}
+          locked={locked} onBar={setBar} onBack={() => { ir(null); load() }} />
+      </>
+    )
+  }
 
-  const sinCobrar = bar.tabs.reduce((a, t) => a + t.remaining, 0)
-  const mesas = tableGrid(bar.tables, bar.tabs)
-  const canchas = bar.tabs.filter((t) => t.kind === 'court')
+  const tabs = bar.tabs.map((t) => withQueuedPayments(t, queue.items))
+  const sinCobrar = tabs.reduce((a, t) => a + t.remaining, 0)
+  const mesas = tableGrid(bar.tables, tabs)
+  const canchas = tabs.filter((t) => t.kind === 'court')
   const comandas = kitchenGroups(bar.kitchen)
 
   async function entregar(group) {
@@ -49,10 +68,11 @@ export default function Bar({ club }) {
 
   return (
     <div className="flex flex-col gap-6">
+      {banner}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="m-0 font-condensed font-bold text-[24px] text-white">Bar</h1>
-          <p className="m-0 mt-1 text-[14px] text-secondary">{bar.tabs.length === 1 ? '1 cuenta abierta' : `${bar.tabs.length} cuentas abiertas`} · {formatMoney(sinCobrar)} sin cobrar</p>
+          <p className="m-0 mt-1 text-[14px] text-secondary">{tabs.length === 1 ? '1 cuenta abierta' : `${tabs.length} cuentas abiertas`} · {formatMoney(sinCobrar)} sin cobrar</p>
         </div>
         <Btn className="min-h-11" disabled={locked} onClick={() => setParams({ tab: 'caja', vender: '1' })}><ShoppingCart size={16} aria-hidden="true" /> Vender sin mesa</Btn>
       </div>
@@ -139,13 +159,47 @@ function TabCard({ tab, number, onOpen }) {
   )
 }
 
+const TONE = { danger: 'border-danger/50 bg-danger/10', premium: 'border-premium/50 bg-premium/10', secondary: 'border-border-mid bg-surface' }
+
+// Estado de los cobros en cola: sin red, mandándose o con error, con Reintentar y Descartar
+function ColaBar({ queue, methods }) {
+  const propios = queue.items.filter((i) => i.type === 'tab')
+  const fallidos = propios.filter((i) => i.error)
+  const banner = queueBanner({ online: queue.online, pending: propios.length - fallidos.length, errors: fallidos.length, sending: queue.sending, where: 'bar' })
+  if (!banner) return null
+  const name = new Map(methods.map((m) => [m.id, m.name]))
+  return (
+    <div role="status" className={`rounded-xl border px-4 py-3 mb-4 flex gap-3 items-start ${TONE[banner.tone]}`}>
+      <CloudOff size={18} className={`shrink-0 mt-0.5 ${banner.tone === 'danger' ? 'text-danger' : banner.tone === 'premium' ? 'text-premium' : 'text-secondary'}`} aria-hidden="true" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-bold text-white">{banner.title}</span>
+        <span className="block text-[14px] text-content">{banner.text}</span>
+        {fallidos.length > 0 && (
+          <ul className="list-none m-0 mt-2 p-0 flex flex-col gap-2">
+            {fallidos.map((i) => (
+              <li key={i.id} className="flex flex-wrap items-center gap-2 text-[14px]">
+                <span className="min-w-0 flex-1 basis-48">
+                  <span className="block text-white font-semibold">{i.label ?? 'Cobro'} · {formatMoney(i.body.payments.reduce((a, p) => a + p.amount, 0))} · {i.body.payments.map((p) => name.get(p.method_id) ?? 'Cobro').join(' y ')}</span>
+                  <span className="block text-[13px] text-danger">{i.error}</span>
+                </span>
+                <Btn size="sm" onClick={() => queue.retry(i.id)}><RotateCw size={13} aria-hidden="true" /> Reintentar</Btn>
+                <Btn size="sm" variant="danger" onClick={() => queue.discard(i.id)}><Trash2 size={13} aria-hidden="true" /> Descartar</Btn>
+              </li>
+            ))}
+          </ul>
+        )}
+      </span>
+    </div>
+  )
+}
+
 function CourtCard({ tab, onOpen }) {
   return (
     <button type="button" onClick={onOpen}
-      className="w-full h-full min-h-[112px] rounded-xl border border-border-mid bg-surface p-3.5 text-left flex flex-col gap-1 cursor-pointer hover:border-soft">
+      className={`w-full h-full min-h-[112px] rounded-xl border bg-surface p-3.5 text-left flex flex-col gap-1 cursor-pointer hover:border-soft ${tab.asked_bill ? 'border-premium/60' : 'border-border-mid'}`}>
       <span className="flex items-start justify-between gap-2">
         <span className="font-condensed font-bold text-[19px] text-white leading-tight">{tab.court_label}</span>
-        <span className="text-[11px] font-bold tracking-wider uppercase text-cyan shrink-0">Cancha</span>
+        <span className={`text-[11px] font-bold tracking-wider uppercase shrink-0 ${tab.asked_bill ? 'text-premium' : 'text-cyan'}`}>{tab.asked_bill ? 'Pidió la cuenta' : 'Cancha'}</span>
       </span>
       <span className="text-[14px] text-content truncate">{tab.name ?? 'Sin nombre'}{tab.items ? ` · ${tab.items} consumos` : ''}</span>
       {courtWhen(tab) && <span className="text-[13px] text-secondary inline-flex items-center gap-1"><Clock size={13} aria-hidden="true" /> {courtWhen(tab)}</span>}

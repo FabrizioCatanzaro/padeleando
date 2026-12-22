@@ -67,6 +67,21 @@ export function courtWhen(tab) {
 /** El adicional de luz por las horas del turno, redondeado a $100. */
 export const lightCharge = (fee, minutes) => (fee && minutes ? Math.round((fee * minutes) / 60 / 100) * 100 : 0)
 
+/** Avisos del bar para el menú: comandas por entregar y cuentas que pidieron cobrar. */
+export function barAvisos(bar) {
+  const kitchen = new Set((bar?.kitchen ?? []).map((k) => k.tab_id)).size
+  const asked = (bar?.tabs ?? []).filter((t) => t.asked_bill).length
+  return { kitchen, asked }
+}
+
+/** "2 comandas y 1 cuenta para cobrar", o null sin avisos. */
+export function avisosText({ kitchen = 0, asked = 0 } = {}) {
+  const parts = []
+  if (kitchen) parts.push(kitchen === 1 ? '1 comanda' : `${kitchen} comandas`)
+  if (asked) parts.push(asked === 1 ? '1 cuenta para cobrar' : `${asked} cuentas para cobrar`)
+  return parts.length ? parts.join(' y ') : null
+}
+
 /** Comandas agrupadas por cuenta, en el orden en que se pidieron. */
 export function kitchenGroups(items) {
   const out = new Map()

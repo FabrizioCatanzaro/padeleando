@@ -466,6 +466,8 @@ Rules that keep the three from drifting:
 - The split (mode and names) and who each item belongs to are saved on the server, so the bar and the reception see the same thing. Renaming a part sends `rename`, and its items follow. A part's name travels as the payment's `label`, so who paid survives a reload.
 - Every write answers `{ bar, tab }` and replaces both. The bar refreshes every 30 s while visible and no account is open.
 - Caja › Cuentas abiertas lists `cash.open_tabs` and links to each account.
+- **Offline**: a tab payment that fails without a server answer joins the cash queue (`type: 'tab'`, same `localStorage` key and `useCashQueue` as the counter). `Bar` holds the queue and the open account and passes them to `Cuenta`. `withQueuedPayments` (`utils/cashQueue.js`) shows the queued payments "en cola", lowers what is left and marks the part paid. The Caja adds them to its totals and its list. Adding items, opening tables and Luz need the network.
+- **Panel badge**: `useBarAvisos` (`ClubPanel/useBarAvisos.js`) reads `GET /clubs/:id/bar/summary` every 30 s with the tab visible, and `Bar` publishes its own counts (`barAvisos`) on every change. The Bar item shows comandas to deliver plus accounts that asked for the bill, with `avisosText` as its label.
 
 ### Interruptores
 

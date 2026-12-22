@@ -186,6 +186,7 @@ export const api = {
       voidItem:  (clubId, tabId, itemId)  => req('DELETE', `/clubs/${clubId}/bar/tabs/${tabId}/items/${itemId}`),
       setPart:   (clubId, tabId, itemId, part) => req('PATCH', `/clubs/${clubId}/bar/tabs/${tabId}/items/${itemId}`, { part }),
       openCourt: (clubId, body)           => req('POST',   `/clubs/${clubId}/bar/court-tabs`, body),
+      summary:   (clubId)                 => req('GET',    `/clubs/${clubId}/bar/summary`),
       cancel:    (clubId, tabId)          => req('POST',   `/clubs/${clubId}/bar/tabs/${tabId}/cancel`),
       pay:       (clubId, tabId, body)    => req('POST',   `/clubs/${clubId}/bar/tabs/${tabId}/payments`, body),
       delivered: (clubId, itemIds)        => req('POST',   `/clubs/${clubId}/bar/kitchen/delivered`, { item_ids: itemIds }),

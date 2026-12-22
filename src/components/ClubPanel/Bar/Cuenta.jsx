@@ -4,7 +4,7 @@ import { api } from '../../../utils/api'
 import { formatMoney } from '../../../utils/money'
 import { courtWhen, defaultNames, elapsed, lightCharge, payRegister, tabParts, tabSplit } from '../../../utils/tabs'
 import { lineDetail, linePayload, productsFor } from '../../../utils/sale'
-import { newClientId } from '../../../utils/cashQueue'
+import { isNetworkError, newClientId, withQueuedPayments } from '../../../utils/cashQueue'
 import { useToast } from '../../../context/useToast'
 import { INPUT } from '../../ProfileEdit/fields'
 import { SwitchRow } from '../../shared/Switch'
@@ -21,9 +21,8 @@ const H = 'm-0 text-[12px] font-bold tracking-wider uppercase text-secondary'
 const SELECT = `${INPUT} h-9 w-auto max-w-[9.5rem] py-0 text-[13px]`
 
 // Cuenta de una mesa o una cancha: consumos, cocina, división y cobro en la caja
-export default function Cuenta({ club, bar, tabId, locked, onBar, onBack }) {
+export default function Cuenta({ club, bar, tabId, tab: base, onTab, queue, locked, onBar, onBack }) {
   const { showToast } = useToast()
-  const [tab, setTab] = useState(null)
   const [error, setError] = useState(null)
   const [shop, setShop] = useState(null)
   const [modal, setModal] = useState(null)
@@ -34,9 +33,9 @@ export default function Cuenta({ club, bar, tabId, locked, onBar, onBack }) {
 
   useEffect(() => {
     let alive = true
-    api.clubs.bar.tab(club.id, tabId).then((t) => { if (alive) { setTab(t); setSplit(tabSplit(t)) } }).catch((e) => { if (alive) setError(e.message) })
+    api.clubs.bar.tab(club.id, tabId).then((t) => { if (alive) { onTab(t); setSplit(tabSplit(t)) } }).catch((e) => { if (alive) setError(e.message) })
     return () => { alive = false }
-  }, [club.id, tabId])
+  }, [club.id, tabId, onTab])
   useEffect(() => {
     if (shop || !modal || (modal.kind !== 'catalogo' && modal.kind !== 'libre')) return undefined
     let alive = true
@@ -48,7 +47,9 @@ export default function Cuenta({ club, bar, tabId, locked, onBar, onBack }) {
   const extrasCats = useMemo(() => new Set((shop?.categories ?? []).filter((c) => c.extras).map((c) => c.id)), [shop])
 
   if (error) return <p className="m-0 text-sm text-danger">{error}</p>
-  if (!tab || !split) return <div className="min-h-[60vh]" />
+  if (!base || !split) return <div className="min-h-[60vh]" />
+  const tab = withQueuedPayments(base, queue.items, bar.payment_methods)
+  const red = queue.online
 
   const open = tab.status === 'open'
   const can = open && !locked
@@ -64,7 +65,7 @@ export default function Cuenta({ club, bar, tabId, locked, onBar, onBack }) {
 
   function aplicar(r, msg) {
     onBar(r.bar)
-    if (r.tab) setTab(r.tab)
+    if (r.tab) onTab(r.tab)
     if (msg) showToast(msg)
     return r
   }
@@ -110,10 +111,10 @@ export default function Cuenta({ club, bar, tabId, locked, onBar, onBack }) {
             <h2 id="cta-consumos" className={H}>Consumos</h2>
             {can && (
               <div className="flex flex-wrap gap-2">
-                <Btn size="sm" className="min-h-10" onClick={() => setModal({ kind: 'catalogo' })}><Plus size={14} aria-hidden="true" /> Del catálogo</Btn>
-                <Btn size="sm" className="min-h-10" onClick={() => setModal({ kind: 'libre' })}><Plus size={14} aria-hidden="true" /> Sin cargar</Btn>
+                <Btn size="sm" className="min-h-10" disabled={!red} onClick={() => setModal({ kind: 'catalogo' })}><Plus size={14} aria-hidden="true" /> Del catálogo</Btn>
+                <Btn size="sm" className="min-h-10" disabled={!red} onClick={() => setModal({ kind: 'libre' })}><Plus size={14} aria-hidden="true" /> Sin cargar</Btn>
                 {luz > 0 && !conLuz && (
-                  <Btn size="sm" className="min-h-10" onClick={() => sumar([{ name: 'Luz', unit_price: luz, qty: 1 }], 'Luz sumada')}><Lightbulb size={14} aria-hidden="true" /> Luz {formatMoney(luz)}</Btn>
+                  <Btn size="sm" className="min-h-10" disabled={!red} onClick={() => sumar([{ name: 'Luz', unit_price: luz, qty: 1 }], 'Luz sumada')}><Lightbulb size={14} aria-hidden="true" /> Luz {formatMoney(luz)}</Btn>
                 )}
               </div>
             )}
@@ -164,8 +165,8 @@ export default function Cuenta({ club, bar, tabId, locked, onBar, onBack }) {
             <ul className="list-none m-0 p-0 flex flex-col gap-1.5">
               {tab.payments.map((p) => (
                 <li key={p.id} className="flex justify-between gap-3 text-[14px]">
-                  <span className="text-content truncate">{p.label ? `${p.label} · ` : ''}{p.method_name}</span>
-                  <span className="text-green font-bold tabular-nums">{formatMoney(p.amount)}</span>
+                  <span className="text-content truncate">{p.label ? `${p.label} · ` : ''}{p.method_name}{p.queued && <span className="text-premium font-semibold"> · en cola</span>}</span>
+                  <span className={`font-bold tabular-nums ${p.queued ? 'text-premium' : 'text-green'}`}>{formatMoney(p.amount)}</span>
                 </li>
               ))}
             </ul>
@@ -176,9 +177,12 @@ export default function Cuenta({ club, bar, tabId, locked, onBar, onBack }) {
                 <span className="text-[14px] text-secondary">Falta cobrar</span>
                 <span className="font-condensed font-bold text-[22px] text-white tabular-nums">{formatMoney(tab.remaining)}</span>
               </div>
-              {can && !court && (
+              {tab.remaining === 0 && tab.queued?.length > 0 && (
+                <p className="m-0 text-[14px] text-premium">Cobrada sin conexión. La cuenta se cierra cuando se mande el cobro.</p>
+              )}
+              {can && (
                 <SwitchRow checked={tab.asked_bill} onChange={(v) => run(() => api.clubs.bar.update(club.id, tab.id, { asked_bill: v }))}
-                  title={tab.asked_bill ? 'Pidió la cuenta' : 'Todavía no pidió la cuenta'} hint="Se marca en la tarjeta de la mesa" />
+                  title={tab.asked_bill ? 'Pidió la cuenta' : 'Todavía no pidió la cuenta'} hint={court ? "Se marca en la tarjeta de la cancha" : "Se marca en la tarjeta de la mesa"} />
               )}
               {tab.remaining > 0 && (
                 <>
@@ -248,6 +252,7 @@ export default function Cuenta({ club, bar, tabId, locked, onBar, onBack }) {
       )}
       {modal?.kind === 'cobro' && reg && (
         <Cobro club={club} tab={tab} reg={reg} methods={bar.payment_methods} amount={modal.amount} label={modal.label} onClose={() => setModal(null)}
+          onQueue={(entry) => { queue.enqueue(entry); setModal(null); showToast('Sin conexión: el cobro quedó en cola') }}
           onDone={(r) => { setModal(null); aplicar(r, r.closed ? `${tab.label} cobrada` : 'Cobro registrado'); if (r.closed) onBack() }} />
       )}
     </div>
@@ -271,7 +276,7 @@ function Nombre({ tab, onClose, onSave }) {
   )
 }
 
-function Cobro({ club, tab, reg, methods, amount, label, onClose, onDone }) {
+function Cobro({ club, tab, reg, methods, amount, label, onClose, onDone, onQueue }) {
   const [method, setMethod] = useState(methods.find((m) => m.kind === 'cash')?.id ?? methods[0]?.id)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
@@ -279,9 +284,16 @@ function Cobro({ club, tab, reg, methods, amount, label, onClose, onDone }) {
   async function submit(e) {
     e.preventDefault()
     setSaving(true); setError(null)
+    const body = { session_id: reg.session_id, payments: [{ method_id: method, amount }], label, client_id: clientId }
     try {
-      onDone(await api.clubs.bar.pay(club.id, tab.id, { session_id: reg.session_id, payments: [{ method_id: method, amount }], label, client_id: clientId }))
-    } catch (e2) { setError(e2.message); setSaving(false) }
+      onDone(await api.clubs.bar.pay(club.id, tab.id, body))
+    } catch (e2) {
+      if (isNetworkError(e2, navigator.onLine)) {
+        onQueue({ id: clientId, type: 'tab', label: `${tab.label}${label ? ` · ${label}` : ''}`, body: { ...body, tab_id: tab.id, queued_at: new Date().toISOString() } })
+        return
+      }
+      setError(e2.message); setSaving(false)
+    }
   }
   return (
     <ModalShell title={`Cobrar ${formatMoney(amount)}`} sub={`${tab.label}${label ? ` · ${label}` : ''} · caja ${reg.name}`} onClose={onClose} onSubmit={submit}>

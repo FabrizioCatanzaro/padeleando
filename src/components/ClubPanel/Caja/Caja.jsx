@@ -34,7 +34,7 @@ export default function Caja({ club }) {
   const [params, setParams] = useSearchParams()
   const [vista, setVista] = useState(() => (params.get('vender') ? 'vender' : 'hoy'))
   const [modal, setModal] = useState(null)
-  const queue = useCashQueue(club.id, (r) => setCash(pick(r)))
+  const queue = useCashQueue(club.id, (r) => { if (r.registers) setCash(pick(r)); else api.clubs.cash.get(club.id).then((c) => setCash(pick(c))).catch(() => {}) })
 
   useEffect(() => {
     let alive = true

@@ -18,7 +18,7 @@ export function queuedExpected(items) {
   const add = (id, v) => { out[id] = (out[id] ?? 0) + v }
   for (const i of items) {
     if (i.error) continue
-    if (i.type === 'sale') i.body.payments.forEach((p) => add(p.method_id, p.amount))
+    if (i.type === 'sale' || i.type === 'tab') i.body.payments.forEach((p) => add(p.method_id, p.amount))
     else add(i.body.method_id, (i.body.kind === 'out' ? -1 : 1) * i.body.amount)
   }
   return out
@@ -35,8 +35,8 @@ export function queuedRows(items) {
   const rows = []
   for (const i of [...items].reverse()) {
     const base = { queued: true, error: i.error ?? null, created_at: i.body.queued_at, queueId: i.id }
-    if (i.type === 'sale') {
-      i.body.payments.forEach((p, n) => rows.push({ ...base, id: `${i.id}-${n}`, kind: 'sale', method_id: p.method_id, amount: p.amount, note: i.label }))
+    if (i.type === 'sale' || i.type === 'tab') {
+      i.body.payments.forEach((p, n) => rows.push({ ...base, id: `${i.id}-${n}`, kind: 'sale', ref_type: i.type === 'tab' ? 'tab' : 'sale', method_id: p.method_id, amount: p.amount, note: i.label }))
     } else {
       rows.push({ ...base, id: i.id, kind: i.body.kind, method_id: i.body.method_id, amount: i.body.amount, reason: i.body.reason, note: i.body.note })
     }
@@ -44,7 +44,30 @@ export function queuedRows(items) {
   return rows
 }
 
-export function queueBanner({ online, pending, errors, sending }) {
+/** Cobros en cola de una cuenta del bar, como pagos para sumar a los que ya tiene. */
+export function queuedTabPayments(items, tabId, methods = []) {
+  const name = new Map(methods.map((m) => [m.id, m.name]))
+  return items
+    .filter((i) => i.type === 'tab' && i.body.tab_id === tabId)
+    .flatMap((i) => i.body.payments.map((p, n) => ({
+      id: `${i.id}-${n}`, queueId: i.id, queued: true, error: i.error ?? null,
+      label: i.body.label ?? null, method_name: name.get(p.method_id) ?? 'Cobro', amount: p.amount,
+    })))
+}
+
+/** La cuenta como queda con sus cobros en cola: lo que falta baja y cada parte cobrada figura paga. */
+export function withQueuedPayments(tab, items, methods = []) {
+  const queued = queuedTabPayments(items, tab.id, methods)
+  const sum = queued.filter((p) => !p.error).reduce((a, p) => a + p.amount, 0)
+  if (!queued.length) return tab
+  return {
+    ...tab, payments: [...(tab.payments ?? []), ...queued.filter((p) => !p.error)], queued,
+    paid: tab.paid + sum, remaining: Math.max(0, tab.remaining - sum),
+  }
+}
+
+export function queueBanner({ online, pending, errors, sending, where = 'caja' }) {
+  if (where === 'bar' && !online && !pending) return { tone: 'premium', title: 'Sin conexión', text: 'Podés cobrar las cuentas: los cobros quedan en cola. Para abrir mesas o sumar consumos hace falta red.' }
   if (errors) return { tone: 'danger', title: `${errors === 1 ? 'Un cobro no se pudo mandar' : `${errors} cobros no se pudieron mandar`}`, text: 'Revisalos abajo: podés reintentar o descartarlos.' }
   if (!online && pending) return { tone: 'premium', title: `Sin conexión · ${pending === 1 ? '1 cobro' : `${pending} cobros`} en cola`, text: 'Se guardan acá y se mandan solos cuando vuelva la red.' }
   if (!online) return { tone: 'premium', title: 'Sin conexión', text: 'Podés vender y cargar ingresos o egresos: quedan en cola. Para abrir o cerrar la caja hace falta red.' }

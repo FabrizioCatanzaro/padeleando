@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { splitEqual, tabParts, tabSplit, partShares, defaultNames, elapsed, tableGrid, payRegister, kitchenGroups, courtWhen, lightCharge } from '../src/utils/tabs.js'
+import { splitEqual, tabParts, tabSplit, partShares, defaultNames, elapsed, tableGrid, payRegister, kitchenGroups, courtWhen, lightCharge, barAvisos, avisosText } from '../src/utils/tabs.js'
 
 test('splitEqual', () => {
   assert.deepEqual(splitEqual(61400, 4), [15350, 15350, 15350, 15350])
@@ -51,4 +51,11 @@ test('courtWhen y lightCharge', () => {
   assert.equal(courtWhen({}), null)
   assert.equal(lightCharge(4000, 90), 6000)
   assert.equal(lightCharge(null, 90), 0)
+})
+
+test('barAvisos y avisosText', () => {
+  const bar = { kitchen: [{ tab_id: 't1' }, { tab_id: 't1' }, { tab_id: 'sale:x' }], tabs: [{ asked_bill: true }, { asked_bill: false }] }
+  assert.deepEqual(barAvisos(bar), { kitchen: 2, asked: 1 })
+  assert.equal(avisosText({ kitchen: 2, asked: 1 }), '2 comandas y 1 cuenta para cobrar')
+  assert.equal(avisosText({ kitchen: 0, asked: 0 }), null)
 })

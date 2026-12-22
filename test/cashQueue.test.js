@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { newClientId, isNetworkError, queuedExpected, mergeExpected, queuedRows, queueBanner, pendingOf } from '../src/utils/cashQueue.js'
+import { newClientId, isNetworkError, queuedExpected, mergeExpected, queuedRows, queueBanner, pendingOf, queuedTabPayments, withQueuedPayments } from '../src/utils/cashQueue.js'
 
 const sale = { id: 'a', type: 'sale', label: '2 Gatorade', body: { session_id: 's', queued_at: '2026-12-21T23:00:00Z', payments: [{ method_id: 'c', amount: 3000 }, { method_id: 't', amount: 1000 }] } }
 const out = { id: 'b', type: 'movement', body: { session_id: 's', queued_at: '2026-12-21T23:05:00Z', kind: 'out', method_id: 'c', amount: 500, reason: 'gasto', note: 'hielo' } }
@@ -35,4 +35,19 @@ test('queueBanner', () => {
   assert.match(queueBanner({ online: false, pending: 2, errors: 0 }).title, /2 cobros en cola/)
   assert.match(queueBanner({ online: true, pending: 1, errors: 0, sending: true }).title, /Mandando 1 cobro/)
   assert.equal(queueBanner({ online: true, pending: 0, errors: 1 }).tone, 'danger')
+})
+
+test('cobros de cuentas en cola: suman a la caja y a la cuenta', () => {
+  const pago = { id: 'q1', type: 'tab', label: 'Mesa 3', body: { tab_id: 't1', session_id: 's', label: 'Ana', queued_at: '2026-12-22T00:00:00Z', payments: [{ method_id: 'c', amount: 2000 }] } }
+  assert.deepEqual(queuedExpected([pago]), { c: 2000 })
+  assert.equal(queuedRows([pago])[0].ref_type, 'tab')
+  assert.deepEqual(queuedTabPayments([pago], 't2'), [])
+  const tab = { id: 't1', payments: [{ id: 'm', label: null, amount: 1000 }], paid: 1000, remaining: 5000 }
+  const v = withQueuedPayments(tab, [pago], [{ id: 'c', name: 'Efectivo' }])
+  assert.equal(v.remaining, 3000)
+  assert.equal(v.paid, 3000)
+  assert.deepEqual(v.payments.map((p) => [p.label, p.method_name, !!p.queued]), [[null, undefined, false], ['Ana', 'Efectivo', true]])
+  assert.equal(withQueuedPayments(tab, [{ ...pago, error: 'x' }]).remaining, 5000)
+  assert.equal(withQueuedPayments(tab, []), tab)
+  assert.equal(queueBanner({ online: false, pending: 0, errors: 0, where: 'bar' }).title, 'Sin conexión')
 })

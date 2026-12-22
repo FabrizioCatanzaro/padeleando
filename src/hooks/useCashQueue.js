@@ -4,7 +4,11 @@ import { isNetworkError } from '../utils/cashQueue'
 
 const read = (key) => { try { return JSON.parse(localStorage.getItem(key)) ?? [] } catch { return [] } }
 const write = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)) } catch { /* sin almacenamiento */ } }
-const send = (clubId, i) => (i.type === 'sale' ? api.clubs.cash.sale(clubId, i.body) : api.clubs.cash.movement(clubId, i.body))
+function send(clubId, i) {
+  if (i.type === 'sale') return api.clubs.cash.sale(clubId, i.body)
+  if (i.type === 'tab') return api.clubs.bar.pay(clubId, i.body.tab_id, i.body)
+  return api.clubs.cash.movement(clubId, i.body)
+}
 
 // Cobros hechos sin red: quedan en localStorage y se mandan de a uno cuando vuelve la conexión
 export default function useCashQueue(clubId, onState) {
@@ -31,7 +35,7 @@ export default function useCashQueue(clubId, onState) {
           const r = await send(clubId, next)
           update((l) => l.filter((i) => i.id !== next.id))
           setOnline(true)
-          stateRef.current?.(r)
+          stateRef.current?.(r, next)
         } catch (err) {
           if (isNetworkError(err, navigator.onLine)) { setOnline(false); break }
           update((l) => l.map((i) => (i.id === next.id ? { ...i, error: err.message } : i)))
