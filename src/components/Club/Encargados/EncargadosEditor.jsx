@@ -110,7 +110,7 @@ export default function EncargadosEditor({ club, me }) {
 
       {data.can_add
         ? <InviteForm clubId={club.id} onInvited={reload} />
-        : <p className="m-0 text-[13px] text-secondary">Los encargados son parte del plan Club.</p>}
+        : <p className="m-0 text-[13px] text-secondary">Los encargados son parte del plan Club.{data.staff?.length ? " Los que ya cargaste vuelven a entrar cuando lo actives." : ""}</p>}
 
       <p className="m-0 text-[12px] text-dim">Cada reserva y movimiento guarda quién lo hizo.</p>
     </div>

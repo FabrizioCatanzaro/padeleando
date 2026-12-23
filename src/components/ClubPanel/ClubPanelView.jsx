@@ -8,21 +8,29 @@ import Loader from '../Loader/Loader'
 import LazyNotFound from '../NotFound/LazyNotFound'
 import Modal from '../shared/Modal'
 import { PanelGuardContext } from './panelGuard'
+import { shopPerms } from '../../utils/clubShop'
+import { planLocked } from '../../utils/clubPlan'
+import { PlanBanner, StaffSinPlan } from './PlanClub'
+import useBarAvisos from './useBarAvisos'
+import { avisosText } from '../../utils/tabs'
 
 const Agenda = lazy(() => import('./Agenda'))
 const Configuracion = lazy(() => import('./Configuracion'))
 const ClubBookingManage = lazy(() => import('../Club/ClubBookingManage'))
+const Stock = lazy(() => import('./Shop/Stock'))
+const Caja = lazy(() => import('./Caja/Caja'))
+const Bar = lazy(() => import('./Bar/Bar'))
+const Reportes = lazy(() => import('./Reportes/Reportes'))
 
 const SECCIONES = [
   { id: 'agenda', label: 'Agenda', icon: CalendarDays, need: 'reservas' },
   { id: 'reservas', label: 'Reservas', icon: ClipboardList, need: 'reservas' },
+  { id: 'caja', label: 'Caja', icon: Receipt, need: 'caja' },
+  { id: 'bar', label: 'Bar', icon: ShoppingCart, need: 'caja' },
+  { id: 'stock', label: 'Stock', icon: Package, need: 'stock' },
+  { id: 'reportes', label: 'Reportes', icon: BarChart3, need: 'reportes' },
   { id: 'config', label: 'Configuración', icon: Settings, need: 'config' },
 ]
-const PRONTO = [
-  { label: 'Caja', icon: Receipt }, { label: 'Bar', icon: ShoppingCart },
-  { label: 'Stock', icon: Package }, { label: 'Reportes', icon: BarChart3 },
-]
-
 // Panel del club: agenda, reservas y configuración, fuera del marco de la app y sin publicidad
 export default function ClubPanelView() {
   const { id } = useParams()
@@ -41,13 +49,19 @@ export default function ClubPanelView() {
   const load = useCallback(() => api.clubs.get(id).then(setClub).catch((e) => setError(e.status === 404 ? 'notfound' : e.message)), [id])
   useEffect(() => { load() }, [load])
   useDocumentTitle(club ? `Panel · ${club.name}` : 'Panel del club')
+  const avisos = useBarAvisos(id, !!club && shopPerms(club, user?.role === 'admin').caja)
+  const nAvisos = (avisos?.kitchen ?? 0) + (avisos?.asked ?? 0)
+  const badge = (sid, cls) => (sid === 'bar' && nAvisos > 0
+    ? <span className={`min-w-5 h-5 px-1.5 rounded-full bg-brand text-base text-[11px] font-bold inline-flex items-center justify-center tabular-nums ${cls}`} aria-label={avisosText(avisos)}>{nAvisos}</span>
+    : null)
 
   if (error === 'notfound') return <LazyNotFound subject="club" />
   if (error) return <p className="p-6 text-sm text-danger">{error}</p>
   if (!club) return <Loader minHeight="100vh" />
 
   const isAdmin = user?.role === 'admin'
-  const puede = { reservas: !!club.can_manage_bookings, config: isAdmin || !!club.can_manage }
+  const staffBloqueado = planLocked(club) && !club.is_owner && !isAdmin
+  const puede = { reservas: !!club.can_manage_bookings, config: isAdmin || !!club.can_manage, stock: shopPerms(club, isAdmin).stock, caja: shopPerms(club, isAdmin).caja, reportes: isAdmin || !!club.is_owner || (club.viewer_perms ?? []).includes('reportes') }
   const visibles = SECCIONES.filter((s) => puede[s.need])
   if (!visibles.length) return <Navigate to={`/club/${id}`} replace />
   const tab = visibles.some((s) => s.id === params.get('tab')) ? params.get('tab') : visibles[0].id
@@ -74,18 +88,8 @@ export default function ClubPanelView() {
             return (
               <button key={s.id} type="button" onClick={() => go(s.id)} aria-current={on ? 'page' : undefined}
                 className={`flex items-center gap-3 h-11 px-3 rounded-xl border-0 text-[14px] cursor-pointer text-left ${on ? 'bg-brand/10 text-brand font-bold' : 'bg-transparent text-content font-semibold hover:bg-surface-alt hover:text-white'}`}>
-                <Icon size={18} aria-hidden="true" />{s.label}
+                <Icon size={18} aria-hidden="true" />{s.label}{badge(s.id, 'ml-auto')}
               </button>
-            )
-          })}
-          <div className="h-px bg-border my-3" />
-          {PRONTO.map((p) => {
-            const Icon = p.icon
-            return (
-              <span key={p.label} className="flex items-center gap-3 h-10 px-3 text-[14px] text-dim">
-                <Icon size={18} aria-hidden="true" />{p.label}
-                <span className="ml-auto text-[10px] font-bold tracking-wider border border-border-strong rounded px-1.5 py-0.5">PRONTO</span>
-              </span>
             )
           })}
         </nav>
@@ -105,17 +109,19 @@ export default function ClubPanelView() {
               <ExternalLink size={16} />
             </Link>
           </div>
-          <nav aria-label="Secciones del panel" className="flex gap-1 px-3 pt-2 overflow-x-auto">
+          <nav aria-label="Secciones del panel" className="flex gap-1 px-3 pt-2 overflow-x-auto [scrollbar-width:none]">
             {visibles.map((s) => (
               <button key={s.id} type="button" onClick={() => go(s.id)} aria-current={tab === s.id ? 'page' : undefined}
-                className={`shrink-0 px-3 h-10 border-0 border-b-2 bg-transparent text-[14px] cursor-pointer ${tab === s.id ? 'border-brand text-white font-bold' : 'border-transparent text-secondary font-semibold'}`}>
-                {s.label}
+                className={`shrink-0 px-3 h-10 border-0 border-b-2 bg-transparent text-[14px] cursor-pointer inline-flex items-center gap-1.5 ${tab === s.id ? 'border-brand text-white font-bold' : 'border-transparent text-secondary font-semibold'}`}>
+                {s.label}{badge(s.id)}
               </button>
             ))}
           </nav>
         </header>
 
         <main className="px-4 sm:px-6 lg:px-8 py-5 lg:py-7 max-w-[1500px]">
+          {staffBloqueado ? <StaffSinPlan club={club} /> : <>
+          <PlanBanner club={club} me={user} onRequested={(r) => setClub((c) => ({ ...c, club_plan: { ...c.club_plan, requested_at: r.requested_at } }))} />
           <Suspense fallback={<div className="min-h-[60vh]" />}>
             {tab === 'agenda' && <Agenda club={club} />}
             {tab === 'reservas' && (
@@ -124,8 +130,13 @@ export default function ClubPanelView() {
                 <ClubBookingManage club={club} />
               </>
             )}
+            {tab === 'caja' && <Caja club={club} />}
+            {tab === 'bar' && <Bar club={club} />}
+            {tab === 'stock' && <Stock club={club} />}
+            {tab === 'reportes' && <Reportes club={club} />}
             {tab === 'config' && <Configuracion club={club} me={user} onChange={(patch) => setClub((c) => ({ ...c, ...patch }))} />}
           </Suspense>
+          </>}
         </main>
       </div>
       {pendiente && (

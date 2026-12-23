@@ -7,9 +7,9 @@
 // realidad, y si el usuario hizo algo desde otra pantalla el paso ya aparece
 // tildado. Lo único que se persiste es que decidió ocultar la ayuda.
 
-const ROLE_DISMISS_KEY  = 'padeliando_role_dismissed';
-const STEPS_DISMISS_KEY = 'padeliando_firststeps_dismissed';
-const LEVEL_DISMISS_KEY = 'padeliando_level_dismissed';
+const ROLE_DISMISS_KEY  = 'padeleando_role_dismissed';
+const STEPS_DISMISS_KEY = 'padeleando_firststeps_dismissed';
+const LEVEL_DISMISS_KEY = 'padeleando_level_dismissed';
 
 const read  = (key) => { try { return localStorage.getItem(key) === '1' } catch { return false } };
 const write = (key) => { try { localStorage.setItem(key, '1') } catch { /* modo privado */ } };

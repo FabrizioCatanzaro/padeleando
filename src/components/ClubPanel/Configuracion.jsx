@@ -9,9 +9,10 @@ import { reservasForm, reservasPayload, reservasError } from '../Club/ReservasCo
 import PreciosEditor from '../Club/Precios/PreciosEditor'
 import EncargadosEditor from '../Club/Encargados/EncargadosEditor'
 import ClubDatosForm from '../Club/ClubEdit/ClubDatosForm'
+import CajaBarConfig from './Shop/CajaBarConfig'
 
 const SECS = [
-  { id: 'reservas', label: 'Reservas' }, { id: 'precios', label: 'Precios' },
+  { id: 'reservas', label: 'Reservas' }, { id: 'precios', label: 'Precios' }, { id: 'caja', label: 'Caja y bar' },
   { id: 'encargados', label: 'Encargados' }, { id: 'datos', label: 'Datos del club' },
 ]
 
@@ -19,7 +20,7 @@ function Card({ children }) {
   return <section className="rounded-xl border border-border-mid bg-surface p-5 max-w-[880px]">{children}</section>
 }
 
-// Configuración del club en el panel: reservas, precios, encargados y datos
+// Configuración del club en el panel: reservas, precios, caja y bar, encargados y datos
 export default function Configuracion({ club, me, onChange }) {
   const [params, setParams] = useSearchParams()
   const sec = SECS.some((s) => s.id === params.get('sec')) ? params.get('sec') : 'reservas'
@@ -45,6 +46,7 @@ export default function Configuracion({ club, me, onChange }) {
             : <p className="m-0 text-sm text-secondary">Primero cargá las canchas en Datos del club.</p>}
         </Card>
       )}
+      {sec === 'caja' && <CajaBarConfig club={club} />}
       {sec === 'encargados' && <Card><EncargadosEditor club={club} me={me} /></Card>}
       {sec === 'datos' && <ClubDatosForm club={club} isAdmin={me?.role === 'admin'} onChange={onChange} />}
     </div>

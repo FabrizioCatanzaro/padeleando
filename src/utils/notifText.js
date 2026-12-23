@@ -99,6 +99,9 @@ const BY_TYPE = {
   collab_invite:      (n) => `${actor(n)} te invitó a co-organizar ${grupo(n)}`,
   club_staff_invite:  (n) => `${actor(n)} te invitó a ser encargado de ${n.body ?? 'un club'}`,
   club_staff_joined:  (n) => `${actor(n)} ahora es encargado de tu club: ${n.body ?? ''}`.trim(),
+  club_trial_ending:  (n) => clubPlanText(n),
+  club_plan_request:  (n) => clubPlanText(n),
+  club_plan_granted:  (n) => clubPlanText(n),
   ownership_transfer: (n) => `${actor(n)} quiere transferirte ${grupo(n)}`,
   ownership_received: (n) => `Ahora sos el dueño de ${grupo(n)}`,
   player_unlinked:    (n) => `${actor(n)} te desvinculó de ${grupo(n)}`,
@@ -129,6 +132,24 @@ export function notifTitle(n) {
   if (isFriendlyNotif(n)) return 'Amistoso';
   if (isClaimNotif(n)) return n.title === 'accepted' ? 'Solicitud aprobada' : 'Solicitud rechazada';
   return 'Notificación nueva';
+}
+
+/** Prueba por terminar, pedido del plan (al admin) y plan cargado. */
+export function clubPlanText(n) {
+  if (n.type === 'club_trial_ending') return n.body === '1' ? 'Tu prueba del plan Club termina mañana. Pedí el plan desde el panel del club.' : 'Tu prueba del plan Club termina en menos de una semana. Pedí el plan desde el panel del club.'
+  if (n.type === 'club_plan_request') return `${actor(n)} pidió el plan Club para ${n.body ?? 'su club'}`
+  if (n.type === 'club_plan_price') {
+    const d = (() => { try { return JSON.parse(n.body) } catch { return {} } })()
+    const $ = (v) => `$${Number(v ?? 0).toLocaleString('es-AR')}`
+    return `Cambiaron las canchas o los precios de ${d.club ?? 'un club'}: su abono pasa de ${$(d.from)} a ${$(d.to)} al renovarlo.`
+  }
+  return `Ya tenés el plan Club ${n.body === 'annual' ? 'anual' : 'mensual'}. Caja, bar, stock y encargados quedan activos.`
+}
+
+export function clubPlanHref(n) {
+  if (n.type === 'club_plan_request') return '/admin/clubs/plan'
+  if (n.type === 'club_plan_price') return n.entity_id ? `/admin/users?u=${n.entity_id}` : '/admin/users'
+  return n.entity_id ? `/club/${n.entity_id}/panel` : null
 }
 
 export function notifSummary(n) {

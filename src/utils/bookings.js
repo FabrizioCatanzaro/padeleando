@@ -55,6 +55,7 @@ export function groupBookings(rows) {
         balance_paid_by_name: r.balance_paid_by_name ?? null,
         other_pending_count: r.other_pending_count ?? 0,
         closed_by: r.closed_by ?? null,
+        tab: r.tab ?? null,
         slots: [],
         totalPrice: 0,
         hasPrice: false,

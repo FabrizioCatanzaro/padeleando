@@ -11,6 +11,7 @@ import { CARD, TABLE, TH, TD, BTN, BTN_PRIMARY, Chip, FilterChips, SearchBox, Pa
 const ClubRequests = lazy(() => import('./ClubRequests'))
 const ClubClaims   = lazy(() => import('./ClubClaims'))
 const ClubUbicaciones = lazy(() => import('./ClubUbicaciones'))
+const ClubPlanRequests = lazy(() => import('./ClubPlanRequests'))
 const ClubEditModal = lazy(() => import('../Club/ClubEditModal'))
 
 const FILTERS = [
@@ -26,8 +27,8 @@ const SUB = 'inline-flex items-center gap-2 min-h-10 px-3.5 rounded-[10px] font-
 
 export default function Clubes({ section = 'lista' }) {
   const [pending, setPending] = useState(null)
-  const loadPending = useCallback(() => Promise.all([api.clubs.requests.list('pending'), api.clubs.claims.list('pending'), api.admin.clubLocations()])
-    .then(([r, c, l]) => setPending({ requests: r.length, claims: c.length, locations: l.review.length + l.unlocated.length })).catch(() => {}), [])
+  const loadPending = useCallback(() => Promise.all([api.clubs.requests.list('pending'), api.clubs.claims.list('pending'), api.admin.clubLocations(), api.admin.clubPlanRequests()])
+    .then(([r, c, l, p]) => setPending({ requests: r.length, claims: c.length, locations: l.review.length + l.unlocated.length, plan: p.length })).catch(() => {}), [])
   useEffect(() => { loadPending() }, [loadPending])
 
   const subs = [
@@ -35,6 +36,7 @@ export default function Clubes({ section = 'lista' }) {
     { to: '/admin/clubs/requests', label: 'Solicitudes', count: pending?.requests },
     { to: '/admin/clubs/claims', label: 'Reclamos', count: pending?.claims },
     { to: '/admin/clubs/locations', label: 'Ubicaciones', count: pending?.locations },
+    { to: '/admin/clubs/plan', label: 'Plan Club', count: pending?.plan },
   ]
   return (
     <div>
@@ -51,6 +53,7 @@ export default function Clubes({ section = 'lista' }) {
         {section === 'solicitudes' ? <ClubRequests onChanged={loadPending} />
           : section === 'reclamos' ? <ClubClaims onChanged={loadPending} />
             : section === 'ubicaciones' ? <ClubUbicaciones onChanged={loadPending} />
+              : section === 'plan' ? <ClubPlanRequests onChanged={loadPending} />
               : <Lista />}
       </Suspense>
     </div>

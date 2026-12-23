@@ -1,4 +1,4 @@
-// Espejo de padeliando-api/src/lib/commission.js: el servidor decide lo que se cobra.
+// Espejo de padeleando-api/src/lib/commission.js: el servidor decide lo que se cobra.
 export const RATES = {
   free:        { pct: 0.06, min: 500 },
   organizador: { pct: 0.03, min: 300 },

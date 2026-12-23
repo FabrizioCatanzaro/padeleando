@@ -4,13 +4,15 @@ import { X, Check } from 'lucide-react'
 import { api } from '../../utils/api'
 import { useAuth } from '../../context/useAuth'
 import { isPaidPlan, planName, PLAN_ORDER } from '../../utils/plan'
-import { fecha, haceCuanto, actionText } from '../../utils/admin'
+import { fecha, haceCuanto, actionText, trialText } from '../../utils/admin'
+import { formatMoney } from '../../utils/money'
 import { refreshSummary } from '../../hooks/useSummary'
 import PlayerAvatar from '../shared/PlayerAvatar'
 import Modal from '../shared/Modal'
 import DropdownSelect from '../shared/DropdownSelect'
 import { PlanChip } from './Usuarios'
 import { BTN, BTN_DANGER, INPUT, H2, Spinner, ErrorText } from './parts/ui'
+import ClubGrantForm from './ClubGrantForm'
 
 const DURATIONS = [7, 14, 30, 90, 180, 365]
 const GENDERS = [
@@ -30,6 +32,7 @@ export default function UserSheet({ id, onClose, onChanged }) {
   const [modal, setModal] = useState(null)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState(null)
+  const [clubForm, setClubForm] = useState(false)
 
   const load = useCallback(() => api.admin.user(id).then((d) => { setU(d); setError(null) }).catch((e) => setError(e.message)), [id])
   useEffect(() => { load() }, [load])
@@ -38,6 +41,12 @@ export default function UserSheet({ id, onClose, onChanged }) {
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [modal, onClose])
+
+  async function reloadUser(msg) {
+    setNotice(msg)
+    await Promise.all([load(), onChanged?.()])
+    refreshSummary()
+  }
 
   async function run(fn, msg) {
     setBusy(true)
@@ -54,6 +63,9 @@ export default function UserSheet({ id, onClose, onChanged }) {
   const sub = u?.subscription
   const paid = isPaidPlan(sub?.plan)
   const courtesy = paid && sub.billing_period === 'trial'
+  const manual = paid && !sub.mercado_pago && (sub.billing_period === 'monthly' || sub.billing_period === 'annual')
+  const ownsClub = u?.clubs?.length > 0
+  const nuevoAbono = manual && sub.plan === 'club' && u.club_plan_price && u.club_plan_price !== Number(sub.amount) ? u.club_plan_price : null
 
   return (
     <>
@@ -92,16 +104,29 @@ export default function UserSheet({ id, onClose, onChanged }) {
                 <>
                   <PlanChip plan={sub.plan} billing={sub.billing_period} />
                   <div className="font-sans text-[13px] text-secondary mt-2">
-                    {sub.mercado_pago ? 'Suscripción de Mercado Pago, se renueva sola' : courtesy ? `Vence el ${fecha(sub.ends_at)} · no se renueva sola` : sub.ends_at ? `Hasta el ${fecha(sub.ends_at)}` : 'Sin vencimiento'}
+                    {manual ? `Abono ${sub.amount ? `de ${formatMoney(sub.amount)} ` : ''}${sub.billing_period === 'annual' ? 'anual' : 'mensual'} desde el ${fecha(sub.starts_at)} · vence el ${fecha(sub.ends_at)}`
+                      : sub.mercado_pago ? 'Suscripción de Mercado Pago, se renueva sola' : courtesy ? `Vence el ${fecha(sub.ends_at)} · no se renueva sola` : sub.ends_at ? `Hasta el ${fecha(sub.ends_at)}` : 'Sin vencimiento'}
                   </div>
                 </>
               ) : <div className="font-sans text-[14px] text-secondary">Gratis</div>}
+              {ownsClub && <div className="font-sans text-[13px] text-muted mt-1.5">Dueño de {u.clubs.map((c) => c.name).join(', ')} · {trialText(u.club_trial_ends_at)}</div>}
+              {nuevoAbono && <div className="font-sans text-[13px] text-premium mt-1.5">Con las canchas y precios de hoy el abono es de {formatMoney(nuevoAbono)}: se cobra así desde la próxima renovación.</div>}
               <div className="flex flex-wrap gap-2 mt-3">
                 {courtesy && <button type="button" className={BTN} disabled={busy} onClick={() => run(() => api.admin.extendPlan(u.id, 30), 'Plan extendido 30 días.')}>Extender 30 días</button>}
+                {manual && <button type="button" className={BTN} disabled={busy} onClick={() => run(() => api.admin.renewPlan(u.id), sub.billing_period === 'annual' ? 'Abono renovado un año.' : 'Abono renovado un mes.')}>{sub.billing_period === 'annual' ? 'Renovar un año' : 'Renovar un mes'}{nuevoAbono ? ` por ${formatMoney(nuevoAbono)}` : ''}</button>}
+                {ownsClub && !clubForm && <button type="button" className={BTN} onClick={() => setClubForm(true)}>{sub?.plan === 'club' ? 'Cargar otro abono' : 'Dar el plan Club'}</button>}
                 <button type="button" className={BTN} onClick={() => setModal({ kind: 'grant', plan: sub?.plan && sub.plan !== 'premium' ? sub.plan : 'combo', days: 30, preapproval: '' })}>{paid ? 'Cambiar plan' : 'Otorgar plan'}</button>
                 {paid && <button type="button" className={BTN_DANGER} onClick={() => setModal({ kind: 'revoke' })}>Revocar</button>}
               </div>
             </section>
+
+            {clubForm && (
+              <section className="border-t border-border pt-4">
+                <h2 className={`${H2} text-[14px]! mb-2.5`}>Abono del plan Club</h2>
+                <ClubGrantForm userId={u.id} onCancel={() => setClubForm(false)}
+                  onDone={async (msg) => { setClubForm(false); await reloadUser(msg) }} />
+              </section>
+            )}
 
             <section className="border-t border-border pt-4 flex flex-col gap-3.5 font-sans text-[14px]">
               <h2 className={`${H2} text-[14px]!`}>Cuenta</h2>

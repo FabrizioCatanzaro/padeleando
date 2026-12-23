@@ -1,11 +1,11 @@
 # Project Structure — PADELEANDO
 
-## Frontend (`padeliando/`)
+## Frontend (`padeleando/`)
 
 ### Directory Tree
 
 ```
-padeliando/
+padeleando/
 ├── index.html                      # HTML entry point
 ├── vite.config.js                  # Vite + React + Tailwind plugin
 ├── eslint.config.js                # ESLint flat config (v9)
@@ -428,12 +428,12 @@ File uploads use `reqMultipart()` (no `Content-Type` header; browser sets multip
 
 ---
 
-## Backend (`padeliando-api/`)
+## Backend (`padeleando-api/`)
 
 ### Directory Tree
 
 ```
-padeliando-api/
+padeleando-api/
 ├── package.json                    # Express 5, Neon, JWT, Bcrypt, Resend, Cloudinary, Mercado Pago
 ├── .env                            # Secrets (DB, JWT, Google, Resend, Cloudinary, MP)
 ├── .env.example                    # Template for environment setup

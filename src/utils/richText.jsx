@@ -1,5 +1,5 @@
 // Renderiza el subconjunto de Markdown de los mensajes de admin a nodos de React.
-// Debe mantenerse en sincronía con el parser del backend (padeliando-api/src/lib/richText.js):
+// Debe mantenerse en sincronía con el parser del backend (padeleando-api/src/lib/richText.js):
 //   **negrita**   *itálica*  _itálica_   [texto](url)   y saltos de línea.
 
 // Solo permitimos enlaces http(s) y mailto.

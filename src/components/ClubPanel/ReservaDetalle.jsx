@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { MessageCircle, Repeat, X } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { MessageCircle, Receipt, Repeat, X } from 'lucide-react'
 import { api } from '../../utils/api'
 import { useToast } from '../../context/useToast'
+import { useAuth } from '../../context/useAuth'
+import { shopPerms } from '../../utils/clubShop'
+import { planLocked } from '../../utils/clubPlan'
 import { formatMoney } from '../../utils/money'
 import { historial, fmtDateTime } from '../../utils/bookings'
 import { whatsappLink } from '../Club/clubForm'
@@ -23,6 +26,23 @@ function Dato({ k, children }) {
       <dd className="m-0 text-[14px] text-white text-right">{children}</dd>
     </div>
   )
+}
+
+// Ver la cuenta del turno en el bar, o abrirla antes de los 15 minutos
+function CuentaCancha({ club, tab, body }) {
+  const { user } = useAuth()
+  const { showToast } = useToast()
+  const [, setParams] = useSearchParams()
+  const [busy, setBusy] = useState(false)
+  if (!shopPerms(club, user?.role === 'admin').caja) return null
+  const ir = (id) => setParams({ tab: 'bar', cuenta: id })
+  async function abrir() {
+    setBusy(true)
+    try { ir((await api.clubs.bar.openCourt(club.id, body)).tab.id) } catch (e) { showToast(e.message, 'error'); setBusy(false) }
+  }
+  return tab
+    ? <Btn size="sm" onClick={() => ir(tab.id)}><Receipt size={14} aria-hidden="true" /> {tab.status === 'closed' ? 'Ver la cuenta cobrada' : 'Ver la cuenta en el bar'}</Btn>
+    : <Btn size="sm" loading={busy} disabled={planLocked(club)} onClick={abrir}><Receipt size={14} aria-hidden="true" /> Abrir la cuenta en el bar</Btn>
 }
 
 // Detalle de una reserva o de una fecha de turno fijo, con sus acciones
@@ -80,6 +100,7 @@ function Fijo({ club, f, onChanged }) {
         {f.guest_contact && <Dato k="Contacto">{f.guest_contact}</Dato>}
       </dl>
       {f.state === 'aviso' && <p className="m-0 text-[13px] text-premium">Avisó que no viene esta fecha.</p>}
+      {f.state === 'activa' && <CuentaCancha club={club} tab={f.tab} body={{ fixed_turn_id: f.turn_id, date: f.date }} />}
       <div className="flex gap-2 flex-wrap">
         {f.state === 'aviso'
           ? <Btn variant="primary" loading={busy} onClick={() => act('release')}>Liberar este turno</Btn>
@@ -143,6 +164,7 @@ function Reserva({ club, g, onChanged }) {
               </>
             )
         )}
+        {g.status === 'confirmed' && <CuentaCancha club={club} tab={g.tab} body={{ booking_group_id: g.group_id }} />}
         {g.refund_status === 'refund_failed' && <p className="m-0 text-[13px] text-danger">No se pudieron devolver {formatMoney(g.refund_amount)}. Hacelo desde tu cuenta de Mercado Pago.</p>}
       </section>
 
