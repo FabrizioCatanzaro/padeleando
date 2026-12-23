@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate, useLocation, Link } from 'react-router-dom'
-import { User, CircleHelp, Bell, Search, Download, Volume2, VolumeX, UserPlus, Check, LayoutGrid, CreditCard, Shield, LogOut, Building2, AlarmClock, Wallet } from 'lucide-react'
+import { ArrowLeft, User, CircleHelp, Bell, Search, Download, Volume2, VolumeX, UserPlus, Check, LayoutGrid, CreditCard, Shield, LogOut, Building2, AlarmClock, Wallet } from 'lucide-react'
 import { useAuth } from '../../context/useAuth'
 import { usePwaInstall } from '../../hooks/usePwaInstall'
 import useHideOnScroll from '../../hooks/useHideOnScroll'
@@ -149,7 +149,8 @@ function NotifItemText({ n, onNavigate }) {
   return <>{notifSummary(n)}</>;
 }
 
-export default function Header() {
+// panel: { role, guard } en el panel del club, sin buscador y con "Volver a Padeleando"
+export default function Header({ panel = null }) {
   const [menuOpen,      setMenuOpen]      = useState(false)
   const [searchOpen,    setSearchOpen]    = useState(false)
   const [notifOpen,     setNotifOpen]     = useState(false)
@@ -313,7 +314,8 @@ export default function Header() {
 
   // Con un desplegable abierto el header se queda quieto: si se ocultara, se
   // llevaría el menú o las notificaciones con él.
-  const hideHeader = useHideOnScroll({ disabled: menuOpen || notifOpen || shareAppOpen });
+  const hideHeader = useHideOnScroll({ disabled: !!panel || menuOpen || notifOpen || shareAppOpen });
+  const salir = (path) => (panel?.guard ?? ((fn) => fn()))(() => (location.pathname === path ? navigate(0) : navigate(path)));
 
   function go(path) {
     setMenuOpen(false);
@@ -443,9 +445,10 @@ export default function Header() {
       }`}
     >
       {/* Logo */}
+      <div className="flex items-center gap-4 min-w-0">
       <div
         className="flex flex-row gap-2 items-center cursor-pointer"
-        onClick={() => location.pathname === '/' ? navigate(0) : navigate('/')}
+        onClick={() => salir('/')}
       >
         {/* width/height explícitos: sin ellos el navegador no reserva espacio
             hasta que la imagen carga, y el layout salta. Lighthouse lo midió
@@ -453,8 +456,15 @@ export default function Header() {
         <img className="w-8 hidden md:block" src={logoUrl} width="32" height="32" alt="" />
         <img className="h-9" src={logoTxtUrl} width="174" height="36" alt="Padeleando" />
       </div>
+      {panel && (
+        <a href="/" onClick={(e) => { e.preventDefault(); salir('/') }}
+          className="hidden sm:inline-flex items-center gap-2 pl-4 border-l border-border-strong text-[14px] font-semibold text-content no-underline hover:text-white">
+          <ArrowLeft size={16} aria-hidden="true" /> Volver a Padeleando
+        </a>
+      )}
+      </div>
 
-      {isLoggedIn && (
+      {isLoggedIn && !panel && (
         <div className="hidden lg:flex flex-1 justify-center px-6">
           <button type="button" onClick={() => setSearchOpen(true)} aria-label="Buscar"
             className="w-full max-w-[440px] h-10 px-3 flex items-center gap-2.5 rounded-lg border border-border-mid bg-surface text-muted font-sans text-[13px] cursor-pointer hover:border-border-strong hover:text-content transition-colors">
@@ -466,7 +476,7 @@ export default function Header() {
       )}
 
       <div className="flex items-center gap-2">
-        {isLoggedIn && (
+        {isLoggedIn && !panel && (
           <button type="button" onClick={() => setSearchOpen(true)} aria-label="Buscar"
             className="lg:hidden w-10 h-10 flex items-center justify-center rounded-lg bg-transparent border-0 text-content cursor-pointer hover:text-white">
             <Search size={19} />
@@ -547,6 +557,12 @@ export default function Header() {
           </div>
         )}
 
+        {panel && isLoggedIn && (
+          <span className="hidden sm:block text-right ml-1.5 leading-tight">
+            <span className="block text-[14px] font-bold text-white">{user?.name}</span>
+            <span className="block text-[12px] text-secondary">{panel.role}</span>
+          </span>
+        )}
         {/* User menu */}
         <div className="relative" ref={menuRef}>
           <button
