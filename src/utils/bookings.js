@@ -1,7 +1,7 @@
 import { refundOnCancel } from './bookingPolicy.js'
 import { addMinutes } from '../components/Club/scheduleGrid.js'
 
-// Helpers compartidos por ClubBookingManage y MyBookingsView
+// Helpers de las reservas: la solapa Reservas del panel, la agenda y Mis reservas
 
 export function fmtDate(dateStr) {
   const [y, m, d] = dateStr.split('-').map(Number)
@@ -107,14 +107,34 @@ export function pagoTexto(g) {
 
 const formatPesos = (n) => `$${Math.round(Number(n)).toLocaleString('es-AR')}`
 
-// Quién pidió o bloqueó el turno, y quién lo decidió
+/** Cómo entró la reserva: a mano por el club o por la app. */
+export function metodoReserva(g) {
+  if (g.created_by_name) return { app: false, texto: `Manual · cargada por ${g.created_by_name}` }
+  return { app: true, texto: g.user_username ? `Por la app · con la cuenta @${g.user_username}` : 'Por la app · sin cuenta' }
+}
+
+/** Forma de pago elegida al reservar. */
+export function formaDePago(g) {
+  if (g.pay_mode === 'full') return 'Pago total por la app'
+  if (g.pay_mode === 'deposit') return 'Seña por la app y el resto en el club'
+  return 'En el club'
+}
+
+// Quién pidió o cargó el turno, el pago, quién lo decidió, el saldo y las devoluciones
 export function historial(g) {
-  const lines = [`${g.created_by_name ? `Bloqueado por ${g.created_by_name}` : 'Pedido'} el ${fmtDateTime(g.created_at)}`]
+  const lines = [g.created_by_name ? `Cargada a mano por ${g.created_by_name} el ${fmtDateTime(g.created_at)}` : `Pedida por la app el ${fmtDateTime(g.created_at)}`]
+  const paid = g.amount_paid ?? 0
+  if (paid > 0) lines.push(`${g.pay_mode === 'deposit' ? 'Pagó la seña' : 'Pagó'} ${formatPesos(paid)} por Mercado Pago`)
   if (g.decided_at) {
-    const accion = g.status === 'confirmed' ? 'Confirmado' : g.created_by_name ? 'Liberado' : 'Rechazado'
-    const quien = g.decided_by_name ? ` por ${g.decided_by_name}` : g.payment_status === 'approved' ? ' por el pago online' : ''
-    lines.push(`${accion}${quien} el ${fmtDateTime(g.decided_at)}`)
+    const accion = g.status === 'confirmed' ? 'Confirmada' : g.created_by_name ? 'Liberada' : 'Rechazada'
+    const quien = g.decided_by_name ? ` por ${g.decided_by_name}` : g.payment_status === 'approved' && g.status === 'confirmed' ? ' sola por el pago' : ''
+    lines.push(`${accion}${quien} el ${fmtDateTime(g.decided_at)}${g.status === 'rejected' && g.decision_reason ? `: «${g.decision_reason}»` : ''}`)
+  } else if (g.status === 'confirmed' && !g.created_by_name) {
+    lines.push('Confirmada automáticamente')
   }
+  if (g.balance_paid_at) lines.push(`Saldo cobrado${g.balance_paid_by_name ? ` por ${g.balance_paid_by_name}` : ''} el ${fmtDateTime(g.balance_paid_at)}`)
+  if (g.refund_status === 'refunded') lines.push(`Se devolvieron ${formatPesos(g.refund_amount)}`)
+  if (g.refund_status === 'refund_failed') lines.push(`No se pudieron devolver ${formatPesos(g.refund_amount)}`)
   return lines
 }
 

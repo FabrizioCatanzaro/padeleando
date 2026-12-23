@@ -17,7 +17,7 @@ import { avisosText } from '../../utils/tabs'
 
 const Agenda = lazy(() => import('./Agenda'))
 const Configuracion = lazy(() => import('./Configuracion'))
-const ClubBookingManage = lazy(() => import('../Club/ClubBookingManage'))
+const Reservas = lazy(() => import('./Reservas/Reservas'))
 const Stock = lazy(() => import('./Shop/Stock'))
 const Caja = lazy(() => import('./Caja/Caja'))
 const Bar = lazy(() => import('./Bar/Bar'))
@@ -128,12 +128,7 @@ export default function ClubPanelView() {
           <PlanBanner club={club} me={user} onRequested={(r) => setClub((c) => ({ ...c, club_plan: { ...c.club_plan, requested_at: r.requested_at } }))} />
           <Suspense fallback={<div className="min-h-[60vh]" />}>
             {tab === 'agenda' && <Agenda club={club} />}
-            {tab === 'reservas' && (
-              <>
-                <h1 className="m-0 mb-4 font-condensed font-bold text-[24px] text-white">Reservas</h1>
-                <ClubBookingManage club={club} />
-              </>
-            )}
+            {tab === 'reservas' && <Reservas club={club} />}
             {tab === 'caja' && <Caja club={club} />}
             {tab === 'bar' && <Bar club={club} />}
             {tab === 'stock' && <Stock club={club} />}
