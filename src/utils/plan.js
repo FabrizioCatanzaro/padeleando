@@ -1,4 +1,4 @@
-// Espejo de padeliando-api/src/lib/planCatalog.js y lib/plan.js: el servidor decide.
+// Espejo de padeleando-api/src/lib/planCatalog.js y lib/plan.js: el servidor decide.
 export const FREE_MAX_GROUPS            = 2;
 export const FREE_TOURNAMENTS_PER_MONTH = 2;
 export const FREE_COPAS_PER_MONTH       = 1;

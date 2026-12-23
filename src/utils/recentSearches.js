@@ -1,6 +1,6 @@
 // Búsquedas recientes (solo términos, no resultados)
 
-const KEY = 'padeliando_recent_searches';
+const KEY = 'padeleando_recent_searches';
 const MAX = 8;
 
 function read() {

@@ -75,7 +75,7 @@ Dos repositorios independientes, desplegados por separado:
                      (sa-east-1)    (fotos)   (emails)
 ```
 
-- **Frontend** → este repo · **Backend** → [`padeliando-api`](https://github.com/FabrizioCatanzaro/padeliando-api)
+- **Frontend** → este repo · **Backend** → [`padeleando-api`](https://github.com/FabrizioCatanzaro/padeleando-api)
 - **Auth**: access token JWT de 1 h + refresh token de 30 días en cookie `httpOnly`. Ningún token toca `localStorage`.
 - **Autorización**: se resuelve en el servidor con guards (`requireTournamentManage`, `requireGroupManage`); el frontend sólo replica la regla para la UI.
 - **Estado**: `AuthContext` para la sesión y el hook `useTournament` como única puerta a las operaciones de torneo (partidos, jugadores, parejas, bracket).
