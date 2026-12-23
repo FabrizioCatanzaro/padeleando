@@ -26,6 +26,7 @@ test('defaultNames y elapsed', () => {
 test('tableGrid, payRegister y kitchenGroups', () => {
   const g = tableGrid(3, [{ kind: 'table', table_number: 2, id: 'x' }])
   assert.deepEqual(g.map((t) => !!t.tab), [false, true, false])
+  assert.deepEqual(tableGrid(2, [{ kind: 'table', table_number: 4, id: 'e' }, { kind: 'table', table_number: 3, id: 'd' }]).map((t) => [t.number, !!t.extra]), [[1, false], [2, false], [3, true], [4, true]])
   const regs = [{ id: 'a', session_id: null, is_main: true }, { id: 'b', session_id: 's', is_main: false }]
   assert.equal(payRegister(regs, null).id, 'b')
   assert.equal(payRegister([{ id: 'a', session_id: null }], null), null)
