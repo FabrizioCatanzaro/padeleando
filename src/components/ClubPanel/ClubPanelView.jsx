@@ -20,6 +20,7 @@ const ClubBookingManage = lazy(() => import('../Club/ClubBookingManage'))
 const Stock = lazy(() => import('./Shop/Stock'))
 const Caja = lazy(() => import('./Caja/Caja'))
 const Bar = lazy(() => import('./Bar/Bar'))
+const Reportes = lazy(() => import('./Reportes/Reportes'))
 
 const SECCIONES = [
   { id: 'agenda', label: 'Agenda', icon: CalendarDays, need: 'reservas' },
@@ -27,12 +28,9 @@ const SECCIONES = [
   { id: 'caja', label: 'Caja', icon: Receipt, need: 'caja' },
   { id: 'bar', label: 'Bar', icon: ShoppingCart, need: 'caja' },
   { id: 'stock', label: 'Stock', icon: Package, need: 'stock' },
+  { id: 'reportes', label: 'Reportes', icon: BarChart3, need: 'reportes' },
   { id: 'config', label: 'Configuración', icon: Settings, need: 'config' },
 ]
-const PRONTO = [
-  { label: 'Reportes', icon: BarChart3 },
-]
-
 // Panel del club: agenda, reservas y configuración, fuera del marco de la app y sin publicidad
 export default function ClubPanelView() {
   const { id } = useParams()
@@ -63,7 +61,7 @@ export default function ClubPanelView() {
 
   const isAdmin = user?.role === 'admin'
   const staffBloqueado = planLocked(club) && !club.is_owner && !isAdmin
-  const puede = { reservas: !!club.can_manage_bookings, config: isAdmin || !!club.can_manage, stock: shopPerms(club, isAdmin).stock, caja: shopPerms(club, isAdmin).caja }
+  const puede = { reservas: !!club.can_manage_bookings, config: isAdmin || !!club.can_manage, stock: shopPerms(club, isAdmin).stock, caja: shopPerms(club, isAdmin).caja, reportes: isAdmin || !!club.is_owner || (club.viewer_perms ?? []).includes('reportes') }
   const visibles = SECCIONES.filter((s) => puede[s.need])
   if (!visibles.length) return <Navigate to={`/club/${id}`} replace />
   const tab = visibles.some((s) => s.id === params.get('tab')) ? params.get('tab') : visibles[0].id
@@ -92,16 +90,6 @@ export default function ClubPanelView() {
                 className={`flex items-center gap-3 h-11 px-3 rounded-xl border-0 text-[14px] cursor-pointer text-left ${on ? 'bg-brand/10 text-brand font-bold' : 'bg-transparent text-content font-semibold hover:bg-surface-alt hover:text-white'}`}>
                 <Icon size={18} aria-hidden="true" />{s.label}{badge(s.id, 'ml-auto')}
               </button>
-            )
-          })}
-          <div className="h-px bg-border my-3" />
-          {PRONTO.map((p) => {
-            const Icon = p.icon
-            return (
-              <span key={p.label} className="flex items-center gap-3 h-10 px-3 text-[14px] text-dim">
-                <Icon size={18} aria-hidden="true" />{p.label}
-                <span className="ml-auto text-[10px] font-bold tracking-wider border border-border-strong rounded px-1.5 py-0.5">PRONTO</span>
-              </span>
             )
           })}
         </nav>
@@ -145,6 +133,7 @@ export default function ClubPanelView() {
             {tab === 'caja' && <Caja club={club} />}
             {tab === 'bar' && <Bar club={club} />}
             {tab === 'stock' && <Stock club={club} />}
+            {tab === 'reportes' && <Reportes club={club} />}
             {tab === 'config' && <Configuracion club={club} me={user} onChange={(patch) => setClub((c) => ({ ...c, ...patch }))} />}
           </Suspense>
           </>}

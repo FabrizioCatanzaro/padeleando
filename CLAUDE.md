@@ -465,6 +465,13 @@ Rules that keep the three from drifting:
 - Vender keeps the last catalog in `localStorage` (`padeleando:catalogo:<club>`) and uses it when the network drops; a queued sale lowers the stock shown on the spot.
 - The panel itself still needs the network to load: there is no service worker for it.
 
+### Reportes
+
+- Panel › Reportes (`ClubPanel/Reportes/Reportes.jsx`, `GET /clubs/:id/reports`): Hoy, 7 días, the current month (compared with the previous month up to the same day), last month, or two dates up to 93 days apart. Sales, courts with their turns, bar and shop with the profit, occupancy, cash differences, sales per day (CSS bars, no Recharts), payment methods, products (6 and "Ver los N") and courts with their % and what was collected.
+- The occupancy % is computed here with the club's schedule (`parseScheduleToGrid`): the API sends booked minutes by hour and court, `occupancyStats` (`utils/reports.js`, tests in `test/reports.test.js`) divides them by the open minutes × active courts and picks the fullest 4 h block. Without a schedule it shows booked hours.
+- Exportar a Excel loads `write-excel-file/browser` and `utils/reportExcel.js` only on tap (75 KB, its own chunk) and asks the report again with `detail=1`. Sheets: Resumen, Por día, Medios de pago, Productos, Categorías, Canchas, Ocupación por hora, Cierres de caja y Movimientos. Dates go as Excel serials (`excelDate`), money with `"$"#,##0`.
+- Owner, admin and staff with the new `reportes` permission (`utils/clubStaff.js`); it needs the Club plan.
+
 ### Cuenta corriente
 
 - Caja › Cuenta corriente (`Caja/CuentaCorriente.jsx`, `GET /clubs/:id/customers`): what the customers owe in total, one row per customer with balance and limit, and a side panel with the moves, Registrar un pago (to an open register or "por fuera de la caja", never above the debt), edit or close the account, and "Mandar el resumen por WhatsApp" (`whatsappSummary`, `whatsappLink` adds 549 when the number has no code).

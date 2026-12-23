@@ -3,6 +3,7 @@ export const STAFF_PERMS = [
   { key: 'reservas', label: 'Reservas', hint: 'Agenda, confirmar, turnos fijos' },
   { key: 'caja', label: 'Caja y bar', hint: 'Cobros, mesas y cierre de caja' },
   { key: 'stock', label: 'Stock y compras', hint: 'Productos, proveedores y compras' },
+  { key: 'reportes', label: 'Reportes', hint: 'Ventas, ocupación y Excel' },
   { key: 'config', label: 'Configuración', hint: 'Precios, pagos y encargados' },
 ]
 
