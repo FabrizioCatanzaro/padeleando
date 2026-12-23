@@ -3,6 +3,7 @@ import { ChevronRight } from 'lucide-react'
 import { api } from '../../../utils/api'
 import { businessDaySlots, businessToday, addDaysStr, shortDayLabel } from '../scheduleGrid'
 import { freeStartTimes } from '../freeSlots'
+import { gridWithClosures } from '../../../utils/clubClosures'
 
 const MAX = 10
 
@@ -21,8 +22,8 @@ export default function ClubFreeToday({ club, grid, courts, onReservar }) {
 
   const free = useMemo(() => {
     if (!bookings) return null
-    return freeStartTimes(businessDaySlots(grid, day, club.slot_minutes), courts, bookings)
-  }, [bookings, grid, day, club.slot_minutes, courts])
+    return freeStartTimes(businessDaySlots(gridWithClosures(grid, club.closures, day), day, club.slot_minutes), courts, bookings)
+  }, [bookings, grid, day, club.slot_minutes, club.closures, courts])
 
   return (
     <section aria-labelledby="club-free" className="rounded-xl border border-border-mid bg-surface p-4 sm:p-5 flex flex-col gap-3.5 min-h-[150px]">

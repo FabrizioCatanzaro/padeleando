@@ -4,7 +4,8 @@ import { api } from '../../utils/api'
 import { useAuth } from '../../context/useAuth'
 import { useToast } from '../../context/useToast'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
-import { parseScheduleToGrid, openStatus, openStatusLabel } from './scheduleGrid'
+import { parseScheduleToGrid, openStatus, openStatusLabel, businessToday } from './scheduleGrid'
+import { gridWithClosures } from '../../utils/clubClosures'
 import { priceFrom } from '../../utils/clubProfile'
 import Loader from '../Loader/Loader'
 import LazyNotFound from '../NotFound/LazyNotFound'
@@ -171,7 +172,7 @@ export default function ClubProfileView() {
   const desde  = club.created_at ? new Date(club.created_at).getFullYear() : null
   const activeCourts = (club.courts_list ?? []).filter((c) => c.active)
   const bookable = !!club.has_owner && activeCourts.length > 0 && !!grid
-  const st = openStatus(grid)
+  const st = openStatus(grid ? gridWithClosures(grid, club.closures, businessToday(grid)) : grid)
   const status = st ? { open: st.open, label: openStatusLabel(st) } : null
   const canchasCount = activeCourts.length || club.courts
   const rail = [

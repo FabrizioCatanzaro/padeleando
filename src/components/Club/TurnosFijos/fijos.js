@@ -31,4 +31,5 @@ export const ESTADO = {
   salteada: { texto: 'Salteada', cls: 'text-dim line-through' },
   aviso: { texto: 'Avisó que no viene', cls: 'text-premium' },
   liberada: { texto: 'Liberada', cls: 'text-dim line-through' },
+  cerrado: { texto: 'Club cerrado', cls: 'text-dim line-through' },
 }

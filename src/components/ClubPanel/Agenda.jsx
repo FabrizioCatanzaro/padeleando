@@ -7,6 +7,7 @@ import { courtFloorColor, courtWallColor, courtSummary } from '../../utils/clubP
 import { isDark } from '../../utils/bookingPrice'
 import Btn from '../shared/Btn'
 import { parseScheduleToGrid, businessDaySlots, businessToday, addDaysStr, dayGridIndex, DAYS } from '../Club/scheduleGrid'
+import { closureOn, closureNotice } from '../../utils/clubClosures'
 import OtraFecha from '../Club/OtraFecha'
 import BookingManualBlockModal from '../Club/BookingManualBlockModal'
 import TurnoFijoModal from '../Club/TurnosFijos/TurnoFijoModal'
@@ -67,6 +68,7 @@ export default function Agenda({ club }) {
   const blocks = useMemo(() => (data ? agendaBlocks(data, slots) : []), [data, slots])
   const kpis = agendaKpis(blocks, courts.length, slots.length, data?.pending?.length ?? 0)
   const today = dates[0]
+  const cierre = closureOn(club.closures, date)
 
   function openFree(court, i) {
     const busy = busyCells(blocks, court.id)
@@ -111,13 +113,19 @@ export default function Agenda({ club }) {
               <button key={dt} type="button" role="tab" aria-selected={on} onClick={() => setDate(dt)}
                 className={`shrink-0 w-14 py-2 rounded-[11px] text-center cursor-pointer border transition-colors ${on ? 'bg-brand text-base border-brand' : 'bg-transparent text-content border-border-strong hover:text-white'}`}>
                 <span className="block text-[12px]">{i === 0 ? 'Hoy' : DAYS[dayGridIndex(dt)].abbr}</span>
-                <span className="block font-condensed font-black text-[17px] mt-0.5">{Number(dt.slice(8))}</span>
+                <span className={`block font-condensed font-black text-[17px] mt-0.5 ${!on && closureOn(club.closures, dt)?.kind === 'closed' ? 'text-danger line-through' : ''}`}>{Number(dt.slice(8))}</span>
               </button>
             )
           })}
         </div>
         <div className="pb-1"><OtraFecha dates={dates} selected={date} onSelect={setDate} isOpenDay={(dt) => !grid || grid[dayGridIndex(dt)].open} /></div>
       </div>
+
+      {cierre && (
+        <p className={`m-0 rounded-lg border px-3.5 py-2.5 text-[14px] font-semibold ${cierre.kind === 'closed' ? 'border-danger/40 bg-danger/10 text-danger' : 'border-premium/40 bg-premium/10 text-premium'}`}>
+          Día especial: {closureNotice(cierre)}. Los jugadores no pueden reservar fuera de ese horario.
+        </p>
+      )}
 
       <dl className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 m-0">
         {[

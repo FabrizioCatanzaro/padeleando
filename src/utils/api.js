@@ -205,6 +205,11 @@ export const api = {
       uploadPhoto: (clubId, id, file) => reqMultipart('POST', `/clubs/${clubId}/products/${id}/photo`, imageForm(file)),
       deletePhoto: (clubId, id)       => req('DELETE', `/clubs/${clubId}/products/${id}/photo`),
     },
+    closures: {
+      list:   (clubId)       => req('GET',    `/clubs/${clubId}/closures`),
+      create: (clubId, body) => req('POST',   `/clubs/${clubId}/closures`, body),
+      remove: (clubId, cid)  => req('DELETE', `/clubs/${clubId}/closures/${cid}`),
+    },
     reports: (clubId, { from, to, detail } = {}) => req('GET', `/clubs/${clubId}/reports?${qs({ from, to, detail })}`),
     customers: {
       list:   (clubId)            => req('GET',  `/clubs/${clubId}/customers`),

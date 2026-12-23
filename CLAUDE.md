@@ -465,6 +465,13 @@ Rules that keep the three from drifting:
 - Vender keeps the last catalog in `localStorage` (`padeleando:catalogo:<club>`) and uses it when the network drops; a queued sale lowers the stock shown on the spot.
 - The panel itself still needs the network to load: there is no service worker for it.
 
+### Días especiales del club
+
+- Configuración › Días especiales (`Club/Cierres/CierresEditor.jsx`): a date or a range (up to 120 days) that closes all day or opens with other hours, with a reason the player sees (Feriado, Vacaciones, Mantenimiento or free text). They save on the spot; deleting one brings back the fixed turns it skipped.
+- `GET /clubs/:id` brings `closures` (the ones not over yet). `utils/clubClosures.js` (tests in `test/clubClosures.test.js`, mirror of the API's `lib/clubClosures.js`): `closureOn`, `gridWithClosures(grid, closures, date)` (replaces that day and the day before in the weekly grid, so `businessDaySlots` gives the special hours) and the texts.
+- The booking grid, Turnos libres hoy and the open status use `gridWithClosures`; a closed day shows crossed out in red in the date strip. The panel's Agenda keeps the normal grid, so bookings already made still show, with a banner for the day. The aside lists the next special days under Horarios.
+- If the new day leaves bookings out, the editor lists them: the club decides whether to cancel them.
+
 ### Reportes
 
 - Panel › Reportes (`ClubPanel/Reportes/Reportes.jsx`, `GET /clubs/:id/reports`): Hoy, 7 días, the current month (compared with the previous month up to the same day), last month, or two dates up to 93 days apart. Sales, courts with their turns, bar and shop with the profit, occupancy, cash differences, sales per day (CSS bars, no Recharts), payment methods, products (6 and "Ver los N") and courts with their % and what was collected.
