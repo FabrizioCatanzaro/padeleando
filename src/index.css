@@ -86,6 +86,24 @@
   --color-heat-4: #cccd22;
 }
 
+/* Medallas de los logros, iguales en los dos temas. static: el nombre se arma en Medal.jsx y Tailwind las sacaría. */
+@theme static {
+  --color-medal-lima: #e8f04a;
+  --color-medal-lima-edge: #c3cb28;
+  --color-medal-lima-ink: #17180a;
+  --color-medal-oro: #f59e0b;
+  --color-medal-oro-edge: #c47c05;
+  --color-medal-oro-ink: #3a2400;
+  --color-medal-cian: #4af0c8;
+  --color-medal-cian-edge: #25bd99;
+  --color-medal-cian-ink: #04241c;
+  --color-medal-logo: #0d0d0d;
+  --color-medal-logo-edge: #e8f04a;
+  --color-medal-grip: #3a3a3a;
+  --color-medal-grip-edge: #4a4a4a;
+  --color-medal-grip-tape: #808080;
+}
+
 html.light {
   --color-base: #f5f7fa;
   --color-surface: #ffffff;

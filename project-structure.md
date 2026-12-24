@@ -229,6 +229,7 @@ padeleando/
 | `/reset-password/:token` | ResetPassword |
 | `/verify-email/:token` | VerifyEmail |
 | `/u/:username` | ProfileView |
+| `/u/:username/logros` | AchievementsView |
 | `/view/:id` | ReadonlyView (old `/readonly/:id` redirects here) |
 | `/invitacion/:token` | InviteAccept (landing para aceptar co-organización o transferencia por link) |
 | `/ayuda` | AyudaView (`/faq` and `/tutorial` redirect here) |

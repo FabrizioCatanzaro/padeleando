@@ -26,6 +26,7 @@ import ProfileOrganizer from './ProfileOrganizer';
 import { RecentForm, KeyNumbers, PartnerStrip } from './ProfileSummaryBits';
 import MyBookingsView from '../Club/MyBookingsView';
 import MyRegistrationsView from '../Registration/MyRegistrationsView';
+import AchievementsStrip from '../Achievements/AchievementsStrip';
 import PremiumChip from '../shared/PremiumChip';
 import PlayerAvatar from '../shared/PlayerAvatar';
 import AvatarCropper from '../shared/AvatarCropper';
@@ -673,6 +674,10 @@ export default function ProfileView() {
               { label: 'Victorias', value: `${Math.round((stats.victorias / stats.partidos) * 100)}%`, tone: 'var(--color-brand)' },
               { label: 'Títulos',   value: stats.titulos ?? 0, tone: 'var(--color-premium)' },
             ]} />
+          )}
+
+          {source === 'todos' && data.achievements && (
+            <AchievementsStrip data={data.achievements} username={owner.username} own={isOwnProfile} />
           )}
 
           {/* Últimos partidos */}
