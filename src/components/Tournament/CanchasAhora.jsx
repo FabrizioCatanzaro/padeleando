@@ -3,23 +3,19 @@ import { tournamentCourts, canchaNumero, canchaPorDefecto } from '../../utils/he
 import { liveEntries } from '../../utils/live';
 import { numeroDeVivo } from '../../utils/matchNumbers';
 import { LiveClock, SetsLinea } from '../Live/LiveMatchCard';
-import { apellidos, cuerpoDesdeProgramado, etiquetaEquipo, porJugar } from '../Live/cuerpoVivo';
+import { apellidos, cuerpoDesdeProgramado, etiquetaEquipo } from '../Live/cuerpoVivo';
+import { siguientesPorCancha } from '../../utils/cola';
 
 // Qué pasa en cada cancha y, en las libres, el siguiente del fixture para empezarlo ahí.
 export default function CanchasAhora({ tournament: t, vivo, onCargar = null }) {
   const n = Math.min(tournamentCourts(t), 12);
   if (n < 1) return null;
   const vivos = liveEntries(t);
-  const cola = porJugar(t);
-  const usados = new Set();
-  const filas = Array.from({ length: n }, (_, i) => {
-    const c = i + 1;
-    const e = vivos.find((x) => canchaPorDefecto(t, x.court) === c);
-    if (e) return { c, e };
-    const sm = cola.find((x) => x.court === c && !usados.has(x.id)) ?? cola.find((x) => x.court == null && !usados.has(x.id));
-    if (sm) usados.add(sm.id);
-    return { c, sm };
-  });
+  const canchas = Array.from({ length: n }, (_, i) => ({ c: i + 1, e: vivos.find((x) => canchaPorDefecto(t, x.court) === i + 1) }));
+  const { porCancha, falta } = siguientesPorCancha(t, canchas.filter((x) => !x.e).map((x) => x.c));
+  const filas = canchas.map((x) => (x.e ? x : { ...x, sm: porCancha.get(x.c) }));
+  const tanda = t.format === 'americano' ? 'ronda' : 'fecha';
+  const sigue = (sm) => `${sm.round != null ? `${tanda === 'ronda' ? 'Ronda' : 'Fecha'} ${sm.round}` : 'Sigue'}: ${apellidos(etiquetaEquipo(t, sm.team1))} vs ${apellidos(etiquetaEquipo(t, sm.team2))}`;
 
   return (
     <section aria-label="Canchas ahora" className="bg-surface border border-border-mid rounded-2xl p-4 flex flex-col gap-2.5">
@@ -42,7 +38,7 @@ export default function CanchasAhora({ tournament: t, vivo, onCargar = null }) {
               <span className="flex-1 min-w-0 text-[13px] leading-snug">
                 <span className="block text-white font-bold">Libre</span>
                 <span className="block text-secondary truncate">
-                  {sm ? `Sigue ${apellidos(etiquetaEquipo(t, sm.team1))} vs ${apellidos(etiquetaEquipo(t, sm.team2))}` : 'Sin partido en cola'}
+                  {sm ? sigue(sm) : falta != null ? `Primero se empieza la ${tanda} ${falta}` : 'Sin partido en cola'}
                 </span>
               </span>
               {sm && vivo && (

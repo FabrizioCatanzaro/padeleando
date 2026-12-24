@@ -1,6 +1,6 @@
 // Liga por fechas: la temporada se divide en fechas con sus días de juego.
-import { fmtHora, courtName } from './helpers';
-import { DIAS_CORTOS, diaConMes } from './cuando';
+import { fmtHora, courtName } from './helpers.js';
+import { DIAS_CORTOS, diaConMes } from './cuando.js';
 
 export { diaConMes };
 

@@ -17,10 +17,3 @@ export function cuerpoDesdeProgramado(t, sm, court = sm.court ?? null) {
     court, courtId: courtIdDe(t, court) ?? null, scheduledId: sm.id, setsFormat: 1,
   };
 }
-
-// Fixture sin jugar y sin estar en juego, en el orden en que se va a jugar.
-export function porJugar(t) {
-  const enJuego = new Set((Array.isArray(t.live_match) ? t.live_match : []).map((e) => e?.scheduledId).filter(Boolean));
-  const orden = (x) => `${x.scheduled_date ?? '9999'} ${x.scheduled_at ?? '99'} ${String(x.position ?? 0).padStart(4, '0')}`;
-  return (t.scheduled_matches ?? []).filter((sm) => !enJuego.has(sm.id)).sort((a, b) => orden(a).localeCompare(orden(b)));
-}

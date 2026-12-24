@@ -4,9 +4,9 @@ import {
   ChevronLeft, Pencil, Share2, Eye, QrCode, Tv, Lock, User, Link2, FileText, CalendarDays, MapPin, Play, Trophy, Image as ImageIcon,
 } from 'lucide-react';
 import {
-  fmtHora, tournamentCourts, isDeletedAccount, getPairLabel, canchaTexto, canchaCorta, getTournamentWinners, bracketNodes,
+  fmtHora, tournamentCourts, isDeletedAccount, canchaTexto, canchaCorta, getTournamentWinners, bracketNodes,
 } from '../../utils/helpers';
-import { esTemporada, resumenTemporada, diaConMes } from '../../utils/fechas';
+import { esTemporada, resumenTemporada, diaConMes, fechaEnCurso } from '../../utils/fechas';
 import { finalPrice, formatPrice } from '../../utils/signup';
 import { Lbl, Grande } from '../Tournament/heroParts';
 import { levelShort, FORMAT_META } from '../../utils/tournamentCard';
@@ -18,7 +18,8 @@ import RulesModal from '../shared/RulesModal';
 import FlyerViewer from '../shared/FlyerViewer';
 import { LevelTag, FormatPill } from '../shared/tournament/CardBits';
 import { LiveClock } from '../Live/LiveMatchCard';
-import { cuerpoDesdeProgramado } from '../Live/cuerpoVivo';
+import { apellidos, cuerpoDesdeProgramado, etiquetaEquipo } from '../Live/cuerpoVivo';
+import { porJugar } from '../../utils/cola';
 import { flyerSrc } from '../../utils/flyer';
 
 const CUPO = { open: 'Hay cupos', few: 'Quedan pocos lugares', full: 'Cupo completo' };
@@ -41,21 +42,6 @@ function cierreTxt(iso) {
 
 const cldHero = (url, w = 1600) => (url?.includes('/upload/') ? url.replace('/upload/', `/upload/c_fill,g_auto,f_auto,q_auto,w_${w},h_${Math.round(w * 9 / 16)}/`) : url);
 
-// Etiqueta de un equipo (dos ids): la pareja si existe, si no los dos nombres.
-function etiquetaEquipo(t, team) {
-  const pair = t.pairs?.find((p) => (p.p1 === team[0] && p.p2 === team[1]) || (p.p1 === team[1] && p.p2 === team[0]));
-  if (pair) return getPairLabel(pair.id, t.pairs, t.players);
-  return team.map((id) => t.players.find((p) => p.id === id)?.name ?? '?').join(' & ');
-}
-const apellidos = (label) => String(label ?? '').split(' & ').map((n) => n.trim().split(' ').slice(-1)[0]).join(' / ');
-
-function proximoProgramado(t) {
-  const lista = [...(t.scheduled_matches ?? [])];
-  const enJuego = new Set(liveEntries(t).map((e) => e.scheduledId).filter(Boolean));
-  const orden = (x) => `${x.scheduled_date ?? '9999'} ${x.scheduled_at ?? '99'} ${String(x.position ?? 0).padStart(4, '0')}`;
-  return lista.filter((sm) => !enJuego.has(sm.id)).sort((a, b) => orden(a).localeCompare(orden(b)))[0] ?? null;
-}
-
 function faseActual(t) {
   if (t.bracket) {
     const pendiente = bracketNodes(t.bracket).find((m) => m.winner_id == null && m.pair1_id && m.pair2_id);
@@ -63,7 +49,7 @@ function faseActual(t) {
     return 'Cuadro';
   }
   if (esTemporada(t)) {
-    const n = (t.fechas ?? []).length;
+    const n = fechaEnCurso(t.fechas ?? []);
     return n ? `Fecha ${n}` : 'Sin fechas';
   }
   if (t.format === 'americano') return 'Previa';
@@ -290,15 +276,15 @@ export default function TournamentHero({
   const porParejas = isPairs;
   const inscriptos = porParejas ? t.pairs.filter((p) => p.status !== 'withdrawn').length : jugadores;
   const enJuegoIds = new Set(vivos.map((e) => e.scheduledId).filter(Boolean));
-  const porJugar = (t.scheduled_matches ?? []).filter((sm) => !enJuegoIds.has(sm.id)).length;
-  const total = playedCount + porJugar + vivos.length;
+  const sinEmpezar = (t.scheduled_matches ?? []).filter((sm) => !enJuegoIds.has(sm.id)).length;
+  const total = playedCount + sinEmpezar + vivos.length;
   const duraciones = (t.matches ?? []).map((m) => m.duration_seconds).filter((d) => d > 0);
   const cierre = cierreTxt(signup?.closes_at);
   const ganadores = terminado ? getTournamentWinners(t) : [];
 
   const ctx = {
     porParejas, inscriptos, pendientes, cierre, draft, jugados: playedCount, total,
-    fase: faseActual(t), proximo: proximoProgramado(t), vivos, ganadores,
+    fase: faseActual(t), proximo: porJugar(t)[0] ?? null, vivos, ganadores,
   };
   const empezar = (sm) => vivo?.onStart(cuerpoDesdeProgramado(t, sm));
 
