@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { calcStandings, adaptTournament, getTournamentWinnerLabel, getTournamentWinners, tournamentDate, normalize, fmt,
   getAllMatches, playedMatches, calcPartnerships, tiedLabel, topStandingRows, fmtMMSS, fmtDuracion, TIED_NAMES_PAIRS, TIED_NAMES_PLAYERS, bracketNodes } from "../../utils/helpers";
 import { Bomb, CalendarDays, Clock, Crown, Flame, Gem, Handshake, Hourglass, Scale, Swords, Target, Timer, Trophy } from "lucide-react";
+import { gamesDe, margenDe, esAjustado, resultadoDelGanador } from "../../utils/games";
 import { api } from "../../utils/api";
 import {
   ResponsiveContainer, ComposedChart, BarChart, Bar, LineChart, Line, Legend,
@@ -86,9 +87,9 @@ function CurrentStats({ tournament }) {
 
   const partnerships = calcPartnerships(players, played);
 
-  let biggestWin = null, biggestDiff = -1;
+  let biggestWin = null, biggestDiff = -Infinity;
   played.forEach((m) => {
-    const d = Math.abs(+m.score1 - +m.score2);
+    const d = margenDe(m);
     if (d > biggestDiff) {
       biggestDiff = d; biggestWin = m;
     } else if (d === biggestDiff && biggestWin) {
@@ -102,7 +103,7 @@ function CurrentStats({ tournament }) {
   const timedMatches   = played.filter((m) => (m.duration_seconds ?? 0) > 0);
   const totalSeconds   = timedMatches.reduce((acc, m) => acc + m.duration_seconds, 0);
   const avgSeconds     = timedMatches.length > 0 ? totalSeconds / timedMatches.length : 0;
-  const tightMatches   = played.filter((m) => Math.abs(+m.score1 - +m.score2) === 1);
+  const tightMatches   = played.filter(esAjustado);
   const tightPct       = played.length > 0 ? Math.round((tightMatches.length / played.length) * 100) : 0;
 
   const longestMatch = played.reduce((max, m) => {
@@ -204,10 +205,7 @@ function CurrentStats({ tournament }) {
   if (!isPairs && topPlayed >= 1 && topPairLabel)
     storyItems.push({ emoji: "🤝", label: topPairIsTied ? "MEJOR PAREJA · EMPATE" : "MEJOR PAREJA", main: topPairLabel, mainSize: topPairIsTied ? 26 : undefined, sub: `${topWinRate}% (${topWins}/${topPlayed})`, accent: C.cyan });
   if (biggestWin) {
-    const win1 = +biggestWin.score1 > +biggestWin.score2;
-    const ws = win1 ? biggestWin.score1 : biggestWin.score2;
-    const ls = win1 ? biggestWin.score2 : biggestWin.score1;
-    storyItems.push({ emoji: "💣", label: "PARTIDO MÁS AMPLIO", main: `${ws} — ${ls}`, sub: sidesOf(biggestWin), subSize: 20, accent: C.danger });
+    storyItems.push({ emoji: "💣", label: "PARTIDO MÁS AMPLIO", main: resultadoDelGanador(biggestWin), mainSize: biggestWin.sets_format === 3 ? 34 : undefined, sub: sidesOf(biggestWin), subSize: 20, accent: C.danger });
   }
   if (longestMatch)
     storyItems.push({ emoji: "⏱️", label: "PARTIDO MÁS LARGO", main: fmtMMSS(longestMatch.duration_seconds), sub: sidesOf(longestMatch), subSize: 20, accent: C.green });
@@ -286,12 +284,10 @@ function CurrentStats({ tournament }) {
           const win1        = +biggestWin.score1 > +biggestWin.score2;
           const winnerNames = (win1 ? biggestWin.team1 : biggestWin.team2).map(getPlayerName).join(" & ");
           const loserNames  = (win1 ? biggestWin.team2 : biggestWin.team1).map(getPlayerName).join(" & ");
-          const winScore    = win1 ? biggestWin.score1 : biggestWin.score2;
-          const loseScore   = win1 ? biggestWin.score2 : biggestWin.score1;
           return (
             <StatSlab
               label="Partido más amplio"
-              value={`${winScore} — ${loseScore}`}
+              value={resultadoDelGanador(biggestWin)}
               tone="danger"
               icon={Bomb}
               sub={<><span className="text-white">{winnerNames}</span> vs {loserNames}
@@ -749,7 +745,8 @@ export function HistoricalStats({ tournaments, showTorneos = true, showClubs = t
         const s1 = +m.score1, s2 = +m.score2;
         // Igual que calcStandings: un marcador igualado no es un partido válido.
         if (s1 === s2) return;
-        [[m.team1, s1, s2], [m.team2, s2, s1]].forEach(([team, sf, sc]) => {
+        const [g1, g2] = gamesDe(m);
+        [[m.team1, s1 > s2, g1, g2], [m.team2, s2 > s1, g2, g1]].forEach(([team, gano, sf, sc]) => {
           const keys  = team.map((id) => infoById[id]?.key ?? `?${id}`);
           const key   = [...keys].sort().join("|");
           const label = team.map((id) => infoById[id]?.name ?? "?").join(" & ");
@@ -758,8 +755,8 @@ export function HistoricalStats({ tournaments, showTorneos = true, showClubs = t
           pairMap[key].pj++;
           pairMap[key].sf += sf;
           pairMap[key].sc += sc;
-          if (sf > sc) pairMap[key].pg++;
-          else         pairMap[key].pp++;
+          if (gano) pairMap[key].pg++;
+          else      pairMap[key].pp++;
         });
       });
     });
@@ -821,7 +818,7 @@ export function HistoricalStats({ tournaments, showTorneos = true, showClubs = t
       // los del cuadro final y la línea de games no, así que medían distinto.
       const all = getAllMatches(t);
       const totalMatches = all.length;
-      const totalGames = all.reduce((acc, m) => acc + (+m.score1 || 0) + (+m.score2 || 0), 0);
+      const totalGames = all.reduce((acc, m) => { const [a, b] = gamesDe(m); return acc + a + b; }, 0);
       const label = tournamentDate(t).slice(5).split('-').reverse().join('/');
       return { name: label, partidos: totalMatches, games: totalGames };
     });
@@ -844,7 +841,7 @@ export function HistoricalStats({ tournaments, showTorneos = true, showClubs = t
     pg: r.pg,
     pct: r.pj > 0 ? Math.round((r.pg / r.pj) * 100) : 0,
   }));
-  const storyGames = allHistMatches.reduce((acc, m) => acc + (+m.score1 || 0) + (+m.score2 || 0), 0);
+  const storyGames = allHistMatches.reduce((acc, m) => { const [a, b] = gamesDe(m); return acc + a + b; }, 0);
   // En el snapshot el total va compacto ("104 h"): a tamaño de tarjeta, un
   // "104 h 32 m" no entra en el ancho y quedaba cortado con elipsis.
   const storyPlayTime = histTimed.length > 0

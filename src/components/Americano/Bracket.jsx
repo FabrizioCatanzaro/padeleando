@@ -11,8 +11,10 @@ import { ScoreRow, MatchNumber } from "../Matches/MatchCard";
 import { numeroDeCuadro } from "../../utils/matchNumbers";
 import { cuandoCruce } from "../../utils/cuando";
 import AvisoDirectas from "./AvisoDirectas";
+import PlataTip from "../Copa/PlataTip";
 import LiveMatchCard from "../Live/LiveMatchCard";
 import { liveEntries } from "../../utils/live";
+import { leerBorrador, guardarBorrador, borrarBorrador } from "../../utils/borrador";
 import useDragScroll from "../../hooks/useDragScroll";
 
 const PHASE_TITLE = { dieciseisavos: "16AVOS DE FINAL", octavos: "OCTAVOS", cuartos: "CUARTOS DE FINAL", semis: "SEMIFINALES", final: "FINAL", tercer: "TERCER PUESTO" };
@@ -448,7 +450,11 @@ export default function Bracket({ tournament, isOwner, onGenerateBracket, onUpda
 
   const [saving,       setSaving]       = useState(null);
   const [generating,   setGenerating]   = useState(false);
-  const [editMode,     setEditMode]     = useState(false);
+  // Reorganización sin confirmar: sigue ahí al volver de otra solapa.
+  const claveOrden = `padeleando:reorganizar:${tournament.id}:${cup}`;
+  const firmaOrden = JSON.stringify(bracketNodes(bracket).map((m) => [m.id, m.pair1_id, m.pair2_id, m.winner_id, m.programado]));
+  const [ordenGuardado] = useState(() => (isOwner && bracket ? leerBorrador(claveOrden, firmaOrden) : null));
+  const [editMode,     setEditMode]     = useState(!!ordenGuardado);
   // Celular: una ronda por vez (auditoría UI). null = la ronda que se está jugando.
   const [faseMovil,    setFaseMovil]    = useState(null);
   const [vistaMovil,   setVistaMovilState] = useState(() => {
@@ -458,7 +464,7 @@ export default function Bracket({ tournament, isOwner, onGenerateBracket, onUpda
     setVistaMovilState(v);
     try { localStorage.setItem(VISTA_KEY, v); } catch { /* sin almacenamiento */ }
   };
-  const [draftBracket, setDraftBracket] = useState(null);
+  const [draftBracket, setDraftBracket] = useState(ordenGuardado);
   const [savingLayout, setSavingLayout] = useState(false);
   const [editMatchId,  setEditMatchId]  = useState(null);
   const [editScore,    setEditScore]    = useState({ score1: 0, score2: 0 });
@@ -547,18 +553,20 @@ export default function Bracket({ tournament, isOwner, onGenerateBracket, onUpda
 
   // ── Reorganizar ──────────────────────────────────────────────────────────────
   function enterEditMode()  { setDraftBracket(JSON.parse(JSON.stringify(bracket))); setEditMode(true); }
-  function cancelEditMode() { setDraftBracket(null); setEditMode(false); }
+  function cancelEditMode() { borrarBorrador(claveOrden); setDraftBracket(null); setEditMode(false); }
 
   async function confirmEditMode() {
     setSavingLayout(true);
-    try { await onSetBracket(draftBracket, cup); setEditMode(false); setDraftBracket(null); }
+    try { await onSetBracket(draftBracket, cup); borrarBorrador(claveOrden); setEditMode(false); setDraftBracket(null); }
     finally { setSavingLayout(false); }
   }
 
   // rawValue viene del <select>, siempre string; los pair_id son TEXT, se comparan como tales.
   function updateDraftPair(phaseKey, matchId, slot, rawValue) {
     const pair = rawValue ? bracket.standings?.find(s => String(s.pair_id) === rawValue) : null;
-    setDraftBracket(prev => assignDraftPair(prev, phaseKey, matchId, slot, pair ?? null));
+    const next = assignDraftPair(draftBracket, phaseKey, matchId, slot, pair ?? null);
+    setDraftBracket(next);
+    guardarBorrador(claveOrden, firmaOrden, next);
   }
 
   function getDraftMatch(phaseKey, matchId) {
@@ -697,7 +705,7 @@ export default function Bracket({ tournament, isOwner, onGenerateBracket, onUpda
     <div>
       {/* Header */}
       <div className="flex justify-between items-center mb-4">
-        <h2 className="m-0 font-condensed font-semibold text-[15px] text-white">{tituloCuadro}</h2>
+        <h2 className="m-0 font-condensed font-semibold text-[15px] text-white flex items-center">{tituloCuadro}{esPlata && <PlataTip />}</h2>
         {!editMode && (
           <div className="flex gap-2">
             <ShareStoryButton onClick={() => setShowStory(true)} />

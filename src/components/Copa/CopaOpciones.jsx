@@ -1,5 +1,6 @@
 import { Minus, Plus } from "lucide-react";
 import { Opcion, Puntos } from "../shared/LigaOpciones";
+import PlataTip from "./PlataTip";
 import { ZONAS_MIN, ZONAS_MAX, ZONA_MAX_PAIRS, MAX_PRIZE_TEXT, totalClasificados, copaConfigError } from "../../utils/copa";
 
 function Cantidad({ label, value, min, max, unidad, onChange }) {
@@ -16,10 +17,10 @@ function Cantidad({ label, value, min, max, unidad, onChange }) {
   );
 }
 
-function Bloque({ titulo, ayuda, children }) {
+function Bloque({ titulo, info, ayuda, children }) {
   return (
     <div>
-      <span className="block text-[13px] font-semibold text-white mb-1.5">{titulo}</span>
+      <span className="flex items-center text-[13px] font-semibold text-white mb-1.5">{titulo}{info}</span>
       {children}
       {ayuda && <p className="m-0 mt-1.5 text-[12px] text-secondary">{ayuda}</p>}
     </div>
@@ -78,7 +79,7 @@ export default function CopaOpciones({ value, onChange, bloqueo = {}, conPremios
               <Cantidad label="Mejores siguientes" value={value.mejores_extra} min={0} max={value.zonas - 1} unidad={(n) => (n === 1 ? 'pareja' : 'parejas')} onChange={(n) => set('mejores_extra', n)} />
             </div>
           </Bloque>}
-          {ver('playoffs') && <Bloque titulo="Copa de plata" ayuda={value.plata ? 'Las parejas que no clasifican juegan su propio cuadro.' : 'Las parejas que no clasifican terminan en la fase de grupos.'}>
+          {ver('playoffs') && <Bloque titulo="Copa de plata" info={<PlataTip />} ayuda={value.plata ? 'Las parejas que no clasifican juegan su propio cuadro.' : 'Las parejas que no clasifican terminan en la fase de grupos.'}>
             <div className="flex gap-2">
               <Opcion on={!value.plata} onClick={() => set('plata', false)}>No</Opcion>
               <Opcion on={value.plata} onClick={() => set('plata', true)}>Sí</Opcion>

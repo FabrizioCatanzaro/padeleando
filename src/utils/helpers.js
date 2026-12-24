@@ -1,6 +1,9 @@
-import { copaMinPairs } from './copa';
+import { copaMinPairs } from './copa.js';
 import { FileText, CalendarClock, CircleCheckBig } from 'lucide-react';
-import { textoCancha, cortaCancha, numeroCancha, canchaUnica } from './cancha';
+import { textoCancha, cortaCancha, numeroCancha, canchaUnica } from './cancha.js';
+import { textoCuando } from './cuando.js';
+import { porJugar } from './cola.js';
+import { gamesDe } from './games.js';
 
 export const uid = () => Math.random().toString(36).slice(2, 9);
 
@@ -87,21 +90,23 @@ export function calcStandings(players, matches) {
   players.forEach((p) => {
     s[p.id] = { id: p.id, name: p.name, linked_username: p.linked_username ?? null, pj: 0, pg: 0, pp: 0, ppwo: 0, sf: 0, sc: 0 };
   });
-  matches.forEach(({ team1, team2, score1, score2, walkover }) => {
+  matches.forEach((m) => {
+    const { team1, team2, score1, score2, walkover } = m;
     if (score1 === "" || score2 === "") return;
     const s1 = parseInt(score1), s2 = parseInt(score2);
     if (Number.isNaN(s1) || Number.isNaN(s2)) return;
     if (s1 === s2) return;
-    [[team1, s1, s2], [team2, s2, s1]].forEach(([team, gf, gc]) => {
+    const [g1, g2] = gamesDe(m);
+    [[team1, s1 > s2, g1, g2], [team2, s2 > s1, g2, g1]].forEach(([team, gano, gf, gc]) => {
       team.forEach((pid) => {
         const row = s[pid];
         if (!row) return;
         row.pj++;
         row.sf += gf;
         row.sc += gc;
-        if (gf > gc) row.pg++;
-        else         row.pp++;
-        if (gf < gc && walkover) row.ppwo++;
+        if (gano) row.pg++;
+        else      row.pp++;
+        if (!gano && walkover) row.ppwo++;
       });
     });
   });
@@ -128,10 +133,12 @@ export function calcPairStats(pair, matches) {
     if (Number.isNaN(s1) || Number.isNaN(s2) || s1 === s2) continue;
     const side = key(m.team1) === k ? 1 : key(m.team2) === k ? 2 : 0;
     if (!side) continue;
-    const gf = side === 1 ? s1 : s2, gc = side === 1 ? s2 : s1;
+    const [g1, g2] = gamesDe(m);
+    const gf = side === 1 ? g1 : g2, gc = side === 1 ? g2 : g1;
+    const gano = side === 1 ? s1 > s2 : s2 > s1;
     row.pj++; row.sf += gf; row.sc += gc;
-    if (gf > gc) row.pg++; else row.pp++;
-    if (gf < gc && m.walkover) row.ppwo++;
+    if (gano) row.pg++; else row.pp++;
+    if (!gano && m.walkover) row.ppwo++;
   }
   return row;
 }
@@ -176,6 +183,8 @@ export function getAllMatches(tournament) {
       team2: [pair2.p1, pair2.p2],
       score1: String(m.score1),
       score2: String(m.score2),
+      sets_format: m.sets_format ?? null,
+      sets: m.sets ?? [],
       duration_seconds: m.duration_seconds ?? 0,
     });
   });
@@ -199,13 +208,14 @@ export function calcPartnerships(players, played) {
   const byKey = {};
   played.forEach((m) => {
     const s1 = +m.score1, s2 = +m.score2;
-    [[m.team1, s1, s2], [m.team2, s2, s1]].forEach(([team, gf, gc]) => {
+    const [g1, g2] = gamesDe(m);
+    [[m.team1, s1 > s2, g1, g2], [m.team2, s2 > s1, g2, g1]].forEach(([team, gano, gf, gc]) => {
       const key = [...team].sort().join('-');
       if (!byKey[key]) byKey[key] = { wins: 0, played: 0, sf: 0, sc: 0, ids: team };
       byKey[key].played++;
       byKey[key].sf += gf;
       byKey[key].sc += gc;
-      if (gf > gc) byKey[key].wins++;
+      if (gano) byKey[key].wins++;
     });
   });
   return Object.entries(byKey)
@@ -552,11 +562,14 @@ export function buildFixtureText(
 
   const category = categoryName ?? tournament?.group_name ?? null;
   const title = `🎾 ${[tournament?.name, category].filter(Boolean).map(b).join(' - ')}`;
-  const place = `📍 ${tournament?.club_name || null}`;
-  const when  = `📅 ${fmt(tournament?.event_date ?? tournament?.createdAt)}`;
+  const place = tournament?.club_name ? `📍 ${tournament.club_name}` : null;
+  // Por fechas, cada partido lleva su día: la fecha de creación no dice nada.
+  const dia   = tournament?.event_date ?? (tournament?.fechas?.length ? null : tournament?.createdAt);
+  const when  = dia ? `📅 ${fmt(dia)}` : null;
   const header = [title, [place, when].filter(Boolean).join(' | ')].filter(Boolean).join('\n');
 
-  if (played.length === 0) return `${header}\n\nTodavía no hay partidos jugados.`;
+  const proximos = proximosTexto(tournament, teamLabel, b);
+  if (played.length === 0 && proximos.length === 0) return `${header}\n\nTodavía no hay partidos jugados ni programados.`;
 
   const blocks = played.map((m, i) => {
     // Con 1 set mostramos el score del set, no los sets ganados (que sería 1-0)
@@ -565,8 +578,8 @@ export function buildFixtureText(
     const win1 = parseInt(s1) > parseInt(s2);
 
     const score = win1 ? `[${s1}] - ${s2}` : `${s1} - [${s2}]`;
-    const court = courtLabel(tournament, m.court);
-    const prefix = court != null ? `Cancha ${court}: ` : '';
+    const court = canchaTexto(tournament, m.court);
+    const prefix = court ? `${court}: ` : '';
 
     // Parciales al final, sólo en partidos al mejor de 3 sets
     const nv = m.sets_format === 3 ? visibleSetsCount(m.sets_format, m.sets) : 0;
@@ -583,7 +596,43 @@ export function buildFixtureText(
     return `${b(`Partido #${i + 1}`)}${dur}\n${prefix}${teamLabel(m.team1)} ${score} ${teamLabel(m.team2)}${partials}`;
   });
 
-  return `${header}\n\n${blocks.join('\n\n')}`;
+  if (proximos.length === 0) return `${header}\n\n${blocks.join('\n\n')}`;
+  const partes = [header, b('PRÓXIMOS PARTIDOS'), ...proximos];
+  if (blocks.length > 0) partes.push(b('RESULTADOS'), ...blocks);
+  return partes.join('\n\n');
+}
+
+const RONDA_TEXTO = { dieciseisavos: '16avos', octavos: 'Octavos', cuartos: 'Cuartos', semis: 'Semifinal', tercer: 'Tercer puesto', final: 'Final' };
+
+/** ¿Hay algo para compartir en el calendario? */
+export const hayCalendario = (t) => (t?.matches ?? []).some((m) => m.score1 !== '' && m.score1 != null) || proximosDe(t).length > 0;
+
+// Lo que falta jugar: el fixture y los cruces del cuadro que tienen día o las dos parejas.
+function proximosDe(t) {
+  const fixture = porJugar(t ?? {}).map((sm) => ({
+    grupo: sm.round != null ? `${t.format === 'americano' ? 'Ronda' : 'Fecha'} ${sm.round}` : null,
+    team1: sm.team1, team2: sm.team2, court: sm.court, postponed: sm.postponed,
+    cuando: textoCuando({ date: sm.scheduled_date, time: sm.scheduled_at }),
+  }));
+  const enJuego = new Set((Array.isArray(t?.live_match) ? t.live_match : []).map((e) => e?.bracketMatchId).filter(Boolean));
+  const cuadro = [[t?.bracket, ''], [t?.bracket_plata, ' · Copa de plata']].flatMap(([br, copa]) => bracketNodes(br)
+    .filter((m) => m.winner_id == null && !enJuego.has(m.id) && (m.programado?.date || m.programado?.time || (m.pair1_name && m.pair2_name)))
+    .map((m) => ({
+      grupo: `${RONDA_TEXTO[m.phase]}${copa}`, nombres: [m.pair1_name ?? 'A confirmar', m.pair2_name ?? 'A confirmar'],
+      court: m.programado?.court ?? null, cuando: textoCuando(m.programado ?? {}),
+    })));
+  return [...fixture, ...cuadro];
+}
+
+function proximosTexto(t, teamLabel, b) {
+  let ultimo = null;
+  return proximosDe(t).map((p) => {
+    const titulo = p.grupo !== ultimo && p.grupo ? `${b(p.grupo)}\n` : '';
+    ultimo = p.grupo;
+    const datos = [p.postponed && 'Postergado', p.cuando, canchaTexto(t, p.court)].filter(Boolean).join(' · ');
+    const [n1, n2] = p.nombres ?? [teamLabel(p.team1), teamLabel(p.team2)];
+    return `${titulo}${datos ? `${datos}\n` : ''}${n1} vs ${n2}`;
+  });
 }
 
 export function adaptScheduled(m) {

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { GripVertical, RefreshCw, TriangleAlert } from "lucide-react";
 import Btn from "../shared/Btn";
+import PlataTip from "./PlataTip";
 import { grupoNombre, crucesPrimeraRonda } from "../../utils/copa";
 
 const origen = (s) => (s.zona == null ? null : s.via === 'extra' ? `Mejor ${s.pos}° · ${grupoNombre(s.zona)}` : `${s.pos}° ${grupoNombre(s.zona)}`);
@@ -9,7 +10,7 @@ const BORDE = 80;
 const BORDE_ABAJO = 150;
 
 // Lista ordenable: se arrastra desde la manija (mouse o dedo) o se mueve con las flechas del teclado.
-function Siembra({ titulo, lista, onMover }) {
+function Siembra({ titulo, info, lista, onMover }) {
   const porSeed = (n) => lista[n - 1];
   const listRef = useRef(null);
   const dragRef = useRef(null);
@@ -85,7 +86,7 @@ function Siembra({ titulo, lista, onMover }) {
 
   return (
     <section className="mb-6">
-      <h3 className="m-0 mb-2 text-[13px] font-semibold text-white">{titulo} <span className="text-secondary font-normal">· {largo} parejas</span></h3>
+      <h3 className="m-0 mb-2 text-[13px] font-semibold text-white">{titulo}{info} <span className="text-secondary font-normal">· {largo} parejas</span></h3>
       <ol ref={listRef} className="m-0 p-0 list-none flex flex-col gap-1.5">
         {lista.map((s, i) => {
           const arrastrando = drag?.i === i;
@@ -250,7 +251,7 @@ export default function ArmarCuadro({ tournament, isOwner, onPropuesta, onArmar 
       </div>
       {bloqueo && <p role="note" className="m-0 mb-4 px-3 py-2.5 rounded-md border border-premium/40 text-[13px] text-premium">{bloqueo}</p>}
       <Siembra titulo={zonas ? 'Copa de oro' : 'Cuadro'} lista={prop.oro} onMover={mover('oro')} />
-      {prop.plata && <Siembra titulo="Copa de plata" lista={prop.plata} onMover={mover('plata')} />}
+      {prop.plata && <Siembra titulo="Copa de plata" info={<PlataTip />} lista={prop.plata} onMover={mover('plata')} />}
       <Btn variant="primary" size="lg" full onClick={armar} disabled={!!bloqueo} loading={armando}>
         {zonas ? 'ARMAR PLAYOFFS' : 'ARMAR CUADRO'}
       </Btn>

@@ -2,6 +2,7 @@ import { Timer, Scale, Clock3, Image as ImageIcon, ChevronRight } from 'lucide-r
 import { getTournamentWinners, bracketNodes, getPairLabel, setWinner, visibleSetsCount } from '../../utils/helpers';
 import { numeroDeMatch, numeroDeCuadro } from '../../utils/matchNumbers';
 import { cuandoCruce } from '../../utils/cuando';
+import { esAjustado } from '../../utils/games';
 import { MatchNumber, ScoreRow } from '../Matches/MatchCard';
 import PlayerAvatar from '../shared/PlayerAvatar';
 
@@ -23,13 +24,13 @@ const apellidos = (label) => String(label ?? '').split(' & ').map((n) => n.trim(
 function jugados(t) {
   const tabla = (t.matches ?? []).filter((m) => !m.walkover).map((m) => ({
     numero: numeroDeMatch(t, m.id), dur: m.duration_seconds ?? null,
-    a: etiqueta(t, m.team1), b: etiqueta(t, m.team2), s1: Number(m.score1), s2: Number(m.score2), sets3: m.sets_format === 3,
+    a: etiqueta(t, m.team1), b: etiqueta(t, m.team2), ajustado: esAjustado(m),
   }));
   const cuadro = [['oro', t.bracket], ['plata', t.bracket_plata]].flatMap(([cup, b]) => bracketNodes(b)
     .filter((m) => m.winner_id != null && !m.walkover)
     .map((m) => ({
       numero: numeroDeCuadro(t, m.id, cup), dur: m.duration_seconds ?? null,
-      a: m.pair1_name, b: m.pair2_name, s1: Number(m.score1), s2: Number(m.score2), sets3: m.sets_format === 3,
+      a: m.pair1_name, b: m.pair2_name, ajustado: esAjustado(m),
     })));
   return [...tabla, ...cuadro];
 }
@@ -96,7 +97,7 @@ export default function ResumenTab({ tournament: t, onTab, onFotos }) {
   const lista = jugados(t);
   const conDur = lista.filter((x) => x.dur > 0);
   const largo = conDur.reduce((acc, x) => (!acc || x.dur > acc.dur ? x : acc), null);
-  const ajustados = lista.filter((x) => !x.sets3 && Math.abs(x.s1 - x.s2) === 1).length;
+  const ajustados = lista.filter((x) => x.ajustado).length;
   const total = conDur.reduce((a, x) => a + x.dur, 0);
   const partir = (label) => String(label ?? '').split(' & ');
 

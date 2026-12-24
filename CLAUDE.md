@@ -173,6 +173,7 @@ Rules that keep the three from drifting:
 - **Group historical stats must key on player identity, not on `players.id` or on the name.** The same person gets a new `players` row per jornada, and names repeat: use `linked_username` when the slot is linked, the normalized name otherwise (`playerKey` in `Stats.jsx`).
 - **Never re-derive a winner by parsing a label** — `getTournamentWinners(t)` returns the winning player ids; `getTournamentWinnerLabel` is just its join. Names contain `&`.
 - **Titles count every format.** `stats.titulos` = `titulos_liga` (finished liga standings, or the liga playoffs final) + `campeon_americano` + `campeon_copa` (both from `bracket.final`). Winning the copa de plata is not a title.
+- **At 3 sets, `score1`/`score2` are sets won, not games.** Anything that counts or compares games (table difference, biggest win, close matches, totals) goes through `utils/games.js` (`gamesDe`, `margenDe`, `esAjustado`, `resultadoDelGanador`), mirrored in the API's `lib/games.js` (`gamesJoin` for SQL). The winner still comes from the score. The copa table keeps the set difference before the game difference.
 - **The winrate ranking is smoothed** (`rankedWinRate`, prior of 2 matches toward the category mean) so a 1-0 record doesn't outrank an 18-4 one. The table still displays the real percentage.
 - Neon returns `DATE` columns as JS `Date` objects: use `dayKey()` before comparing or sorting them as strings.
 - **A tournament's date is `tournamentDate(t)`**, not `created_at` — the jornada is usually loaded a few days after it was played (13 of 28 tournaments differ, by up to 13 days). Order is `event_date` → first `played_at` → `created_at`.
@@ -197,7 +198,9 @@ Rules that keep the three from drifting:
 - Below, four data cells that also depend on the state. Total matches = played + fixture not live + live.
 - **Resumen** (`Tournament/ResumenTab.jsx`) is the first tab of a finished tournament: podium (champions; runners-up, third or semifinalists from the bracket; a liga links to its final table), highlights that only show with data (longest match with its number, matches won by one game, time on court with how many had a duration) and the final and semis with their number.
 - **Info** (`Tournament/InfoTab.jsx`) is for whoever doesn't manage: first tab before the tournament starts, last after. Format explained, category, price, courts, when and where, organizer, prizes and rules. The roster stays hidden until it starts, so it doesn't list pairs.
-- **Antes de arrancar** (`Tournament/AntesDeArrancar.jsx`): the organizer's steps before the first match (created, inscription, roster, fixture), each with its shortcut. Rows on mobile, cards from 640 px.
+- **Antes de arrancar** (`Tournament/AntesDeArrancar.jsx`): the organizer's steps before the first match (created, inscription, roster, fixture) in one slim strip, each pending one with its shortcut. With every step done it disappears, except for one line in Gestión.
+- **Which match goes next** is decided in one place, `utils/cola.js` (tests in `test/cola.test.js`): `porJugar` orders the fixture (the fecha in play or without dates, then overdue ones, then the ones that haven't started, postponed last) and `siguientesPorCancha` never offers a later fecha or ronda while an earlier one has matches left. `GET /me/live` mirrors the order in SQL.
+- **Unconfirmed work survives leaving the tab** (`utils/borrador.js`, localStorage with a signature of the pairs): the group draw and its seeds, new pairs being placed, a new fecha and a bracket being reorganized. It is dropped on confirm, on cancel or when the pairs change.
 - **Canchas ahora** (`Tournament/CanchasAhora.jsx`) goes in `AdRail`'s new `extra` (above the ad from 1280 px, above the content below): each court with its live match, or free with the next fixture match (assigned to it, or unassigned) and "Empezar" there. `Live/cuerpoVivo.js` builds the live body from a fixture match, shared with the header. A free court with nothing queued offers "Cargar" (not in a liga por fechas): `TournamentPage` sets `pedidoNuevo` `{ court, n }`, switches to Partidos, and `Matches`/`Previa` open a draft `c<n>` on that court.
 
 ### En vivo
@@ -240,6 +243,7 @@ Rules that keep the three from drifting:
 - **The API calls the groups `zonas`; the UI always says "grupos".** `pairs.zona` is 1-8; `grupoNombre(n)` renders "Grupo A".
 - Group tables use `copaStandings` (points → wins → set diff → game diff → games for → pair id), not `calcStandings`. `src/utils/copa.js` mirrors `src/lib/copa.js` in the API.
 - Playoffs: `ArmarCuadro` asks `POST /tournaments/:id/copa/cuadro` for a proposal (seeds, `pendientes`, `sin_grupo`), lets the organizer reorder, and confirms with `PUT`. The organizer reorders by dragging the grip (pointer events on `window`, auto-scroll near the edges) or with the arrow keys on it. The order is kept in localStorage (`padeleando:cuadro:<id>`) and reapplied while the proposal has the same pairs, because the API draws a new order on every POST: leaving the tab no longer re-draws. "Sortear de nuevo" / "Recalcular" and arming the bracket clear it. `crucesPrimeraRonda(n)` must match the API's `primeraRonda`. Once armed, the group phase is frozen (409).
+- `Copa/PlataTip.jsx` explains the copa de plata; put it next to the name wherever the organizer or a player first meets it.
 - The bracket tree sits on a dotted surface (`FONDO_CUADRO`, `background-attachment: local`); phase titles are chips so they don't band over the dots. On mobile a Lista / Cuadro completo toggle (remembered in `padeleando:cuadro-vista-movil`) switches between the round selector and the full tree, scrollable in both axes.
 - Every bracket match shows its day and time (see [Día y hora del partido](#día-y-hora-del-partido)); a played one also shows its duration.
 - `Bracket` takes `cup="plata"` for the consolation draw; every bracket endpoint selects it with `?copa=plata`. Bracket matches carry day, time and court in `programado`.
@@ -500,6 +504,12 @@ Rules that keep the three from drifting:
 - Caja › Cuentas abiertas lists `cash.open_tabs` and links to each account.
 - **Offline**: a tab payment that fails without a server answer joins the cash queue (`type: 'tab'`, same `localStorage` key and `useCashQueue` as the counter). `Bar` holds the queue and the open account and passes them to `Cuenta`. `withQueuedPayments` (`utils/cashQueue.js`) shows the queued payments "en cola", lowers what is left and marks the part paid. The Caja adds them to its totals and its list. Adding items, opening tables and Luz need the network.
 - **Panel badge**: `useBarAvisos` (`ClubPanel/useBarAvisos.js`) reads `GET /clubs/:id/bar/summary` every 30 s with the tab visible, and `Bar` publishes its own counts (`barAvisos`) on every change. The Bar item shows comandas to deliver plus accounts that asked for the bill, with `avisosText` as its label.
+
+### Cargar y programar partidos
+
+- Editing a schedule and loading a result open in place of the match card, never at the top of the list. Only a new match opens on top, and the page scrolls to it.
+- Every score is typed with − and + (`Contador` in `MatchForm.jsx`, same as the live card). Don't add arrows.
+- `buildFixtureText` (Compartir el calendario, tests in `test/calendario.test.js`) lists the scheduled matches, bracket included, and then the results; the club line only shows with a club. `hayCalendario` decides whether the button shows.
 
 ### Interruptores
 

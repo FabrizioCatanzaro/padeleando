@@ -1,10 +1,12 @@
 import { useState } from 'react';
+import { Share2 } from 'lucide-react';
 import { useAuth } from '../../context/useAuth';
-import { myPlayerIds, isMyMatch, getPairLabel } from '../../utils/helpers';
+import { myPlayerIds, isMyMatch, getPairLabel, hayCalendario } from '../../utils/helpers';
 import { fechaEnCurso, rangoDeFecha, libresDeFecha } from '../../utils/fechas';
 import FechaBar from '../Matches/FechaBar';
 import MatchCard from '../Matches/MatchCard';
 import ScheduledCard from '../Matches/ScheduledCard';
+import ShareFixtureModal from '../shared/ShareFixtureModal';
 
 const porDia = (a, b) => `${a.scheduled_date ?? '9999'} ${a.scheduled_at ?? '99'}`
   .localeCompare(`${b.scheduled_date ?? '9999'} ${b.scheduled_at ?? '99'}`) || (a.position ?? 0) - (b.position ?? 0);
@@ -42,11 +44,12 @@ function PartidosDeFecha({ tournament, number, mios, soloMios = false }) {
 }
 
 // PARTIDOS del jugador en una liga en varios días.
-export default function ReadonlyFechas({ tournament }) {
+export default function ReadonlyFechas({ tournament, groupName }) {
   const { user } = useAuth() ?? {};
   const fechas = tournament.fechas ?? [];
   const [sel, setSel] = useState(() => fechaEnCurso(fechas));
   const [soloMios, setSoloMios] = useState(false);
+  const [compartir, setCompartir] = useState(false);
   const mios = myPlayerIds(tournament, user?.username);
   const fecha = fechas.find((f) => f.number === sel) ?? null;
 
@@ -56,8 +59,11 @@ export default function ReadonlyFechas({ tournament }) {
 
   return (
     <div>
-      <div className="flex items-center justify-between gap-2 flex-wrap mb-3">
-        <h2 className="m-0 font-condensed font-semibold text-[15px] text-white">Partidos</h2>
+      {compartir && (
+        <ShareFixtureModal tournament={tournament} matches={tournament.matches ?? []} categoryName={groupName} onClose={() => setCompartir(false)} />
+      )}
+      <div className="flex items-center gap-2 flex-wrap mb-3">
+        <h2 className="m-0 mr-auto font-condensed font-semibold text-[15px] text-white">Partidos</h2>
         {mios.size > 0 && (
           <div role="group" aria-label="Filtro de partidos" className="flex gap-2">
             {[[false, 'Por fecha'], [true, 'Mis partidos']].map(([v, label]) => (
@@ -69,6 +75,12 @@ export default function ReadonlyFechas({ tournament }) {
               </button>
             ))}
           </div>
+        )}
+        {hayCalendario(tournament) && (
+          <button type="button" onClick={() => setCompartir(true)}
+            className="inline-flex items-center gap-2 h-9 px-3 rounded-sm bg-transparent text-content border border-border-strong font-sans text-[13px] cursor-pointer hover:text-white">
+            <Share2 size={14} /> Compartir
+          </button>
         )}
       </div>
 

@@ -21,11 +21,12 @@ const Stats = lazy(() => import("../Stats/Stats"));
 import MatchCard from "../Matches/MatchCard";
 import LiveMatchCard from "../Live/LiveMatchCard";
 import { porNumeroDesc } from "../../utils/matchNumbers";
+import { gamesDe, margenDe, esAjustado, resultadoDelGanador } from "../../utils/games";
 import Bracket from "../Americano/Bracket";
 import PhotoGallery from "../Photos/PhotoGallery";
 import PlayerAvatar, { PairAvatar } from "../shared/PlayerAvatar";
 import { AuthContext, useAuth } from '../../context/useAuth';
-import { myPlayerIds, isMyMatch, groupMatchesByDate } from '../../utils/helpers';
+import { myPlayerIds, isMyMatch, groupMatchesByDate, hayCalendario } from '../../utils/helpers';
 import { categoryLabel } from '../../utils/category';
 import { whatsappHref, grupoNombre } from '../../utils/copa';
 import SignupPricePill from '../shared/SignupPricePill';
@@ -604,8 +605,8 @@ function TvStatsScreen({ tournament }) {
     ? partnerships.filter((p) => p.winRate === best.winRate && p.wins === best.wins && p.played === best.played && p.diff === best.diff)
     : [];
 
-  const games    = played.reduce((acc, m) => acc + (+m.score1) + (+m.score2), 0);
-  const tight    = played.filter((m) => Math.abs(+m.score1 - +m.score2) === 1).length;
+  const games    = played.reduce((acc, m) => { const [a, b] = gamesDe(m); return acc + a + b; }, 0);
+  const tight    = played.filter(esAjustado).length;
   const timed    = played.filter((m) => (m.duration_seconds ?? 0) > 0);
   const totalSec = timed.reduce((acc, m) => acc + m.duration_seconds, 0);
   const avgSec   = timed.length > 0 ? totalSec / timed.length : 0;
@@ -630,13 +631,13 @@ function TvStatsScreen({ tournament }) {
   const showMvp   = !(tiedBest.length === 1 && leaderIds === tiedBest[0].key);
 
   const biggest = played.reduce((max, m) =>
-    Math.abs(+m.score1 - +m.score2) > Math.abs(+(max?.score1 ?? 0) - +(max?.score2 ?? 0)) ? m : max, null);
+    !max || margenDe(m) > margenDe(max) ? m : max, null);
   const biggestWinner = biggest
     ? (+biggest.score1 > +biggest.score2 ? biggest.team1 : biggest.team2)
         .map((id) => players.find((p) => p.id === id)?.name ?? '?').join(' & ')
     : null;
   const biggestScore = biggest
-    ? `${Math.max(+biggest.score1, +biggest.score2)}-${Math.min(+biggest.score1, +biggest.score2)}`
+    ? resultadoDelGanador(biggest)
     : null;
   const biggestSub = biggest
     ? `ganó ${biggestScore}${biggest.duration_seconds > 0 ? ` en ${fmtMMSS(biggest.duration_seconds)}` : ''}`
@@ -1244,7 +1245,7 @@ export function ReadonlyMatches({ tournament, groupName }) {
   const mios = myPlayerIds(tournament, user?.username);
   const misPartidos = played.filter((m) => isMyMatch(m, mios));
   const lista = soloMios ? misPartidos : played;
-  if (played.length === 0)
+  if (played.length === 0 && !hayCalendario(tournament))
     return <div className="text-center text-secondary py-10 font-sans text-[14px]">Todavía no hay partidos jugados.</div>;
   return (
     <div>
@@ -1257,7 +1258,7 @@ export function ReadonlyMatches({ tournament, groupName }) {
         />
       )}
       <div className="flex items-center justify-between gap-2 flex-wrap mb-3">
-        {mios.size > 0 ? (
+        {mios.size > 0 && played.length > 0 ? (
           <div role="group" aria-label="Filtro de partidos" className="flex gap-2">
             {[[false, 'Todos', played.length], [true, 'Mis partidos', misPartidos.length]].map(([v, label, n]) => (
               <button
@@ -1280,7 +1281,7 @@ export function ReadonlyMatches({ tournament, groupName }) {
         </button>
       </div>
       {lista.length === 0 ? (
-        <p className="m-0 text-[14px] text-secondary py-6 text-center">Todavía no jugaste partidos en este torneo.</p>
+        <p className="m-0 text-[14px] text-secondary py-6 text-center">{soloMios ? 'Todavía no jugaste partidos en este torneo.' : 'Todavía no hay partidos jugados.'}</p>
       ) : (
         <div className="flex flex-col gap-5">
           {groupMatchesByDate(lista).map((g) => (
