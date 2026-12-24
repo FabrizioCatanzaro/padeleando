@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { expandPair, getPairLabel, tournamentCourts, countPairMatches, pairKeyOf, fmtHora, courtName } from '../../utils/helpers';
 import { TEAM_SELECT_CLS } from './MatchForm';
 import { diasDeFecha, diaCorto, parejaDeEquipo } from '../../utils/fechas';
 import DisponibilidadParejas from './DisponibilidadParejas';
+import { SwitchRow } from '../shared/Switch';
 
 const MAX_PREVIA_MATCHES = 2;
 
@@ -16,6 +17,8 @@ const MAX_PREVIA_MATCHES = 2;
  * programar tres y la fase quedaría rota antes de empezar.
  */
 export default function ScheduleForm({ tournament, scheduled, fecha = null, onSave, onCancel }) {
+  const caja = useRef(null);
+  useEffect(() => { caja.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, []);
   const isPairs = tournament.mode === 'pairs';
   const esAmericano = tournament.format === 'americano';
   const canchas = tournamentCourts(tournament) ?? 0;
@@ -114,7 +117,7 @@ export default function ScheduleForm({ tournament, scheduled, fecha = null, onSa
   }
 
   return (
-    <div className="border border-border-mid rounded-xl bg-surface mb-4 overflow-hidden">
+    <div ref={caja} className="scroll-my-24 border border-border-mid rounded-xl bg-surface mb-4 overflow-hidden">
       <div className="flex items-center gap-3 px-4 py-3 border-b border-border">
         <span className="font-condensed font-bold text-[12.5px] tracking-[0.13em] text-white">
           {scheduled ? 'EDITAR LA PROGRAMACIÓN' : 'PROGRAMAR UN PARTIDO'}
@@ -215,7 +218,7 @@ export default function ScheduleForm({ tournament, scheduled, fecha = null, onSa
               id="sch-hora" type="time" value={hora} onChange={(e) => setHora(e.target.value)}
               className={selectCls}
             />
-            <p className="text-[11px] text-dim mt-1.5 mb-0">{fecha ? 'Opcional.' : 'Opcional. La fecha es la de la jornada.'}</p>
+            <p className="text-[11px] text-dim mt-1.5 mb-0">{fecha ? 'Opcional.' : 'Opcional. La fecha es la del torneo.'}</p>
           </div>
         </div>
 
@@ -261,16 +264,10 @@ export default function ScheduleForm({ tournament, scheduled, fecha = null, onSa
                 />
               )}
             </div>
-            <label className="flex items-start gap-3 rounded-lg border border-border-mid px-3 py-2.5 cursor-pointer">
-              <input
-                type="checkbox" checked={postergado} onChange={(e) => setPostergado(e.target.checked)}
-                className="mt-0.5 w-5 h-5 shrink-0 accent-[var(--color-brand)]"
-              />
-              <span className="flex flex-col gap-0.5">
-                <span className="text-[14px] font-semibold text-white">Postergado</span>
-                <span className="text-[12px] text-secondary">Sigue en la fecha {fecha.number}. Se juega otro día o queda a reprogramar.</span>
-              </span>
-            </label>
+            <SwitchRow
+              checked={postergado} onChange={setPostergado} title="Postergado"
+              hint={`Sigue en la fecha ${fecha.number}. Se juega otro día o queda a reprogramar.`}
+            />
           </div>
         )}
 

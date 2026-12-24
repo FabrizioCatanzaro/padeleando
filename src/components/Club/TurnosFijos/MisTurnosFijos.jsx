@@ -7,7 +7,7 @@ import Modal from '../../shared/Modal'
 import { DIAS, fechaCorta } from './fijos'
 
 const VISIBLES = 4
-const NOTA = { aviso: 'Avisaste que no vas', salteada: 'Sin turno esa semana', liberada: 'El club liberó el turno' }
+const NOTA = { aviso: 'Avisaste que no vas', salteada: 'Sin turno esa semana', liberada: 'El club liberó el turno', cerrado: 'El club cierra ese día' }
 
 // Turnos fijos del jugador: próximas fechas y aviso de que no va
 export default function MisTurnosFijos() {
@@ -55,7 +55,7 @@ export default function MisTurnosFijos() {
             </div>
             <ul className="list-none m-0 mt-3 p-0 flex flex-col border-t border-cyan/20">
               {fechas.map((d) => {
-                const fuera = d.state === 'salteada' || d.state === 'liberada'
+                const fuera = d.state === 'salteada' || d.state === 'liberada' || d.state === 'cerrado'
                 return (
                   <li key={d.date} className="flex items-center justify-between gap-3 min-h-12 border-b border-cyan/10 last:border-b-0">
                     <span className="min-w-0">

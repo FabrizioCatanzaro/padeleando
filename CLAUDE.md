@@ -59,7 +59,7 @@ Both repos are independent — they are **not** a monorepo.
 **Backend**
 - Node.js + Express 5.2
 - Neon serverless PostgreSQL (`@neondatabase/serverless`)
-- JWT authentication (1h access token, 3h opaque refresh token — both httpOnly cookies; the refresh token is stored hashed and rotated on every use)
+- JWT authentication (1h access token, 6h opaque refresh token — both httpOnly cookies; the refresh token is stored hashed and rotated on every use)
 - Bcrypt for password hashing
 - Resend for transactional email (password reset, email verification)
 - Cloudinary for image uploads (avatars, tournament photos)
@@ -167,12 +167,15 @@ Three surfaces, all fed from the same primitives — keep them consistent with e
 - **Tournament** (`Stats.jsx` › "Este torneo") and **category** (› "Históricas", premium gates the advanced block) are computed client-side from `players` + `matches`.
 - **Profile** (`GET /groups/user/:username`) is computed in SQL, plus in-memory merges in `lib/profileStats.js`.
 
+**Evolución de las parejas** (`Stats/EvolucionParejas.jsx`, rules and tests in `utils/evolucion.js`): place or points of each pair after each fecha, only in the multi-day liga with pairs, gated by the category owner's Organizador plan. Up to three pairs carry the `--color-chart-*` colors, the rest stay gray, and a pair keeps its color while selected.
+
 Rules that keep the three from drifting:
 
 - **Knockout matches are not in the `matches` table** — americano and copa keep them inside `tournaments.bracket` (JSONB), and the copa's consolation draw inside `tournaments.bracket_plata`. Any stat that counts matches must expand them: `bracketNodes` (every round, including `dieciseisavos` and `tercer`) and `getAllMatches` on the client, `expandBracketMatches` on the profile. Forgetting this is why the profile used to show a championship whose matches didn't exist.
 - **Group historical stats must key on player identity, not on `players.id` or on the name.** The same person gets a new `players` row per jornada, and names repeat: use `linked_username` when the slot is linked, the normalized name otherwise (`playerKey` in `Stats.jsx`).
 - **Never re-derive a winner by parsing a label** — `getTournamentWinners(t)` returns the winning player ids; `getTournamentWinnerLabel` is just its join. Names contain `&`.
 - **Titles count every format.** `stats.titulos` = `titulos_liga` (finished liga standings, or the liga playoffs final) + `campeon_americano` + `campeon_copa` (both from `bracket.final`). Winning the copa de plata is not a title.
+- **At 3 sets, `score1`/`score2` are sets won, not games.** Anything that counts or compares games (table difference, biggest win, close matches, totals) goes through `utils/games.js` (`gamesDe`, `margenDe`, `esAjustado`, `resultadoDelGanador`), mirrored in the API's `lib/games.js` (`gamesJoin` for SQL). The winner still comes from the score. The copa table keeps the set difference before the game difference.
 - **The winrate ranking is smoothed** (`rankedWinRate`, prior of 2 matches toward the category mean) so a 1-0 record doesn't outrank an 18-4 one. The table still displays the real percentage.
 - Neon returns `DATE` columns as JS `Date` objects: use `dayKey()` before comparing or sorting them as strings.
 - **A tournament's date is `tournamentDate(t)`**, not `created_at` — the jornada is usually loaded a few days after it was played (13 of 28 tournaments differ, by up to 13 days). Order is `event_date` → first `played_at` → `created_at`.
@@ -197,7 +200,9 @@ Rules that keep the three from drifting:
 - Below, four data cells that also depend on the state. Total matches = played + fixture not live + live.
 - **Resumen** (`Tournament/ResumenTab.jsx`) is the first tab of a finished tournament: podium (champions; runners-up, third or semifinalists from the bracket; a liga links to its final table), highlights that only show with data (longest match with its number, matches won by one game, time on court with how many had a duration) and the final and semis with their number.
 - **Info** (`Tournament/InfoTab.jsx`) is for whoever doesn't manage: first tab before the tournament starts, last after. Format explained, category, price, courts, when and where, organizer, prizes and rules. The roster stays hidden until it starts, so it doesn't list pairs.
-- **Antes de arrancar** (`Tournament/AntesDeArrancar.jsx`): the organizer's steps before the first match (created, inscription, roster, fixture), each with its shortcut. Rows on mobile, cards from 640 px.
+- **Antes de arrancar** (`Tournament/AntesDeArrancar.jsx`): the organizer's steps before the first match (created, inscription, roster, fixture) in one slim strip, each pending one with its shortcut. With every step done it disappears, except for one line in Gestión.
+- **Which match goes next** is decided in one place, `utils/cola.js` (tests in `test/cola.test.js`): `porJugar` orders the fixture (the fecha in play or without dates, then overdue ones, then the ones that haven't started, postponed last) and `siguientesPorCancha` never offers a later fecha or ronda while an earlier one has matches left. `GET /me/live` mirrors the order in SQL.
+- **Unconfirmed work survives leaving the tab** (`utils/borrador.js`, localStorage with a signature of the pairs): the group draw and its seeds, new pairs being placed, a new fecha and a bracket being reorganized. It is dropped on confirm, on cancel or when the pairs change.
 - **Canchas ahora** (`Tournament/CanchasAhora.jsx`) goes in `AdRail`'s new `extra` (above the ad from 1280 px, above the content below): each court with its live match, or free with the next fixture match (assigned to it, or unassigned) and "Empezar" there. `Live/cuerpoVivo.js` builds the live body from a fixture match, shared with the header. A free court with nothing queued offers "Cargar" (not in a liga por fechas): `TournamentPage` sets `pedidoNuevo` `{ court, n }`, switches to Partidos, and `Matches`/`Previa` open a draft `c<n>` on that court.
 
 ### En vivo
@@ -240,6 +245,7 @@ Rules that keep the three from drifting:
 - **The API calls the groups `zonas`; the UI always says "grupos".** `pairs.zona` is 1-8; `grupoNombre(n)` renders "Grupo A".
 - Group tables use `copaStandings` (points → wins → set diff → game diff → games for → pair id), not `calcStandings`. `src/utils/copa.js` mirrors `src/lib/copa.js` in the API.
 - Playoffs: `ArmarCuadro` asks `POST /tournaments/:id/copa/cuadro` for a proposal (seeds, `pendientes`, `sin_grupo`), lets the organizer reorder, and confirms with `PUT`. The organizer reorders by dragging the grip (pointer events on `window`, auto-scroll near the edges) or with the arrow keys on it. The order is kept in localStorage (`padeleando:cuadro:<id>`) and reapplied while the proposal has the same pairs, because the API draws a new order on every POST: leaving the tab no longer re-draws. "Sortear de nuevo" / "Recalcular" and arming the bracket clear it. `crucesPrimeraRonda(n)` must match the API's `primeraRonda`. Once armed, the group phase is frozen (409).
+- `Copa/PlataTip.jsx` explains the copa de plata; put it next to the name wherever the organizer or a player first meets it.
 - The bracket tree sits on a dotted surface (`FONDO_CUADRO`, `background-attachment: local`); phase titles are chips so they don't band over the dots. On mobile a Lista / Cuadro completo toggle (remembered in `padeleando:cuadro-vista-movil`) switches between the round selector and the full tree, scrollable in both axes.
 - Every bracket match shows its day and time (see [Día y hora del partido](#día-y-hora-del-partido)); a played one also shows its duration.
 - `Bracket` takes `cup="plata"` for the consolation draw; every bracket endpoint selects it with `?copa=plata`. Bracket matches carry day, time and court in `programado`.
@@ -317,6 +323,7 @@ Rules that keep the three from drifting:
 
 - `/perfil/editar` (`components/ProfileEdit/`) loads `api.auth.profile()` and saves only the changed keys with one `PATCH /auth/me`. After saving it merges only the session fields into `login()`: document, address and emergency contacts never go to localStorage.
 - Every field carries who sees it (`VisTag`: PÚBLICO, ORGANIZADORES, SOLO VOS). Changing the username or setting the gender for the first time asks for confirmation; both are irreversible for the user.
+- **Avisos**: `notify_matches` turns off the in-app `match_scheduled` notifications (match scheduled, changed or postponed, new fecha, court assigned). Their text comes from `matchText` in `notifText.js` (the body is JSON from the API) and they open `/view/:id`.
 - Countries come from `utils/countries.js` (ISO codes, Spanish names from `Intl`). Flags are local SVGs in `src/assets/flags/` (country-flag-icons, MIT), loaded one at a time by `CountryFlag`.
 - Argentina's provinces and localities come from Georef (`utils/georef.js`, cached per session); if it fails, the fields fall back to free text.
 - The page hides the bottom nav (`HIDE_BOTTOM_NAV`) because its save bar owns the bottom edge.
@@ -389,7 +396,7 @@ Rules that keep the three from drifting:
 - `isSlotTaken(bookings, court, slot)` takes the whole court: a court without light (`no_light_from`) counts as taken from that time, and the desktop grid shows it as "Sin luz".
 - The light fee (`club.light_fee`) is charged by hand at the club; the booking only says "Incluye luz" when a band has `with_light`.
 - `club.booking_horizon_days` (7, 14, 21, 30, 60 or 90; edited in the panel's Configuración › Reservas) limits how far ahead a player books. `ClubBooking` shows 7 days and an "Otra fecha" select for the rest; managers get 180 days. Bookings are fetched one day at a time (plus the early morning of the next).
-- `ClubBookingManage` shows who blocked, confirmed, rejected or freed each booking (`created_by_name`, `decided_by_name`; no name and a paid booking = "por el pago online").
+- The booking detail (`ClubPanel/ReservaDetalle.jsx`) shows who blocked, confirmed, rejected or freed each booking (`created_by_name`, `decided_by_name`; no name and a paid booking = "por el pago online").
 
 ### Encargados de club
 
@@ -404,7 +411,7 @@ Rules that keep the three from drifting:
 - `BookingFormModal` lets the player pick "Pagar todo ahora", "Pagar una seña" or "Pagar en el club" (only when there is more than one), shows the cancellation rule and goes to `checkout_url` with `window.location.assign`.
 - Editar perfil › Avisos turns off the player's booking mails (`mail_bookings`) and the 24 h reminder (`mail_reminders`). The link in each mail lands on `/mails/baja` (`Mail/MailBajaView.jsx`, public).
 - `Club/ReservasConfig/` is the panel's Configuración › Reservas (confirmation, ways to pay, deposit, horizon, cancellation deadline and mail notices: daily agenda and one mail per booking), saved with `PATCH /clubs/:id/booking-settings`. Helpers in `reservasForm.js`.
-- `ClubBookingManage` shows how each booking was paid, the balance with "Marcar el saldo como cobrado", refunds, and `awaiting_payment` as "Pagando". The player's lists show `pagoTexto(g)`, a "Pagar" link while the hold lasts and `cancelPreview(g)` before cancelling (`utils/bookings.js`).
+- The booking detail shows how each booking was paid, the balance with "Marcar el saldo como cobrado", refunds, and `awaiting_payment` as "Pagando". The player's lists show `pagoTexto(g)`, a "Pagar" link while the hold lasts and `cancelPreview(g)` before cancelling (`utils/bookings.js`).
 
 ### Turnos fijos
 
@@ -417,7 +424,9 @@ Rules that keep the three from drifting:
 - `/club/:id/panel` (`ClubPanel/ClubPanelView.jsx`) lives outside the Layout: its own sidebar (from 1024 px) or top bar with tabs, no ads, no bottom nav. Sections by permission: Agenda and Reservas (`can_manage_bookings`), Configuración (`can_manage` or admin), Caja and Bar (caja permission), Stock; Reportes shows "Pronto". `?tab=` and `?sec=` keep the place.
 - Agenda (`Agenda.jsx`, one `GET /clubs/:id/agenda` per day): day strip and `OtraFecha` (180 days), KPIs (turns, occupancy, pending, collected by the app), a timeline per court from 1024 px (blocks Fijo / Eventual / Por confirmar / Pagando, past and "Sin luz" shaded, free half hours open "Marcar como reservado") and a list below. Right column: Por confirmar and Avisos de falta. Pure rules in `agendaBlocks.js` (tests in `test/clubPanelAgenda.test.js`): never name a file in that folder like a component in lowercase (`agenda.js` next to `Agenda.jsx` breaks the import on Windows).
 - `ReservaDetalle.jsx` is the side sheet of a booking (player, WhatsApp, payment and balance, cancellation, history, confirm, reject or free) or of a fixed-turn date (skip or release). `NuevaReservaModal.jsx` picks court, start and duration before the manual block.
-- Reservas reuses `ClubBookingManage` (lists and TURNOS FIJOS). Configuración has Reservas (`PATCH /booking-settings`), Precios (`PreciosEditor`: the base price of each court, the bands, the light fee and "Probá un precio", one save button), Encargados and Datos del club (`ClubDatosForm`).
+- Agenda has three views: Día (the day by court, to work the day), Semana and Mes (`ClubPanel/Calendario/Calendario.jsx`, lazy, `GET /clubs/:id/bookings/calendar`): the week by day and hour, or the month with the chosen day's list and "Ver el día". Overlapping turns share the day's width (`layoutDay`) and closed days show hatched; pure rules in `utils/reservasCal.js` (tests in `test/reservasCal.test.js`).
+- Reservas (`ClubPanel/Reservas/Reservas.jsx`) is the list to manage: Próximas · Pendientes · Confirmadas · Rechazadas · Pasadas · Turnos fijos (the `TurnosFijos` editor), a name search without accents, rows grouped by day with time, court, name, App or Manual, the payment line and the state, and Confirmar on pending rows. It reads `bookings/manage` from 30 days back to 90 ahead; rules in `utils/reservasLista.js` (tests in `test/reservasLista.test.js`).
+- A tap in either opens `ReservaDetalle`: how it was booked (`metodoReserva`: by the app, with or without an account, or by hand and by whom), the way to pay, the deposit and what was paid, the balance and the history (`historial`: requested or loaded, payment, confirmation or rejection with reason, balance collected, refunds).
 - Every form in the panel saves with `ClubPanel/SaveBar.jsx`: a floating bar fixed to the bottom with "Cambios sin guardar", Descartar and Guardar, like Editar perfil. It reports the unsaved state through `panelGuard.js`: leaving the section, the tab or the panel asks first (`Modal`), and closing the page warns with `beforeunload`. A new form in the panel uses the same bar.
 - The public profile has no management tab anymore: owner and staff get "Abrir panel" (new tab) in the hero, `?tab=gestion` redirects to the panel, "Tus clubes" opens the panel in a new tab, and manager notifications (`booking_requested`, `booking_cancelled`, `fixed_turn_absence`) open it (`bookingNotifHref`). The hero's "Editar club" and the admin's Clubes open Configuración › Datos del club.
 
@@ -465,6 +474,13 @@ Rules that keep the three from drifting:
 - Vender keeps the last catalog in `localStorage` (`padeleando:catalogo:<club>`) and uses it when the network drops; a queued sale lowers the stock shown on the spot.
 - The panel itself still needs the network to load: there is no service worker for it.
 
+### Días especiales del club
+
+- Configuración › Días especiales (`Club/Cierres/CierresEditor.jsx`): a date or a range (up to 120 days) that closes all day or opens with other hours, with a reason the player sees (Feriado, Vacaciones, Mantenimiento or free text). They save on the spot; deleting one brings back the fixed turns it skipped.
+- `GET /clubs/:id` brings `closures` (the ones not over yet). `utils/clubClosures.js` (tests in `test/clubClosures.test.js`, mirror of the API's `lib/clubClosures.js`): `closureOn`, `gridWithClosures(grid, closures, date)` (replaces that day and the day before in the weekly grid, so `businessDaySlots` gives the special hours) and the texts.
+- The booking grid, Turnos libres hoy and the open status use `gridWithClosures`; a closed day shows crossed out in red in the date strip. The panel's Agenda keeps the normal grid, so bookings already made still show, with a banner for the day. The aside lists the next special days under Horarios.
+- If the new day leaves bookings out, the editor lists them: the club decides whether to cancel them.
+
 ### Reportes
 
 - Panel › Reportes (`ClubPanel/Reportes/Reportes.jsx`, `GET /clubs/:id/reports`): Hoy, 7 días, the current month (compared with the previous month up to the same day), last month, or two dates up to 93 days apart. Sales, courts with their turns, bar and shop with the profit, occupancy, cash differences, sales per day (CSS bars, no Recharts), payment methods, products (6 and "Ver los N") and courts with their % and what was collected.
@@ -491,6 +507,12 @@ Rules that keep the three from drifting:
 - Caja › Cuentas abiertas lists `cash.open_tabs` and links to each account.
 - **Offline**: a tab payment that fails without a server answer joins the cash queue (`type: 'tab'`, same `localStorage` key and `useCashQueue` as the counter). `Bar` holds the queue and the open account and passes them to `Cuenta`. `withQueuedPayments` (`utils/cashQueue.js`) shows the queued payments "en cola", lowers what is left and marks the part paid. The Caja adds them to its totals and its list. Adding items, opening tables and Luz need the network.
 - **Panel badge**: `useBarAvisos` (`ClubPanel/useBarAvisos.js`) reads `GET /clubs/:id/bar/summary` every 30 s with the tab visible, and `Bar` publishes its own counts (`barAvisos`) on every change. The Bar item shows comandas to deliver plus accounts that asked for the bill, with `avisosText` as its label.
+
+### Cargar y programar partidos
+
+- Editing a schedule and loading a result open in place of the match card, never at the top of the list. Only a new match opens on top, and the page scrolls to it.
+- Every score is typed with − and + (`Contador` in `MatchForm.jsx`, same as the live card). Don't add arrows.
+- `buildFixtureText` (Compartir el calendario, tests in `test/calendario.test.js`) lists the scheduled matches, bracket included, and then the results; the club line only shows with a club. `hayCalendario` decides whether the button shows.
 
 ### Interruptores
 

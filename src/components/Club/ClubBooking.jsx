@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api } from '../../utils/api'
 import { parseScheduleToGrid, businessDaySlots, businessToday, addDaysStr, dayGridIndex, DAYS } from './scheduleGrid'
+import { closureOn, closureNotice, gridWithClosures } from '../../utils/clubClosures'
 import { pendingGroupIdsFor } from './bookingAvailability'
 import BookingGridDesktop from './BookingGridDesktop'
 import BookingFlowMobile from './BookingFlowMobile'
@@ -123,8 +124,11 @@ export default function ClubBooking({ club, canManage = false }) {
     )
   }
 
-  const dayGrid = grid[dayGridIndex(selectedDate)]
-  const slots = businessDaySlots(grid, selectedDate, club.slot_minutes)
+  const dateGrid = gridWithClosures(grid, club.closures, selectedDate)
+  const dayGrid = dateGrid[dayGridIndex(selectedDate)]
+  const slots = businessDaySlots(dateGrid, selectedDate, club.slot_minutes)
+  const cierre = closureOn(club.closures, selectedDate)
+  const cerradoEl = (dt) => closureOn(club.closures, dt)?.kind === 'closed'
 
   function selectDate(dt) { setSelectedDate(dt); setSelection(null) }
 
@@ -174,20 +178,21 @@ export default function ClubBooking({ club, canManage = false }) {
         <div role="tablist" aria-label="Día" className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1 min-w-0">
           {dates.slice(0, STRIP_DAYS).map((dt, i) => {
             const on = selectedDate === dt
+            const cerrado = cerradoEl(dt)
             return (
               <button key={dt} type="button" role="tab" aria-selected={on} onClick={() => selectDate(dt)}
                 className={`shrink-0 w-14 sm:w-16 py-2 rounded-[11px] text-center cursor-pointer border transition-colors ${
                   on ? 'bg-brand text-base border-brand' : 'bg-transparent text-content border-border-strong hover:text-white'
                 }`}>
                 <span className="block text-[12px]">{i === 0 ? 'Hoy' : DAYS[dayGridIndex(dt)].abbr}</span>
-                <span className="block font-condensed font-black text-[17px] mt-0.5">{Number(dt.slice(8))}</span>
+                <span className={`block font-condensed font-black text-[17px] mt-0.5 ${cerrado && !on ? 'text-danger line-through' : ''}`}>{Number(dt.slice(8))}</span>
               </button>
             )
           })}
         </div>
         {dates.length > STRIP_DAYS && (
           <div className="pb-1">
-            <OtraFecha dates={dates} selected={selectedDate} onSelect={selectDate} isOpenDay={(dt) => grid[dayGridIndex(dt)].open} />
+            <OtraFecha dates={dates} selected={selectedDate} onSelect={selectDate} isOpenDay={(dt) => grid[dayGridIndex(dt)].open && !cerradoEl(dt)} />
           </div>
         )}
         </div>
@@ -202,7 +207,13 @@ export default function ClubBooking({ club, canManage = false }) {
       {loading && <div className="h-[280px] rounded-xl bg-surface animate-pulse" aria-hidden="true" />}
       {error && <p className="m-0 text-sm text-danger">{error}</p>}
 
-      {!loading && !error && !dayGrid.open && slots.length === 0 && (
+      {!loading && !error && cierre && (
+        <p className={`m-0 mb-3 rounded-lg border px-3.5 py-2.5 text-[14px] font-semibold ${cierre.kind === 'closed' ? 'border-danger/40 bg-danger/10 text-danger' : 'border-premium/40 bg-premium/10 text-premium'}`}>
+          {closureNotice(cierre)}
+        </p>
+      )}
+
+      {!loading && !error && !dayGrid.open && slots.length === 0 && !cierre && (
         <p className="m-0 text-sm text-secondary">El club está cerrado este día.</p>
       )}
 

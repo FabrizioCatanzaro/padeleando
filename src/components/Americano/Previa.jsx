@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { expandPair, emptyForm, localDateStr, getPairLabel, visibleSetsCount, scoreFromSets, pairKeyOf, AMERICANO_MIN_PAIRS, courtIdDe } from "../../utils/helpers";
+import { expandPair, emptyForm, localDateStr, getPairLabel, visibleSetsCount, scoreFromSets, pairKeyOf, AMERICANO_MIN_PAIRS, courtIdDe, hayCalendario } from "../../utils/helpers";
 import LiveMatchCard from "../Live/LiveMatchCard";
 import { liveEntries } from "../../utils/live";
 import MatchCard from "../Matches/MatchCard";
@@ -15,6 +15,9 @@ import AvisoDirectas from "./AvisoDirectas";
 const EMPTY_TIMER = { startedAt: null, stoppedAt: null };
 const getLiveKey  = (id) => `live_${id}`;
 const genId       = () => Math.random().toString(36).slice(2, 7);
+
+// Lleva la vista hasta lo que se acaba de abrir.
+const irA = (id) => setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
 
 function setsEqual(a, b) {
   if (a.size !== b.size) return false;
@@ -95,7 +98,9 @@ export default function Previa({
   }
 
   function addNewMatch(prefilledPairs = {}) {
-    setLiveMatches(prev => [...prev, { id: genId(), form: { ...emptyForm(), ...prefilledPairs }, timer: EMPTY_TIMER }]);
+    const id = genId();
+    setLiveMatches(prev => [...prev, { id, form: { ...emptyForm(), ...prefilledPairs }, timer: EMPTY_TIMER }]);
+    irA(`borrador-${id}`);
   }
 
   function handleCancelMatch(liveId) {
@@ -199,9 +204,8 @@ export default function Previa({
     if (!editId || !editForm) return;
 
     let s1, s2;
-    if (editForm.sets_format && editForm.sets?.[0]) {
-      s1 = parseInt(editForm.sets[0].s1);
-      s2 = parseInt(editForm.sets[0].s2);
+    if (editForm.sets_format) {
+      [s1, s2] = scoreFromSets(editForm.sets_format, editForm.sets ?? []);
     } else {
       s1 = parseInt(editForm.score1);
       s2 = parseInt(editForm.score2);
@@ -280,9 +284,8 @@ export default function Previa({
 
   const MAX_PREVIA_MATCHES = 2;
 
-  // Los ids del fixture abiertos ahora mismo en un formulario: mientras se están
-  // cargando no siguen figurando como "por jugar".
-  const idsAbiertos = new Set([...liveMatches.map(m => m.form?.scheduledId), ...vivos.map(e => e.scheduledId)].filter(Boolean));
+  // Lo que está en juego sale de Próximos; lo que se está cargando se abre en su lugar.
+  const idsAbiertos = new Set(vivos.map(e => e.scheduledId).filter(Boolean));
   const programados = (tournament.scheduled_matches ?? []).filter(sm => !idsAbiertos.has(sm.id));
   // Los generados con el dado traen ronda: se agrupan por ronda (las de la
   // misma ronda se pueden jugar en paralelo). Los programados a mano van al final.
@@ -341,6 +344,39 @@ export default function Previa({
   const pairCount   = tournament.pairs.length;
   const isDraft     = pairCount < AMERICANO_MIN_PAIRS;
   const missingPairs = AMERICANO_MIN_PAIRS - pairCount;
+  const idsProgramados = new Set(programados.map(sm => sm.id));
+
+  const renderBorrador = (liveMatch) => (
+    <div key={liveMatch.id} id={`borrador-${liveMatch.id}`} className="scroll-mt-24">
+      <MatchForm
+        form={liveMatch.form}
+        setForm={updater => handleFormChange(liveMatch.id, updater)}
+        tournament={tournament}
+        pairMatchCounts={cuposUsados}
+        pairMatchLimit={MAX_PREVIA_MATCHES}
+        onSave={() => handleSaveMatch(liveMatch.id)}
+        onCancel={() => handleCancelMatch(liveMatch.id)}
+        onEmpezar={() => empezarAhora(liveMatch.id)}
+        onProgramar={() => programarDesdeForm(liveMatch.id)}
+        isEditing={false}
+        timerState={EMPTY_TIMER}
+        onTimerChange={t => { if (t?.startedAt) empezarAhora(liveMatch.id); }}
+      />
+    </div>
+  );
+  const renderProgramar = (sm) => (
+    <ScheduleForm
+      key={sm?.id ?? 'nuevo'}
+      tournament={tournament}
+      scheduled={sm}
+      onSave={async (data) => {
+        if (sm) await onEditScheduled(sm.id, data);
+        else await onAddScheduled(data);
+        setScheduling(null);
+      }}
+      onCancel={() => setScheduling(null)}
+    />
+  );
 
   return (
     <div>
@@ -376,7 +412,7 @@ export default function Previa({
       <div className="flex flex-col gap-3 mb-4 sm:flex-row sm:items-center sm:justify-between">
         <h2 className="m-0 font-condensed font-semibold text-[15px] text-white">Fase previa</h2>
         <div className="flex gap-2 flex-wrap">
-          {sorted.length > 0 && (
+          {hayCalendario(tournament) && (
             <button
               onClick={() => setShareFixture(true)}
               className="inline-flex items-center gap-2 bg-transparent text-content border border-border-strong px-3 py-2.5 font-sans text-[13px] cursor-pointer rounded-sm hover:text-white transition-colors"
@@ -449,19 +485,6 @@ export default function Previa({
         </div>
       )}
 
-      {/* Edit form */}
-      {editId && editForm && (
-        <MatchForm
-          form={editForm} setForm={setEditForm}
-          tournament={tournament}
-          onSave={handleSaveEdit}
-          onCancel={() => { setEditId(null); setEditForm(null); }}
-          isEditing={true}
-          timerState={EMPTY_TIMER}
-          onTimerChange={() => {}}
-        />
-      )}
-
       {vivos.length > 0 && (
         <section className="mb-5" aria-label="Partidos en juego">
           <div className="flex items-center gap-2.5 mb-2.5">
@@ -480,38 +503,9 @@ export default function Previa({
       )}
 
       {/* Borradores de carga */}
-      {liveMatches.map(liveMatch => (
-        <div key={liveMatch.id} id={`borrador-${liveMatch.id}`} className="scroll-mt-24">
-        <MatchForm
-          form={liveMatch.form}
-          setForm={updater => handleFormChange(liveMatch.id, updater)}
-          tournament={tournament}
-          pairMatchCounts={cuposUsados}
-          pairMatchLimit={MAX_PREVIA_MATCHES}
-          onSave={() => handleSaveMatch(liveMatch.id)}
-          onCancel={() => handleCancelMatch(liveMatch.id)}
-          onEmpezar={() => empezarAhora(liveMatch.id)}
-          onProgramar={() => programarDesdeForm(liveMatch.id)}
-          isEditing={false}
-          timerState={EMPTY_TIMER}
-          onTimerChange={t => { if (t?.startedAt) empezarAhora(liveMatch.id); }}
-        />
-        </div>
-      ))}
+      {liveMatches.filter(lm => !idsProgramados.has(lm.form?.scheduledId)).map(renderBorrador)}
 
-      {/* Programar: equipos, cancha y hora, sin resultado. */}
-      {scheduling && (
-        <ScheduleForm
-          tournament={tournament}
-          scheduled={scheduling.nuevo ? null : scheduling}
-          onSave={async (data) => {
-            if (scheduling.nuevo) await onAddScheduled(data);
-            else await onEditScheduled(scheduling.id, data);
-            setScheduling(null);
-          }}
-          onCancel={() => setScheduling(null)}
-        />
-      )}
+      {scheduling?.nuevo && renderProgramar(null)}
 
       {/* PRÓXIMOS — el fixture de la previa. Para el que viene a jugar es la
           respuesta a "¿contra quién y en qué cancha?". */}
@@ -532,8 +526,11 @@ export default function Previa({
                 </div>
               )}
               <div className="flex flex-col gap-2.5">
-                {partidos.map(sm => (
-                  <ScheduledCard
+                {partidos.map(sm => {
+                  const borrador = liveMatches.find(lm => lm.form?.scheduledId === sm.id);
+                  if (borrador) return renderBorrador(borrador);
+                  if (scheduling?.id === sm.id) return renderProgramar(sm);
+                  return <ScheduledCard
                     key={sm.id}
                     match={sm}
                     tournament={tournament}
@@ -543,8 +540,8 @@ export default function Previa({
                     onCargar={() => abrirProgramado(sm, false)}
                     onEdit={() => setScheduling(sm)}
                     onDelete={() => setConfirmUnschedule(sm.id)}
-                  />
-                ))}
+                  />;
+                })}
               </div>
             </div>
           ))}
@@ -571,10 +568,21 @@ export default function Previa({
         )
       ) : (
         <div className="flex flex-col gap-2.5">
-          {sorted.map((m) => (
+          {sorted.map((m) => (editId === m.id && editForm ? (
+            <MatchForm
+              key={m.id}
+              form={editForm} setForm={setEditForm}
+              tournament={tournament}
+              onSave={handleSaveEdit}
+              onCancel={() => { setEditId(null); setEditForm(null); }}
+              isEditing={true}
+              timerState={EMPTY_TIMER}
+              onTimerChange={() => {}}
+            />
+          ) : (
             <MatchCard key={m.id} match={m} tournament={tournament} isOwner={isOwner}
               onEdit={() => handleEdit(m)} onDelete={() => handleDelete(m.id)} />
-          ))}
+          )))}
         </div>
       )}
 

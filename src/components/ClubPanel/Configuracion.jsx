@@ -10,9 +10,10 @@ import PreciosEditor from '../Club/Precios/PreciosEditor'
 import EncargadosEditor from '../Club/Encargados/EncargadosEditor'
 import ClubDatosForm from '../Club/ClubEdit/ClubDatosForm'
 import CajaBarConfig from './Shop/CajaBarConfig'
+import CierresEditor from '../Club/Cierres/CierresEditor'
 
 const SECS = [
-  { id: 'reservas', label: 'Reservas' }, { id: 'precios', label: 'Precios' }, { id: 'caja', label: 'Caja y bar' },
+  { id: 'reservas', label: 'Reservas' }, { id: 'especiales', label: 'Días especiales' }, { id: 'precios', label: 'Precios' }, { id: 'caja', label: 'Caja y bar' },
   { id: 'encargados', label: 'Encargados' }, { id: 'datos', label: 'Datos del club' },
 ]
 
@@ -46,6 +47,7 @@ export default function Configuracion({ club, me, onChange }) {
             : <p className="m-0 text-sm text-secondary">Primero cargá las canchas en Datos del club.</p>}
         </Card>
       )}
+      {sec === 'especiales' && <CierresEditor club={club} onChange={onChange} />}
       {sec === 'caja' && <CajaBarConfig club={club} />}
       {sec === 'encargados' && <Card><EncargadosEditor club={club} me={me} /></Card>}
       {sec === 'datos' && <ClubDatosForm club={club} isAdmin={me?.role === 'admin'} onChange={onChange} />}

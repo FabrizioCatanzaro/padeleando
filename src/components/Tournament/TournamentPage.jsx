@@ -357,7 +357,7 @@ export default function TournamentPage({
 
       <div className="p-6">
         {puedeGestionar && !arranco && !terminado && (
-          <AntesDeArrancar pasos={[
+          <AntesDeArrancar enGestion={activeTab === 'management'} pasos={[
             { id: 'creado', titulo: 'Torneo creado', detalle: [esAmericano ? 'Americano' : esCopa ? 'Copa' : 'Liga', tournament.club_name].filter(Boolean).join(' · '), hecho: true },
             {
               id: 'insc', titulo: signup.open ? 'Inscripción abierta' : 'Inscripción',
@@ -449,7 +449,7 @@ export default function TournamentPage({
               <>
                 <SpectatorLive tournament={tournament} isAmericano={esAmericano} scope="previa" />
                 {esTemporada(tournament)
-                  ? <ReadonlyFechas tournament={tournament} />
+                  ? <ReadonlyFechas tournament={tournament} groupName={groupName} />
                   : <ReadonlyMatches tournament={tournament} groupName={groupName} />}
               </>
             )

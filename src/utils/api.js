@@ -205,6 +205,11 @@ export const api = {
       uploadPhoto: (clubId, id, file) => reqMultipart('POST', `/clubs/${clubId}/products/${id}/photo`, imageForm(file)),
       deletePhoto: (clubId, id)       => req('DELETE', `/clubs/${clubId}/products/${id}/photo`),
     },
+    closures: {
+      list:   (clubId)       => req('GET',    `/clubs/${clubId}/closures`),
+      create: (clubId, body) => req('POST',   `/clubs/${clubId}/closures`, body),
+      remove: (clubId, cid)  => req('DELETE', `/clubs/${clubId}/closures/${cid}`),
+    },
     reports: (clubId, { from, to, detail } = {}) => req('GET', `/clubs/${clubId}/reports?${qs({ from, to, detail })}`),
     customers: {
       list:   (clubId)            => req('GET',  `/clubs/${clubId}/customers`),
@@ -244,7 +249,8 @@ export const api = {
       create:       (clubId, body)     => req('POST', `/clubs/${clubId}/bookings`, body),
       createManual: (clubId, body)     => req('POST', `/clubs/${clubId}/bookings/manual`, body),
       markBalancePaid: (clubId, groupId) => req('PATCH', `/clubs/${clubId}/bookings/${groupId}`, { balance_paid: true }),
-      manage:       (clubId)           => req('GET',   `/clubs/${clubId}/bookings/manage`),
+      manage:       (clubId, range = {}) => req('GET',   `/clubs/${clubId}/bookings/manage${range.from ? `?from=${range.from}&to=${range.to}` : ''}`),
+      calendar:     (clubId, from, to) => req('GET',   `/clubs/${clubId}/bookings/calendar?from=${from}&to=${to}`),
       occupancy:    (clubId)           => req('GET',   `/clubs/${clubId}/bookings/occupancy`),
       decide:       (clubId, groupId, body) => req('PATCH', `/clubs/${clubId}/bookings/${groupId}`, body),
     },

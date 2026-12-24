@@ -46,8 +46,13 @@ export function elapsed(iso, now = Date.now()) {
 
 /** Mesas del club: abiertas con su cuenta y libres. */
 export function tableGrid(n, tabs) {
-  const open = new Map(tabs.filter((t) => t.kind === 'table').map((t) => [t.table_number, t]))
-  return Array.from({ length: n }, (_, i) => ({ number: i + 1, tab: open.get(i + 1) ?? null }))
+  const tables = tabs.filter((t) => t.kind === 'table')
+  const open = new Map(tables.map((t) => [t.table_number, t]))
+  const extras = tables.filter((t) => t.table_number > n).sort((a, b) => a.table_number - b.table_number)
+  return [
+    ...Array.from({ length: n }, (_, i) => ({ number: i + 1, tab: open.get(i + 1) ?? null })),
+    ...extras.map((t) => ({ number: t.table_number, tab: t, extra: true })),
+  ]
 }
 
 /** La caja donde entra el cobro: la elegida si sigue abierta, si no la principal abierta, si no la primera abierta. */

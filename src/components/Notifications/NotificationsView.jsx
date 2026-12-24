@@ -1,9 +1,9 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Check, AlarmClock } from 'lucide-react';
+import { Check, AlarmClock, CalendarClock } from 'lucide-react';
 import { api } from '../../utils/api';
 import { renderRichText } from '../../utils/richText';
-import { notifSummary, registrationText, registrationHref, isRegistrationNotif, torneoConCategoria, isFriendlyNotif, friendlyText, friendlyHref, isClaimNotif, claimText, claimHref, bookingNotifHref, clubPlanText, clubPlanHref } from '../../utils/notifText';
+import { notifSummary, registrationText, registrationHref, isRegistrationNotif, torneoConCategoria, isFriendlyNotif, friendlyText, friendlyHref, isClaimNotif, claimText, claimHref, isMatchNotif, matchText, matchHref, bookingNotifHref, clubPlanText, clubPlanHref } from '../../utils/notifText';
 import { useAuth } from '../../context/useAuth';
 import PlayerAvatar from '../shared/PlayerAvatar';
 import Loader from '../Loader/Loader';
@@ -214,6 +214,10 @@ function NotifRow({ n, navigate, onFollow, onInvitation, onJoinRequest, onCollab
         {n.type === 'friendly_reminder' ? (
           <div className="w-[38px] h-[38px] rounded-full bg-brand/15 border border-brand/30 flex items-center justify-center text-brand">
             <AlarmClock size={17} />
+          </div>
+        ) : isMatchNotif(n) ? (
+          <div className="w-[38px] h-[38px] rounded-full bg-brand/15 border border-brand/30 flex items-center justify-center text-brand">
+            <CalendarClock size={17} />
           </div>
         ) : isSystem ? (
           <div className="w-[38px] h-[38px] rounded-full bg-brand/15 border border-brand/30 flex items-center justify-center text-brand text-[16px]">
@@ -510,11 +514,11 @@ function NotifText({ n, navigate }) {
       </div>
     );
   }
-  if (isClaimNotif(n)) {
-    const href = claimHref(n);
+  if (isClaimNotif(n) || isMatchNotif(n)) {
+    const href = isMatchNotif(n) ? matchHref(n) : claimHref(n);
     return (
       <div className="text-[13px] text-secondary">
-        {claimText(n)}{' '}
+        {isMatchNotif(n) ? matchText(n) : claimText(n)}{' '}
         {href && (
           <button
             onClick={() => navigate(href)}

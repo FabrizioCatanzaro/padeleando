@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { MoonStar, Plus, Repeat } from 'lucide-react'
 import { api } from '../../utils/api'
 import { useToast } from '../../context/useToast'
@@ -7,6 +7,7 @@ import { courtFloorColor, courtWallColor, courtSummary } from '../../utils/clubP
 import { isDark } from '../../utils/bookingPrice'
 import Btn from '../shared/Btn'
 import { parseScheduleToGrid, businessDaySlots, businessToday, addDaysStr, dayGridIndex, DAYS } from '../Club/scheduleGrid'
+import { closureOn, closureNotice } from '../../utils/clubClosures'
 import OtraFecha from '../Club/OtraFecha'
 import BookingManualBlockModal from '../Club/BookingManualBlockModal'
 import TurnoFijoModal from '../Club/TurnosFijos/TurnoFijoModal'
@@ -14,6 +15,9 @@ import { fechaCorta } from '../Club/TurnosFijos/fijos'
 import { agendaBlocks, agendaKpis, busyCells } from './agendaBlocks'
 import ReservaDetalle from './ReservaDetalle'
 import NuevaReservaModal from './NuevaReservaModal'
+
+const Calendario = lazy(() => import('./Calendario/Calendario'))
+const VISTAS = [['dia', 'Día'], ['semana', 'Semana'], ['mes', 'Mes']]
 
 const PANEL_HORIZON = 180
 const KIND = {
@@ -48,6 +52,7 @@ export default function Agenda({ club }) {
   const [nueva, setNueva] = useState(false)
   const [fijo, setFijo] = useState(false)
   const [now] = useState(nowKey)
+  const [vista, setVista] = useState('dia')
 
   const fetchKey = `${date}|${reload}`
   useEffect(() => {
@@ -67,6 +72,7 @@ export default function Agenda({ club }) {
   const blocks = useMemo(() => (data ? agendaBlocks(data, slots) : []), [data, slots])
   const kpis = agendaKpis(blocks, courts.length, slots.length, data?.pending?.length ?? 0)
   const today = dates[0]
+  const cierre = closureOn(club.closures, date)
 
   function openFree(court, i) {
     const busy = busyCells(blocks, court.id)
@@ -93,9 +99,17 @@ export default function Agenda({ club }) {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex items-end justify-between gap-3 flex-wrap">
-        <div>
-          <h1 className="m-0 font-condensed font-bold text-[24px] text-white">Agenda</h1>
-          <p className="m-0 mt-1 text-[14px] text-secondary">{date === today ? 'Hoy · ' : ''}{largo(date)}</p>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div>
+            <h1 className="m-0 font-condensed font-bold text-[24px] text-white">Agenda</h1>
+            {vista === 'dia' && <p className="m-0 mt-1 text-[14px] text-secondary">{date === today ? 'Hoy · ' : ''}{largo(date)}</p>}
+          </div>
+          <div role="group" aria-label="Vista" className="inline-flex rounded-full border border-border-strong p-0.5">
+            {VISTAS.map(([id, label]) => (
+              <button key={id} type="button" aria-pressed={vista === id} onClick={() => setVista(id)}
+                className={`min-h-9 px-3.5 rounded-full border-0 text-[14px] font-semibold cursor-pointer ${vista === id ? 'bg-white text-base' : 'bg-transparent text-content hover:text-white'}`}>{label}</button>
+            ))}
+          </div>
         </div>
         <div className="flex gap-2">
           <Btn size="md" icon={Repeat} onClick={() => setFijo(true)}>Turno fijo</Btn>
@@ -103,6 +117,11 @@ export default function Agenda({ club }) {
         </div>
       </div>
 
+      {vista !== 'dia' ? (
+        <Suspense fallback={<div className="h-[420px] rounded-2xl bg-surface animate-pulse" aria-hidden="true" />}>
+          <Calendario club={club} vista={vista} onDay={(d) => { setDate(dates.includes(d) ? d : dates[0]); setVista('dia') }} />
+        </Suspense>
+      ) : (<>
       <div className="flex gap-1.5 items-stretch min-w-0">
         <div role="tablist" aria-label="Día" className="flex gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden min-w-0">
           {dates.slice(0, 7).map((dt, i) => {
@@ -111,13 +130,19 @@ export default function Agenda({ club }) {
               <button key={dt} type="button" role="tab" aria-selected={on} onClick={() => setDate(dt)}
                 className={`shrink-0 w-14 py-2 rounded-[11px] text-center cursor-pointer border transition-colors ${on ? 'bg-brand text-base border-brand' : 'bg-transparent text-content border-border-strong hover:text-white'}`}>
                 <span className="block text-[12px]">{i === 0 ? 'Hoy' : DAYS[dayGridIndex(dt)].abbr}</span>
-                <span className="block font-condensed font-black text-[17px] mt-0.5">{Number(dt.slice(8))}</span>
+                <span className={`block font-condensed font-black text-[17px] mt-0.5 ${!on && closureOn(club.closures, dt)?.kind === 'closed' ? 'text-danger line-through' : ''}`}>{Number(dt.slice(8))}</span>
               </button>
             )
           })}
         </div>
         <div className="pb-1"><OtraFecha dates={dates} selected={date} onSelect={setDate} isOpenDay={(dt) => !grid || grid[dayGridIndex(dt)].open} /></div>
       </div>
+
+      {cierre && (
+        <p className={`m-0 rounded-lg border px-3.5 py-2.5 text-[14px] font-semibold ${cierre.kind === 'closed' ? 'border-danger/40 bg-danger/10 text-danger' : 'border-premium/40 bg-premium/10 text-premium'}`}>
+          Día especial: {closureNotice(cierre)}. Los jugadores no pueden reservar fuera de ese horario.
+        </p>
+      )}
 
       <dl className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 m-0">
         {[
@@ -183,6 +208,8 @@ export default function Agenda({ club }) {
           </aside>
         )}
       </div>
+
+      </>)}
 
       {detalle && (
         <ReservaDetalle club={club} block={detalle.pendingId ? blocks.find((b) => b.id === detalle.pendingId) ?? null : detalle}

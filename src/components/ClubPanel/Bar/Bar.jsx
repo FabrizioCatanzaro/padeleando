@@ -93,13 +93,11 @@ export default function Bar({ club }) {
 
       <section aria-labelledby="bar-mesas">
         <h2 id="bar-mesas" className="m-0 mb-3 text-[12px] font-bold tracking-wider uppercase text-secondary">Mesas</h2>
-        {!bar.tables ? (
-          <p className="m-0 text-[14px] text-secondary">Este club no tiene mesas. Cargalas en Configuración › Caja y bar.</p>
-        ) : (
+        {!bar.tables && <p className="m-0 mb-3 text-[14px] text-secondary">Este club no tiene mesas fijas. Cargalas en Configuración › Caja y bar, o abrí una mesa extra.</p>}
           <ul className="list-none m-0 p-0 grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6 gap-2.5">
             {mesas.map((m) => (
               <li key={m.number}>
-                {m.tab ? <TabCard tab={m.tab} number={m.number} onOpen={() => ir(m.tab.id)} /> : (
+                {m.tab ? <TabCard tab={m.tab} number={m.number} extra={m.extra} onOpen={() => ir(m.tab.id)} /> : (
                   <button type="button" disabled={locked} onClick={() => setAbrir(m.number)}
                     className="w-full h-full min-h-[128px] rounded-xl border border-dashed border-border-strong bg-transparent p-3.5 text-left flex flex-col gap-1 cursor-pointer hover:border-soft disabled:cursor-not-allowed disabled:opacity-60">
                     <span className="font-condensed font-bold text-[26px] text-secondary leading-none">{m.number}</span>
@@ -109,8 +107,15 @@ export default function Bar({ club }) {
                 )}
               </li>
             ))}
+            <li>
+              <button type="button" disabled={locked} onClick={() => setAbrir('extra')}
+                className="w-full h-full min-h-[128px] rounded-xl border border-dashed border-brand/40 bg-transparent p-3.5 text-left flex flex-col gap-1 cursor-pointer hover:border-brand disabled:cursor-not-allowed disabled:opacity-60">
+                <Plus size={22} className="text-brand" aria-hidden="true" />
+                <span className="text-[14px] font-bold text-white">Mesa extra</span>
+                <span className="text-[13px] text-secondary">Para cuando se ocupan todas</span>
+              </button>
+            </li>
           </ul>
-        )}
       </section>
 
       {bar.kitchen_orders && (
@@ -144,12 +149,12 @@ export default function Bar({ club }) {
   )
 }
 
-function TabCard({ tab, number, onOpen }) {
+function TabCard({ tab, number, extra, onOpen }) {
   return (
     <button type="button" onClick={onOpen}
       className={`w-full h-full min-h-[128px] rounded-xl border bg-surface p-3.5 text-left flex flex-col gap-1 cursor-pointer hover:border-soft ${tab.asked_bill ? 'border-premium/60' : 'border-border-mid'}`}>
       <span className="flex items-start justify-between gap-2">
-        <span className="font-condensed font-bold text-[26px] text-white leading-none">{number ?? tab.label}</span>
+        <span className="font-condensed font-bold text-[26px] text-white leading-none">{number ?? tab.label}{extra && <span className="ml-1.5 align-middle text-[11px] font-sans font-bold tracking-wider uppercase text-secondary">Extra</span>}</span>
         <span className={`text-[11px] font-bold tracking-wider uppercase ${tab.asked_bill ? 'text-premium' : 'text-green'}`}>{tab.asked_bill ? 'Pidió la cuenta' : 'Ocupada'}</span>
       </span>
       <span className="text-[14px] text-content truncate">{number ? tab.name ?? 'Sin nombre' : `${tab.items} consumos`}</span>
@@ -212,13 +217,14 @@ function AbrirMesa({ club, number, onClose, onDone }) {
   const [name, setName] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
+  const extra = number === 'extra'
   async function submit(e) {
     e.preventDefault()
     setSaving(true); setError(null)
-    try { onDone(await api.clubs.bar.open(club.id, { table_number: number, name })) } catch (e2) { setError(e2.message); setSaving(false) }
+    try { onDone(await api.clubs.bar.open(club.id, extra ? { extra: true, name } : { table_number: number, name })) } catch (e2) { setError(e2.message); setSaving(false) }
   }
   return (
-    <ModalShell title={`Abrir la mesa ${number}`} sub="El nombre ayuda a encontrarla después." onClose={onClose} onSubmit={submit}>
+    <ModalShell title={extra ? 'Abrir una mesa extra' : `Abrir la mesa ${number}`} sub={extra ? 'Toma el próximo número libre después de las mesas del club.' : 'El nombre ayuda a encontrarla después.'} onClose={onClose} onSubmit={submit}>
       <label className="block">
         <span className="block text-[13px] text-soft mb-1.5">Nombre (opcional)</span>
         <input className={INPUT} maxLength={40} autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Ej: Carla" />

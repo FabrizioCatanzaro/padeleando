@@ -7,7 +7,7 @@ import { useAuth } from '../../context/useAuth'
 import { shopPerms } from '../../utils/clubShop'
 import { planLocked } from '../../utils/clubPlan'
 import { formatMoney } from '../../utils/money'
-import { historial, fmtDateTime } from '../../utils/bookings'
+import { historial, fmtDateTime, metodoReserva, formaDePago } from '../../utils/bookings'
 import { whatsappLink } from '../Club/clubForm'
 import PlayerAvatar from '../shared/PlayerAvatar'
 import Btn from '../shared/Btn'
@@ -17,6 +17,7 @@ const ESTADO = {
   pending: { label: 'POR CONFIRMAR', cls: 'text-premium border-premium' },
   confirmed: { label: 'CONFIRMADA', cls: 'text-green border-green' },
   awaiting_payment: { label: 'PAGANDO', cls: 'text-brand border-brand' },
+  rejected: { label: 'RECHAZADA', cls: 'text-danger border-danger' },
 }
 
 function Dato({ k, children }) {
@@ -119,7 +120,7 @@ function Reserva({ club, g, onChanged }) {
   const paid = g.amount_paid ?? 0
   const saldo = g.pay_mode === 'club' || !g.pay_mode ? g.totalPrice : g.balance_amount ?? 0
   const wa = g.guest_contact ? whatsappLink(g.guest_contact) : null
-  const pagoLinea = g.pay_mode === 'deposit' && paid ? `Seña por Mercado Pago` : paid ? 'Pagado por Mercado Pago' : 'Paga en el club'
+  const metodo = metodoReserva(g)
 
   async function run(key, fn, ok) {
     setBusy(key)
@@ -149,11 +150,16 @@ function Reserva({ club, g, onChanged }) {
         <Dato k="Cuándo">{fechaCorta(g.date)} · {g.startTime} a {g.endTime}</Dato>
         <Dato k="Cancha">{g.court_name ?? 'Sin cancha'}</Dato>
         {g.totalPrice != null && <Dato k="Precio">{formatMoney(g.totalPrice)}</Dato>}
+        <Dato k="Reserva"><span className={metodo.app ? 'text-cyan' : 'text-white'}>{metodo.texto}</span></Dato>
       </dl>
 
       <section aria-labelledby="rd-pago" className="rounded-xl border border-border-mid p-3.5 flex flex-col gap-2">
         <h3 id="rd-pago" className="m-0 text-[11px] font-mono tracking-widest text-muted">PAGO</h3>
-        <div className="flex justify-between text-[14px]"><span className="text-content">{pagoLinea}</span>{paid > 0 && <span className="text-white font-semibold">{formatMoney(paid)}</span>}</div>
+        <div className="flex justify-between gap-3 text-[14px]"><span className="text-secondary">Forma de pago</span><span className="text-white text-right">{formaDePago(g)}</span></div>
+        {g.pay_mode === 'deposit' && g.deposit_amount != null && (
+          <div className="flex justify-between gap-3 text-[14px]"><span className="text-secondary">Seña</span><span className={`text-right font-semibold ${paid > 0 ? 'text-green' : 'text-premium'}`}>{formatMoney(g.deposit_amount)} · {paid > 0 ? 'pagada' : 'sin pagar'}</span></div>
+        )}
+        {paid > 0 && <div className="flex justify-between gap-3 text-[14px]"><span className="text-secondary">Pagado por Mercado Pago</span><span className="text-white font-semibold">{formatMoney(paid)}</span></div>}
         {g.status === 'confirmed' && saldo > 0 && (
           g.balance_paid_at
             ? <p className="m-0 text-[13px] text-green">Saldo de {formatMoney(saldo)} cobrado{g.balance_paid_by_name ? ` por ${g.balance_paid_by_name}` : ''} el {fmtDateTime(g.balance_paid_at)}</p>
@@ -182,9 +188,11 @@ function Reserva({ club, g, onChanged }) {
 
       <section aria-labelledby="rd-hist">
         <h3 id="rd-hist" className="m-0 mb-1.5 text-[11px] font-mono tracking-widest text-muted">HISTORIAL</h3>
-        <ul className="m-0 p-0 list-none flex flex-col gap-1 text-[13px] text-secondary">
-          {historial(g).map((l) => <li key={l}>{l}</li>)}
-        </ul>
+        <ol className="m-0 p-0 list-none flex flex-col">
+          {historial(g).map((l) => (
+            <li key={l} className="relative pl-5 pb-2 last:pb-0 text-[13px] text-content before:absolute before:left-1 before:top-1.5 before:w-2 before:h-2 before:rounded-full before:bg-border-strong after:absolute after:left-[7px] after:top-4 after:bottom-0 after:w-px after:bg-border-mid last:after:hidden">{l}</li>
+          ))}
+        </ol>
       </section>
 
       {g.status === 'awaiting_payment' && <p className="m-0 text-[13px] text-secondary">Está pagando con Mercado Pago. Si no paga en 10 minutos, el turno se libera.</p>}

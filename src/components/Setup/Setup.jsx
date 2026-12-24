@@ -12,6 +12,7 @@ import { useToast } from "../../context/useToast";
 import { ChevronLeft, ChevronRight, Check, ListOrdered, Shuffle, Trophy } from "lucide-react";
 import LigaOpciones from "../shared/LigaOpciones";
 import CopaOpciones from "../Copa/CopaOpciones";
+import PlataTip from "../Copa/PlataTip";
 import { LIGA_SECCIONES } from "../../utils/fechas";
 import { COPA_MAX_PAIRS, defaultCopaConfig, copaConfigBody, copaConfigError, copaMinPairs, premiosDePuestos, totalClasificados, copaSecciones } from "../../utils/copa";
 import Btn from "../shared/Btn";
@@ -477,7 +478,7 @@ export default function Setup() {
                 <ResumenBloque titulo="CONFIGURACIÓN" onEditar={alcanzado('config') ? () => ir('config') : null}>
                   {copa.mode === 'zonas' && <span>{copa.zonas} grupos · {copa.ruedas === 2 ? 'dos ruedas' : 'una rueda'}</span>}
                   {copa.mode === 'zonas' && <span>{totalClasificados(copa)} parejas a playoffs</span>}
-                  {copa.mode === 'zonas' && copa.plata && <span>Con copa de plata</span>}
+                  {copa.mode === 'zonas' && copa.plata && <span className="inline-flex items-center">Con copa de plata<PlataTip /></span>}
                   <span>Tercer puesto {copa.tercer_puesto ? 'se juega' : 'compartido'}</span>
                   {copa.premio1.trim() && <span className="truncate">Campeón: {copa.premio1.trim()}</span>}
                 </ResumenBloque>

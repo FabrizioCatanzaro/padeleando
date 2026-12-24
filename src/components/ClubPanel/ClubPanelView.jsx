@@ -7,6 +7,7 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import Loader from '../Loader/Loader'
 import LazyNotFound from '../NotFound/LazyNotFound'
 import Modal from '../shared/Modal'
+import Header from '../shared/Header'
 import { PanelGuardContext } from './panelGuard'
 import { shopPerms } from '../../utils/clubShop'
 import { planLocked } from '../../utils/clubPlan'
@@ -16,7 +17,7 @@ import { avisosText } from '../../utils/tabs'
 
 const Agenda = lazy(() => import('./Agenda'))
 const Configuracion = lazy(() => import('./Configuracion'))
-const ClubBookingManage = lazy(() => import('../Club/ClubBookingManage'))
+const Reservas = lazy(() => import('./Reservas/Reservas'))
 const Stock = lazy(() => import('./Shop/Stock'))
 const Caja = lazy(() => import('./Caja/Caja'))
 const Bar = lazy(() => import('./Bar/Bar'))
@@ -60,6 +61,7 @@ export default function ClubPanelView() {
   if (!club) return <Loader minHeight="100vh" />
 
   const isAdmin = user?.role === 'admin'
+  const rol = club.is_owner ? 'Dueño' : isAdmin ? 'Admin' : 'Encargado'
   const staffBloqueado = planLocked(club) && !club.is_owner && !isAdmin
   const puede = { reservas: !!club.can_manage_bookings, config: isAdmin || !!club.can_manage, stock: shopPerms(club, isAdmin).stock, caja: shopPerms(club, isAdmin).caja, reportes: isAdmin || !!club.is_owner || (club.viewer_perms ?? []).includes('reportes') }
   const visibles = SECCIONES.filter((s) => puede[s.need])
@@ -70,8 +72,10 @@ export default function ClubPanelView() {
 
   return (
     <PanelGuardContext.Provider value={guardCtx}>
-    <div className="min-h-screen bg-base text-content font-sans lg:flex">
-      <aside className="hidden lg:flex flex-col w-60 shrink-0 border-r border-border px-3.5 py-5 sticky top-0 h-screen">
+    <div className="min-h-screen bg-base text-content font-sans">
+    <Header panel={{ role: `${rol} · ${club.name}`, guard: guardCtx.guard }} />
+    <div className="lg:flex">
+      <aside className="hidden lg:flex flex-col w-60 shrink-0 border-r border-border px-3.5 py-5 sticky top-[71px] h-[calc(100vh-71px)]">
         <div className="flex items-center gap-2.5 px-2 mb-6">
           <span className="w-10 h-10 rounded-xl bg-surface border border-border-strong overflow-hidden flex items-center justify-center shrink-0">
             {club.photo_url ? <img src={club.photo_url} alt="" width="40" height="40" className="w-full h-full object-contain" /> : <Building2 size={18} className="text-dim" />}
@@ -99,10 +103,10 @@ export default function ClubPanelView() {
       </aside>
 
       <div className="flex-1 min-w-0">
-        <header className="lg:hidden sticky top-0 z-30 bg-base/95 backdrop-blur border-b border-border">
+        <header className="lg:hidden sticky top-[71px] z-30 bg-base/95 backdrop-blur border-b border-border">
           <div className="flex items-center justify-between gap-3 px-4 pt-3">
             <span className="min-w-0">
-              <span className="block text-[12px] text-secondary">Panel del club</span>
+              <span className="block text-[12px] text-secondary">Panel del club · {rol}</span>
               <span className="block text-[15px] font-bold text-white truncate">{club.name}</span>
             </span>
             <Link to={`/club/${id}`} onClick={verPerfil} aria-label="Ver perfil público" className="shrink-0 w-10 h-10 rounded-lg border border-border-strong flex items-center justify-center text-content">
@@ -124,12 +128,7 @@ export default function ClubPanelView() {
           <PlanBanner club={club} me={user} onRequested={(r) => setClub((c) => ({ ...c, club_plan: { ...c.club_plan, requested_at: r.requested_at } }))} />
           <Suspense fallback={<div className="min-h-[60vh]" />}>
             {tab === 'agenda' && <Agenda club={club} />}
-            {tab === 'reservas' && (
-              <>
-                <h1 className="m-0 mb-4 font-condensed font-bold text-[24px] text-white">Reservas</h1>
-                <ClubBookingManage club={club} />
-              </>
-            )}
+            {tab === 'reservas' && <Reservas club={club} />}
             {tab === 'caja' && <Caja club={club} />}
             {tab === 'bar' && <Bar club={club} />}
             {tab === 'stock' && <Stock club={club} />}
@@ -138,6 +137,7 @@ export default function ClubPanelView() {
           </Suspense>
           </>}
         </main>
+      </div>
       </div>
       {pendiente && (
         <Modal title="Tenés cambios sin guardar" message="Si salís de esta sección, los cambios se pierden." confirmText="Salir sin guardar" confirmDanger

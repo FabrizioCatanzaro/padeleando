@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { MessageCircle, Phone, Mail, Instagram, Facebook, Globe, ShieldCheck, ChevronRight, Link2, Link2Off, Gem, Pencil, Navigation } from 'lucide-react'
 import { whatsappLink, socialUrl, socialLabel, scheduleLines, normalizeWhatsappDisplay } from '../clubForm'
 import { DAYS, dayHoursLabel, dayGridIndex, businessToday } from '../scheduleGrid'
+import { closureHours, closureRange } from '../../../utils/clubClosures'
 import { clubAmenities } from '../../../utils/clubProfile'
 import { missingFields } from '../../../utils/clubPage'
 import { AMENITY_ICON } from '../amenityIcons'
@@ -75,6 +76,17 @@ export default function ClubAside({ club, grid, maps, admin, canManage, onPedir,
               <span>{r.days}</span><span className="text-right">{r.label}</span>
             </div>
           )) : lines.map((l) => <div key={l} className="py-1.5 text-sm text-soft">{l}</div>)}
+          {club.closures?.length > 0 && (
+            <div className="mt-2.5 pt-3 border-t border-border">
+              <div className="text-[12px] font-bold tracking-wider uppercase text-secondary mb-1">Días especiales</div>
+              {club.closures.slice(0, 4).map((c) => (
+                <div key={c.id} className="flex justify-between gap-3 py-1 text-sm">
+                  <span className="text-white">{closureRange(c)} · {c.reason}</span>
+                  <span className={`text-right shrink-0 ${c.kind === 'closed' ? 'text-danger' : 'text-premium'}`}>{closureHours(c)}</span>
+                </div>
+              ))}
+            </div>
+          )}
         </Box>
       )}
 
