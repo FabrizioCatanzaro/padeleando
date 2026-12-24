@@ -167,6 +167,8 @@ Three surfaces, all fed from the same primitives — keep them consistent with e
 - **Tournament** (`Stats.jsx` › "Este torneo") and **category** (› "Históricas", premium gates the advanced block) are computed client-side from `players` + `matches`.
 - **Profile** (`GET /groups/user/:username`) is computed in SQL, plus in-memory merges in `lib/profileStats.js`.
 
+**Evolución de las parejas** (`Stats/EvolucionParejas.jsx`, rules and tests in `utils/evolucion.js`): place or points of each pair after each fecha, only in the multi-day liga with pairs, gated by the category owner's Organizador plan. Up to three pairs carry the `--color-chart-*` colors, the rest stay gray, and a pair keeps its color while selected.
+
 Rules that keep the three from drifting:
 
 - **Knockout matches are not in the `matches` table** — americano and copa keep them inside `tournaments.bracket` (JSONB), and the copa's consolation draw inside `tournaments.bracket_plata`. Any stat that counts matches must expand them: `bracketNodes` (every round, including `dieciseisavos` and `tercer`) and `getAllMatches` on the client, `expandBracketMatches` on the profile. Forgetting this is why the profile used to show a championship whose matches didn't exist.

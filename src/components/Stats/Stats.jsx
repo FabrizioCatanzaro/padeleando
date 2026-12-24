@@ -21,6 +21,8 @@ import { TournamentMeta, ClubBadge } from "../Snapshot/StoryFrame";
 import { C } from "../Snapshot/story-theme";
 import groupStatsPreview from "../../assets/group-advanced-stats-preview.svg";
 import { buildClubRows } from "../../utils/clubRows";
+import { esTemporada } from "../../utils/fechas";
+import EvolucionParejas from "./EvolucionParejas";
 
 export default function Stats({ tournament, ownerIsPremium = false }) {
   const [allTournaments, setAllTournaments] = useState([]);
@@ -59,7 +61,7 @@ export default function Stats({ tournament, ownerIsPremium = false }) {
       </div>
 
       {histTab === "current"
-        ? <CurrentStats tournament={tournament} />
+        ? <CurrentStats tournament={tournament} ownerIsPremium={ownerIsPremium} />
         : histLoading
           ? <div className="text-center text-dim py-10 font-mono text-sm">Cargando historial...</div>
           : <HistoricalStats tournaments={allTournaments} ownerIsPremium={ownerIsPremium} groupName={tournament.group_name} />
@@ -74,7 +76,7 @@ function fmtHorasCorto(segundos) {
 }
 
 
-function CurrentStats({ tournament }) {
+function CurrentStats({ tournament, ownerIsPremium }) {
   const navigate = useNavigate();
   const [showStory, setShowStory] = useState(false);
   const { players, mode, pairs: tournamentPairs } = tournament;
@@ -358,6 +360,10 @@ function CurrentStats({ tournament }) {
           );
         })()}
       </StatSlabs>
+
+      {isPairs && tournament.format === 'liga' && esTemporada(tournament) && (
+        <EvolucionParejas tournament={tournament} ownerIsPremium={ownerIsPremium} />
+      )}
 
       {!isPairs && !isAmericano && <PerPlayerTable standings={standings} />}
       {!isPairs && <PartnershipsTable partnerships={partnerships} />}
