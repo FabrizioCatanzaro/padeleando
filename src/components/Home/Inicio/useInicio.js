@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../../../utils/api'
 import { useGeolocation } from '../../../hooks/useGeolocation'
+import { NOTIFS_CHANGED } from '../../../utils/notifText'
 
 export const RADIUS_KM = 15
 const MAX = 3
@@ -68,4 +69,21 @@ export function useParaSeguir(activo) {
     return () => { cancelled = true }
   }, [activo])
   return { people, listo: !activo || people !== null }
+}
+
+// Pedirlos también genera el aviso de los nuevos: la cabecera lo muestra sin esperar su intervalo.
+export function useLogros(activo) {
+  const [data, setData] = useState(null)
+  useEffect(() => {
+    if (!activo) return undefined
+    let cancelled = false
+    api.me.achievements()
+      .then((d) => {
+        if (d.unlocked?.length) window.dispatchEvent(new Event(NOTIFS_CHANGED))
+        if (!cancelled) setData(d)
+      })
+      .catch(() => { if (!cancelled) setData({ items: [] }) })
+    return () => { cancelled = true }
+  }, [activo])
+  return { data, listo: !activo || data !== null }
 }

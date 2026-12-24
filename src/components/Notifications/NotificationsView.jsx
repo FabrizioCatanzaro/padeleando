@@ -1,9 +1,9 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Check, AlarmClock, CalendarClock } from 'lucide-react';
+import { Check, AlarmClock, CalendarClock, Award } from 'lucide-react';
 import { api } from '../../utils/api';
 import { renderRichText } from '../../utils/richText';
-import { notifSummary, registrationText, registrationHref, isRegistrationNotif, torneoConCategoria, isFriendlyNotif, friendlyText, friendlyHref, isClaimNotif, claimText, claimHref, isMatchNotif, matchText, matchHref, bookingNotifHref, clubPlanText, clubPlanHref } from '../../utils/notifText';
+import { notifSummary, registrationText, registrationHref, isRegistrationNotif, torneoConCategoria, isFriendlyNotif, friendlyText, friendlyHref, isClaimNotif, claimText, claimHref, isMatchNotif, matchText, matchHref, isAchievementNotif, achievementText, achievementHref, bookingNotifHref, clubPlanText, clubPlanHref } from '../../utils/notifText';
 import { useAuth } from '../../context/useAuth';
 import PlayerAvatar from '../shared/PlayerAvatar';
 import Loader from '../Loader/Loader';
@@ -218,6 +218,10 @@ function NotifRow({ n, navigate, onFollow, onInvitation, onJoinRequest, onCollab
         ) : isMatchNotif(n) ? (
           <div className="w-[38px] h-[38px] rounded-full bg-brand/15 border border-brand/30 flex items-center justify-center text-brand">
             <CalendarClock size={17} />
+          </div>
+        ) : isAchievementNotif(n) ? (
+          <div className="w-[38px] h-[38px] rounded-full bg-brand/15 border border-brand/30 flex items-center justify-center text-brand">
+            <Award size={17} />
           </div>
         ) : isSystem ? (
           <div className="w-[38px] h-[38px] rounded-full bg-brand/15 border border-brand/30 flex items-center justify-center text-brand text-[16px]">
@@ -527,6 +531,17 @@ function NotifText({ n, navigate }) {
             Ver torneo →
           </button>
         )}
+      </div>
+    );
+  }
+  if (isAchievementNotif(n)) {
+    return (
+      <div className="text-[13px] text-secondary">
+        {achievementText(n)}{' '}
+        <button onClick={() => navigate(achievementHref(viewer?.username))}
+          className="text-brand hover:underline bg-transparent border-none cursor-pointer p-0 font-mono text-[12px]">
+          Ver mis logros →
+        </button>
       </div>
     );
   }

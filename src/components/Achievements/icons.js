@@ -11,7 +11,7 @@ export const ACHIEVEMENT_ICONS = {
   campeon_liga: Award, campeon_americano: Swords, campeon_copero: Trophy,
   triple_corona: Crown, super_americano: Zap, dinastia: Castle,
   en_racha: Flame, imparable: Rocket, mes_sonado: Sparkles, zapatero: Footprints, bicicleta: Bike,
-  remontada: TrendingUp, maestro_clutch: Target, sangre_fria: Snowflake,
+  remontada: TrendingUp, master_clutch: Target, sangre_fria: Snowflake,
   primer_amistoso: Handshake, versatil: Shuffle, buen_companero: Users, trotaclubes: MapPinned,
   primera_en_casa: House, gran_organizador: ClipboardList, todoterreno: Layers, casa_llena: Armchair, anfitrion: DoorOpen,
 };

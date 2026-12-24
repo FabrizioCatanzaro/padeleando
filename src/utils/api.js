@@ -453,6 +453,7 @@ export const api = {
   me: {
     summary: () => req('GET', '/me/summary'),
     live:    () => req('GET', '/me/live'),
+    achievements: () => req('GET', '/me/achievements'),
     tournaments: () => req('GET', '/me/tournaments'),
     organize:    () => req('GET', '/me/organize'),
     agenda:  (from, to) => req('GET', `/me/agenda${from ? `?from=${from}${to ? `&to=${to}` : ''}` : ''}`),

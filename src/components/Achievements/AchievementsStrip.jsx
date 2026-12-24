@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import SectionRule from '../shared/SectionRule';
 import { ACHIEVEMENT_TEXT, latestAchievements, nextAchievements } from '../../utils/achievements';
 import Medal from './Medal';
-import Progress from './Progress';
+import NextAchievement from './NextAchievement';
 
 // Franja del perfil: los últimos cuatro y, para el dueño, el que está más cerca.
 export default function AchievementsStrip({ data, username, own }) {
@@ -28,17 +28,7 @@ export default function AchievementsStrip({ data, username, own }) {
           ))}
         </ul>
       )}
-      {next && (
-        <div className="flex items-center gap-3.5 mt-4 rounded-xl border border-border-mid bg-surface px-3.5 py-3">
-          <Medal item={next} width={38} />
-          <div className="flex-1 min-w-0">
-            <p className="m-0 mb-1.5 text-[13.5px] text-content">
-              Tu próximo logro: <strong className="text-white">{ACHIEVEMENT_TEXT[next.key].name}</strong>
-            </p>
-            <Progress item={next} />
-          </div>
-        </div>
-      )}
+      {next && <NextAchievement item={next} className="mt-4" />}
     </section>
   );
 }

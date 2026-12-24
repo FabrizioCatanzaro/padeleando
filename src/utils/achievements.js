@@ -37,18 +37,18 @@ export const ACHIEVEMENT_TEXT = {
   zapatero:          { name: 'Zapatero',           rule: 'Ganar sin que el rival haga un game' },
   bicicleta:         { name: 'Bicicleta',          rule: 'Ganar 6-0 6-0' },
   remontada:         { name: 'Remontada',          rule: 'Perder el primer set y ganar 7-6 en el tercero' },
-  maestro_clutch:    { name: 'Maestro del Clutch', rule: '10 partidos ganados 7-6 en el tercer set' },
+  master_clutch:     { name: 'Master en Clutch',   rule: '10 partidos ganados 7-6 en el tercer set' },
   sangre_fria:       { name: 'Sangre fría',        rule: '10 partidos ganados por un game' },
   primer_amistoso:   { name: 'Primer amistoso',    rule: '1 amistoso confirmado' },
   versatil:          { name: 'Versátil',           rule: 'Un amistoso y un torneo' },
   buen_companero:    { name: 'Buen compañero',     rule: '10 compañeros distintos' },
   trotaclubes:       { name: 'Trotaclubes',        rule: '3 clubes distintos' },
-  primera_en_casa:    { name: 'Primera en casa',     rule: 'Finalizar 1 torneo' },
-  gran_organizador:   { name: 'Gran organizador',   rule: 'Finalizar 10 torneos' },
+  primera_en_casa:   { name: 'Primera en casa',    rule: 'Finalizar 1 torneo' },
+  gran_organizador:  { name: 'Gran organizador',   rule: 'Finalizar 10 torneos' },
   todoterreno:       { name: 'Todoterreno',        rule: 'Una liga, un americano y una copa' },
   casa_llena:        { name: 'Casa llena',         rule: 'Un torneo con 32 jugadores o más' },
   anfitrion:         { name: 'Anfitrión',          rule: '100 jugadores distintos en sus torneos' },
-  padelero:          { name: 'Padelero',           rule: 'Comprar un plan de Padeleando' },
+  padelero:          { name: 'Padelero',           rule: 'Apoyar a la app convirtiéndote en usuario premium' },
 };
 
 const TONES = Object.fromEntries(ACHIEVEMENT_GROUPS.map((g) => [g.id, g.tone]));
