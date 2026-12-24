@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate, useLocation, Link } from 'react-router-dom'
-import { ArrowLeft, User, CircleHelp, Bell, Search, Download, Volume2, VolumeX, UserPlus, Check, LayoutGrid, CreditCard, Shield, LogOut, Building2, AlarmClock, Wallet } from 'lucide-react'
+import { ArrowLeft, User, CircleHelp, Bell, Search, Download, Volume2, VolumeX, UserPlus, Check, LayoutGrid, CreditCard, Shield, LogOut, Building2, AlarmClock, CalendarClock, Wallet } from 'lucide-react'
 import { useAuth } from '../../context/useAuth'
 import { usePwaInstall } from '../../hooks/usePwaInstall'
 import useHideOnScroll from '../../hooks/useHideOnScroll'
@@ -13,7 +13,7 @@ import logoTxtUrl from '../../assets/padeleando-txt.webp'
 import PlayerAvatar from './PlayerAvatar'
 import { useAlerts } from '../../context/useAlerts'
 import { playTone, TONES } from '../../utils/sound'
-import { notifTitle, notifSummary, registrationText, registrationHref, isRegistrationNotif, torneoConCategoria, isFriendlyNotif, friendlyText, friendlyHref, isClaimNotif, claimText, claimHref, bookingNotifHref, clubPlanText, clubPlanHref } from '../../utils/notifText'
+import { notifTitle, notifSummary, registrationText, registrationHref, isRegistrationNotif, torneoConCategoria, isFriendlyNotif, friendlyText, friendlyHref, isClaimNotif, claimText, claimHref, isMatchNotif, matchHref, bookingNotifHref, clubPlanText, clubPlanHref } from '../../utils/notifText'
 import ShareAppModal from './ShareAppModal'
 import HeaderSearch from './HeaderSearch'
 import { useSummary } from '../../hooks/useSummary'
@@ -635,7 +635,7 @@ function DropdownNotifItem({ n, onNavigate, onFollow, onInvitation, onJoinReques
 
   return (
     <div
-      className={`flex items-start gap-3 px-4 py-3 border-b border-border-mid last:border-b-0 transition-colors ${unread ? 'bg-brand/5' : ''} ${(n.type === 'admin_message' || n.type === 'premium_claim' || (n.type === 'booking_requested' || n.type === 'booking_decided' || n.type === 'booking_cancelled' || n.type === 'fixed_turn_created' || n.type === 'fixed_turn_absence') || ((n.type === 'club_request' || n.type === 'club_claim') && isAdminViewer) || (isRegistrationNotif(n) && registrationHref(n)) || isFriendlyNotif(n) || (isClaimNotif(n) && claimHref(n)) || n.type === 'commission_due' || n.type.startsWith('club_plan') || n.type === 'club_trial_ending') ? 'cursor-pointer hover:bg-white/5' : ''}`}
+      className={`flex items-start gap-3 px-4 py-3 border-b border-border-mid last:border-b-0 transition-colors ${unread ? 'bg-brand/5' : ''} ${(n.type === 'admin_message' || n.type === 'premium_claim' || (n.type === 'booking_requested' || n.type === 'booking_decided' || n.type === 'booking_cancelled' || n.type === 'fixed_turn_created' || n.type === 'fixed_turn_absence') || ((n.type === 'club_request' || n.type === 'club_claim') && isAdminViewer) || (isRegistrationNotif(n) && registrationHref(n)) || isFriendlyNotif(n) || (isClaimNotif(n) && claimHref(n)) || (isMatchNotif(n) && matchHref(n)) || n.type === 'commission_due' || n.type.startsWith('club_plan') || n.type === 'club_trial_ending') ? 'cursor-pointer hover:bg-white/5' : ''}`}
       onClick={
         n.type === 'admin_message' ? () => onNavigate('/notifications')
           : n.type === 'club_request' && isAdminViewer ? () => onNavigate('/admin/clubs/requests')
@@ -646,6 +646,7 @@ function DropdownNotifItem({ n, onNavigate, onFollow, onInvitation, onJoinReques
           : isRegistrationNotif(n) && registrationHref(n) ? () => onNavigate(registrationHref(n))
           : isFriendlyNotif(n) ? () => onNavigate(friendlyHref(n))
           : isClaimNotif(n) && claimHref(n) ? () => onNavigate(claimHref(n))
+          : isMatchNotif(n) && matchHref(n) ? () => onNavigate(matchHref(n))
           : n.type === 'commission_due' ? () => onNavigate('/torneos/cobros')
           : (n.type.startsWith('club_plan') || n.type === 'club_trial_ending') && clubPlanHref(n) ? () => onNavigate(clubPlanHref(n))
           : undefined
@@ -656,6 +657,10 @@ function DropdownNotifItem({ n, onNavigate, onFollow, onInvitation, onJoinReques
         {n.type === 'friendly_reminder' ? (
           <div className="w-8 h-8 rounded-full bg-brand/15 border border-brand/30 flex items-center justify-center text-brand">
             <AlarmClock size={15} />
+          </div>
+        ) : isMatchNotif(n) ? (
+          <div className="w-8 h-8 rounded-full bg-brand/15 border border-brand/30 flex items-center justify-center text-brand">
+            <CalendarClock size={15} />
           </div>
         ) : (n.type === 'admin_message' || n.type === 'ownership_received'
           || (n.type === 'club_claim' && n.actor_is_admin) || (n.type === 'club_request' && n.actor_is_admin)) ? (

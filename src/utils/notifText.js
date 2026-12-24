@@ -1,4 +1,6 @@
 // Texto plano para el aviso flotante; el panel y /notifications tienen el suyo.
+import { textoCancha } from './cancha.js';
+import { textoCuando, diaConMes } from './cuando.js';
 
 const actor = (n) => (n.actor_username ? `@${n.actor_username}` : n.actor_name ?? 'Alguien');
 const grupo = (n) => n.group_name ?? 'una categoría';
@@ -50,6 +52,27 @@ export function claimText(n) {
     : `${actor(n)} rechazó tu solicitud para ocupar ${lugar} en ${torneo(n)}.`;
 }
 
+export const isMatchNotif = (n) => n?.type === 'match_scheduled';
+export const matchHref = (n) => (n?.tournament_id ? `/view/${n.tournament_id}` : null);
+
+const FASE = { dieciseisavos: 'los 16avos', octavos: 'los octavos', cuartos: 'los cuartos', semis: 'la semifinal', final: 'la final' };
+
+/** Partido programado, cambiado, postergado, fecha nueva o cancha asignada. */
+export function matchText(n) {
+  const d = (() => { try { return JSON.parse(n.body) ?? {}; } catch { return {}; } })();
+  const donde = torneoConCategoria(n);
+  const rival = d.rival ? ` contra ${d.rival}` : '';
+  const cancha = textoCancha(d.court);
+  const detalle = [textoCuando(d), cancha].filter(Boolean).join(' · ');
+  const fase = d.phase === 'tercer' ? ' por el tercer puesto' : FASE[d.phase] ? ` de ${FASE[d.phase]}` : '';
+  const partido = `Tu partido${fase}${rival} en ${donde}`;
+  if (d.kind === 'cancha') return `Te toca jugar en ${/^cancha\b/i.test(cancha ?? '') ? `la ${cancha}` : cancha ?? 'tu cancha'}${rival}. ${donde}.`;
+  if (d.kind === 'fecha') return `Se armó la fecha ${d.round} de ${donde}. Jugás${rival}${d.date ? `, desde el ${diaConMes(d.date)}` : ''}.`;
+  if (d.kind === 'postergado') return `${partido} se postergó.`;
+  if (d.kind === 'cambio') return detalle ? `${partido} cambió: ${detalle}.` : `${partido} quedó sin día, hora ni cancha.`;
+  return `${partido} ya está programado: ${detalle}.`;
+}
+
 const REMINDER_TEXT = {
   cargar:    (w) => `Falta cargar el resultado del amistoso${w}`,
   responder: (w) => `Te toca revisar el resultado del amistoso${w}`,
@@ -96,6 +119,7 @@ const BY_TYPE = {
   invitation:         (n) => `${actor(n)} te invitó a unirte a ${grupo(n)}${n.player_name ? ` como ${n.player_name}` : ''}`,
   join_request:       (n) => `${actor(n)} solicitó unirse a ${torneoConCategoria(n)}`,
   join_request_decided: claimText,
+  match_scheduled:    matchText,
   collab_invite:      (n) => `${actor(n)} te invitó a co-organizar ${grupo(n)}`,
   club_staff_invite:  (n) => `${actor(n)} te invitó a ser encargado de ${n.body ?? 'un club'}`,
   club_staff_joined:  (n) => `${actor(n)} ahora es encargado de tu club: ${n.body ?? ''}`.trim(),
@@ -130,6 +154,7 @@ export function notifTitle(n) {
   if (n?.type === 'registration_refund_failed') return 'Reintegro pendiente';
   if (n?.type === 'commission_due') return 'Comisiones por pagar';
   if (isFriendlyNotif(n)) return 'Amistoso';
+  if (isMatchNotif(n)) return 'Tu partido';
   if (isClaimNotif(n)) return n.title === 'accepted' ? 'Solicitud aprobada' : 'Solicitud rechazada';
   return 'Notificación nueva';
 }

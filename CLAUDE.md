@@ -323,6 +323,7 @@ Rules that keep the three from drifting:
 
 - `/perfil/editar` (`components/ProfileEdit/`) loads `api.auth.profile()` and saves only the changed keys with one `PATCH /auth/me`. After saving it merges only the session fields into `login()`: document, address and emergency contacts never go to localStorage.
 - Every field carries who sees it (`VisTag`: PÚBLICO, ORGANIZADORES, SOLO VOS). Changing the username or setting the gender for the first time asks for confirmation; both are irreversible for the user.
+- **Avisos**: `notify_matches` turns off the in-app `match_scheduled` notifications (match scheduled, changed or postponed, new fecha, court assigned). Their text comes from `matchText` in `notifText.js` (the body is JSON from the API) and they open `/view/:id`.
 - Countries come from `utils/countries.js` (ISO codes, Spanish names from `Intl`). Flags are local SVGs in `src/assets/flags/` (country-flag-icons, MIT), loaded one at a time by `CountryFlag`.
 - Argentina's provinces and localities come from Georef (`utils/georef.js`, cached per session); if it fails, the fields fall back to free text.
 - The page hides the bottom nav (`HIDE_BOTTOM_NAV`) because its save bar owns the bottom edge.

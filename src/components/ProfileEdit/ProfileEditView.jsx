@@ -83,6 +83,7 @@ function fromProfile(p) {
   f.advanced_stats_public = p.advanced_stats_public === true
   f.mail_bookings = p.mail_bookings !== false
   f.mail_reminders = p.mail_reminders !== false
+  f.notify_matches = p.notify_matches !== false
   f.emergency_contacts = Array.isArray(p.emergency_contacts) ? p.emergency_contacts.map((c) => ({ ...EMPTY_CONTACT, ...c })) : []
   return f
 }
@@ -615,6 +616,10 @@ export default function ProfileEditView() {
             </Section>
 
             <Section id="avisos" title="Avisos" sectionRef={refFor('avisos')}>
+              <Row label="Partidos de mis torneos"
+                hint={form.notify_matches ? 'Un aviso en la app cuando te programan un partido, lo cambian o te asignan cancha.' : 'Apagado: no te avisamos de los partidos programados ni de las canchas.'}>
+                <Switch label="Partidos de mis torneos" checked={form.notify_matches} onChange={set('notify_matches')} />
+              </Row>
               <Row label="Mails de mis reservas"
                 hint={form.mail_bookings ? 'Cuando pedís un turno y cuando se confirma, se paga, se rechaza o se cancela.' : 'Apagado: los avisos siguen llegando dentro de la app.'}>
                 <Switch label="Mails de mis reservas" checked={form.mail_bookings} onChange={set('mail_bookings')} />
