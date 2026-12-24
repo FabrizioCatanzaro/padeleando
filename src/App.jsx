@@ -24,6 +24,7 @@ import AuthView     from './components/Auth/AuthView'
 const GroupView    = lazy(() => import('./components/Group/GroupView'))
 const ProfileView  = lazy(() => import('./components/Auth/ProfileView'))
 const ProfileHistoryView = lazy(() => import('./components/Auth/ProfileHistoryView'))
+const AchievementsView = lazy(() => import('./components/Achievements/AchievementsView'))
 const ProfileEditView = lazy(() => import('./components/ProfileEdit/ProfileEditView'))
 const ResetPassword = lazy(() => import('./components/Auth/ResetPassword'))
 const VerifyEmail   = lazy(() => import('./components/Auth/VerifyEmail'))
@@ -145,6 +146,7 @@ export default function App() {
         <Route path="/u/:username"                               element={<ProfileView />} />
         <Route path="/u/:username/partidos"                      element={<ProfileHistoryView mode="partidos" />} />
         <Route path="/u/:username/finales"                       element={<ProfileHistoryView mode="finales" />} />
+        <Route path="/u/:username/logros"                        element={<AchievementsView />} />
         <Route path="/u/:username/con/:key"                      element={<ProfileHistoryView mode="con" />} />
         <Route path="/u/:username/contra/:key"                   element={<ProfileHistoryView mode="contra" />} />
         <Route path="/perfil/editar"                            element={<PrivateRoute><Titled title="Editar perfil"><ProfileEditView /></Titled></PrivateRoute>} />

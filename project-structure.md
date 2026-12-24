@@ -229,6 +229,7 @@ padeleando/
 | `/reset-password/:token` | ResetPassword |
 | `/verify-email/:token` | VerifyEmail |
 | `/u/:username` | ProfileView |
+| `/u/:username/logros` | AchievementsView |
 | `/view/:id` | ReadonlyView (old `/readonly/:id` redirects here) |
 | `/invitacion/:token` | InviteAccept (landing para aceptar co-organización o transferencia por link) |
 | `/ayuda` | AyudaView (`/faq` and `/tutorial` redirect here) |
@@ -320,6 +321,7 @@ File uploads use `reqMultipart()` (no `Content-Type` header; browser sets multip
 
 **me** *(logged-in summaries for the navigation)*
 - `summary()` — GET /me/summary (profile numbers and pending counters)
+- `achievements()` — GET /me/achievements (own achievements; creates the notification for the new ones)
 - `agenda(from, to)` — GET /me/agenda
 - `tournaments()` — GET /me/tournaments (flat list for Mis torneos)
 - `organize()` — GET /me/organize (categories, registrations to approve, plan)

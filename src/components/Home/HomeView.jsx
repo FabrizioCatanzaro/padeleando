@@ -21,11 +21,12 @@ import RolePicker from './RolePicker';
 import FirstSteps from './FirstSteps';
 import { buildSteps, isRoleDismissed, isFirstStepsDismissed, dismissFirstSteps, isLevelDismissed, dismissLevel } from '../../utils/onboarding';
 import ParaSumarte from './Inicio/ParaSumarte';
-import { useParaSumarte, useParaSeguir } from './Inicio/useInicio';
+import { useParaSumarte, useParaSeguir, useLogros } from './Inicio/useInicio';
 import { StatRail, LiveBand } from './PanelBands';
 import Pendientes from './Inicio/Pendientes';
 import PerfilIncompleto from './Inicio/PerfilIncompleto';
 import Agenda from './Inicio/Agenda';
+import ProximoLogro from './Inicio/ProximoLogro';
 import ResumenCard from './Inicio/ResumenCard';
 import ClubesCerca from './Inicio/ClubesCerca';
 import ParaSeguir from './Inicio/ParaSeguir';
@@ -119,6 +120,7 @@ export default function HomeView() {
   }, []);
   const sumarte = useParaSumarte();
   const seguir = useParaSeguir(isLoggedIn && conColumna);
+  const logros = useLogros(isLoggedIn);
 
   // Listado unificado y vitrina de descubrimiento (sólo con sesión).
   const [agenda,       setAgenda]       = useState(null);
@@ -358,7 +360,7 @@ export default function HomeView() {
   ].filter(Boolean).join(' · ') || 'Todo tranquilo por acá';
 
   // Una vez pintado no vuelve al esqueleto: después cada bloque se actualiza solo.
-  const faltaAlgo = isLoggedIn && !pintado && (!homeListo || (!summary && !sinResumen) || !sumarte.listo || !seguir.listo || (conColumna && nearbyStatus === 'loading'));
+  const faltaAlgo = isLoggedIn && !pintado && (!homeListo || ((!summary || !logros.listo) && !sinResumen) || !sumarte.listo || !seguir.listo || (conColumna && nearbyStatus === 'loading'));
   if (!loading && !faltaAlgo && isLoggedIn && !pintado) setPintado(true);
   const esperando = loading || faltaAlgo;
   if (esperando) return (
@@ -560,6 +562,7 @@ export default function HomeView() {
               <PerfilIncompleto profile={summary?.profile} />
               <Pendientes friendlies={agenda?.pending?.friendlies} registrations={agenda?.pending?.registrations} />
               <Agenda items={agenda?.items ?? null} />
+              <ProximoLogro data={logros.data} username={user?.username} />
 
                 <ParaSumarte signup={discoverSignup} datos={sumarte} />
             </div>

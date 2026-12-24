@@ -1,6 +1,10 @@
 // Texto plano para el aviso flotante; el panel y /notifications tienen el suyo.
 import { textoCancha } from './cancha.js';
 import { textoCuando, diaConMes } from './cuando.js';
+import { ACHIEVEMENT_TEXT } from './achievements.js';
+
+// Evento para que la cabecera busque los avisos sin esperar su intervalo.
+export const NOTIFS_CHANGED = 'padeleando:avisos';
 
 const actor = (n) => (n.actor_username ? `@${n.actor_username}` : n.actor_name ?? 'Alguien');
 const grupo = (n) => n.group_name ?? 'una categoría';
@@ -54,6 +58,20 @@ export function claimText(n) {
 
 export const isMatchNotif = (n) => n?.type === 'match_scheduled';
 export const matchHref = (n) => (n?.tournament_id ? `/view/${n.tournament_id}` : null);
+
+export const isAchievementNotif = (n) => n?.type === 'achievement_unlocked';
+export const achievementHref = (username) => (username ? `/u/${username}/logros` : null);
+
+/** Un logro con su regla, varios por nombre, o el total la primera vez. */
+export function achievementText(n) {
+  const d = (() => { try { return JSON.parse(n.body) ?? {}; } catch { return {}; } })();
+  const logros = (d.keys ?? []).map((k) => ACHIEVEMENT_TEXT[k]).filter(Boolean);
+  if (!logros.length) return 'Conseguiste un logro nuevo.';
+  if (logros.length === 1) return `Conseguiste el logro ${logros[0].name}: ${logros[0].rule}.`;
+  if (d.first) return `Ya tenés ${logros.length} logros por todo lo que hiciste en Padeleando.`;
+  const nombres = logros.map((l) => l.name);
+  return `Conseguiste ${logros.length} logros: ${nombres.slice(0, -1).join(', ')} y ${nombres.at(-1)}.`;
+}
 
 const FASE = { dieciseisavos: 'los 16avos', octavos: 'los octavos', cuartos: 'los cuartos', semis: 'la semifinal', final: 'la final' };
 
@@ -120,6 +138,7 @@ const BY_TYPE = {
   join_request:       (n) => `${actor(n)} solicitó unirse a ${torneoConCategoria(n)}`,
   join_request_decided: claimText,
   match_scheduled:    matchText,
+  achievement_unlocked: achievementText,
   collab_invite:      (n) => `${actor(n)} te invitó a co-organizar ${grupo(n)}`,
   club_staff_invite:  (n) => `${actor(n)} te invitó a ser encargado de ${n.body ?? 'un club'}`,
   club_staff_joined:  (n) => `${actor(n)} ahora es encargado de tu club: ${n.body ?? ''}`.trim(),
@@ -155,6 +174,7 @@ export function notifTitle(n) {
   if (n?.type === 'commission_due') return 'Comisiones por pagar';
   if (isFriendlyNotif(n)) return 'Amistoso';
   if (isMatchNotif(n)) return 'Tu partido';
+  if (isAchievementNotif(n)) return 'Logros';
   if (isClaimNotif(n)) return n.title === 'accepted' ? 'Solicitud aprobada' : 'Solicitud rechazada';
   return 'Notificación nueva';
 }

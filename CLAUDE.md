@@ -8,6 +8,7 @@ PADELEANDO is a full-stack web app for managing padel tennis tournaments. It sup
 
 ## Current Status (updated 2026-12-20)
 
+- **In progress: Logros** — branch `feat/logros` (both repos). The four stages done: achievements on the profile, the notification, the closest one in Inicio and sharing as a story (see [Logros](#logros)). `user_achievements` is already in production. Plan: https://claude.ai/artifact/XcsrrZVc9VKvkxQxPCY2PX · mockup: https://claude.ai/artifact/Ly99JxPCq5jt5CdSpokysC
 - **In progress: Clubes base** — branch `feat/clubes-base` (both repos), stage A of the plan Club (Project doc `claude/plan-club.md`). Province and locality for clubs, the location filter, "Solicitar club" with the owner claim and the admin location review (see [Clubes y ubicación](#clubes-y-ubicación)). Mockup: https://claude.ai/artifact/6UySQdZE4u4ReJxggKXUxW. Pending: the real test, and "Completar con Georef" once in Admin › Clubes › Ubicaciones after the deploy.
 - **In progress: Reservas v2** — branch `feat/reservas-v2` (both repos), stage B of the club plan (Project doc `claude/plan-club.md`). B1 and B2 done: price bands, courts without light and the light fee (see [Precios de reservas](#precios-de-reservas)); club staff with permissions by area (see [Encargados de club](#encargados-de-club)). B3 done: online full payment, deposit or pay at the club, 10-min hold, cancellation deadline and refunds (see [Cobro de reservas](#cobro-de-reservas)). B4 done: weekly fixed turns (see [Turnos fijos](#turnos-fijos)). B5 done: booking mails, 24 h reminder and daily agenda (sent by the API). B6 done: club panel (see [Panel del club](#panel-del-club)).
 - **In progress: Caja, bar y stock (etapa C)** — branch `feat/club-caja` (both repos), its own PR after A+B. C1a done: Configuración › Caja y bar and the panel's Stock › Productos (see [Catálogo del club](#catálogo-del-club)). C1b done: panel › Caja (see [Caja del club](#caja-del-club)). C1c done: Caja › Vender. C1d done: offline queue and phone layout. C1e done: the Club plan is on (see [Plan Club](#plan-club)). C1 is complete. Mockup: https://claude.ai/artifact/X1TFBbPrmGcNQKXDyaocFY
@@ -331,6 +332,18 @@ Rules that keep the three from drifting:
 - Google Identity loads from `utils/googleIdentity.js` (`renderGoogleButton`), shared by login and Seguridad. Connecting may use another Google email; disconnecting needs a password.
 - Registration prefills the WhatsApp visibility from `user.whatsapp_public`.
 - **Perfil incompleto** (`Home/Inicio/PerfilIncompleto.jsx`, rules in `utils/perfilIncompleto.js`): Inicio lists the missing data from `summary.profile.missing` (nationality, birth date, gender, document, WhatsApp, hand, side, emergency contact), each linking to its section with `/perfil/editar#<section>`. The X hides it 7 days. Inicio waits for the summary (2 s at most) so the card doesn't push the page. A new checklist field goes in both mirrors.
+
+### Logros
+
+- 37 achievements: 31 for players, 5 for organizers and Padelero (bought a plan). The rules, goals and dates live in the API (`lib/achievements.js`); names, texts and groups in `utils/achievements.js`, icons in `components/Achievements/icons.js`. A new one goes in all three; the front skips a key it doesn't know.
+- They are computed from the history and never stored: correcting a result corrects the achievement.
+- `data.achievements` comes in `GET /groups/user/:username` (only without a `source` filter): `earned` and `total` count the players' 31. The owner also gets the pending ones with their progress; anyone else only gets the earned ones.
+- `AchievementsStrip` (profile › Resumen, with the filter on Todos) shows the last four and, to the owner, the closest one. `/u/:username/logros` (`AchievementsView`) shows them all by group.
+- `Medal` is a padel racket: lima for players, gold for titles, cyan for organizers, black with the logo for Padelero, gray when pending. Its `--color-medal-*` tokens are in a `@theme static` block because their names are built at runtime.
+- **Inicio** asks `GET /me/achievements` (`useLogros`), which also creates the `achievement_unlocked` notification for the new ones. When it brings `unlocked`, it fires `NOTIFS_CHANGED` and the header shows the alert at once. `ProximoLogro` shows the closest pending one; Inicio waits for it (2 s at most) so it doesn't push the page.
+- The notification text is `achievementText` in `notifText.js` (the body is JSON: `keys`, `first`): one with its rule, several by name, or the total the first time.
+- **Sharing**: on your own `/logros` page each earned achievement opens `ShareAchievementModal` (lazy: it brings `html-to-image`) with `Snapshot/AchievementStory`, 1080×1920. The export clones an SVG's children without their classes, so the medal's number sets its font as an attribute.
+- Padelero counts a subscription paid through Mercado Pago or a Club plan loaded by the admin; trials and plans given for free don't. It is kept after cancelling.
 
 ### Ayuda
 

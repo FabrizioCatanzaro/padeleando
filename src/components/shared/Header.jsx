@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate, useLocation, Link } from 'react-router-dom'
-import { ArrowLeft, User, CircleHelp, Bell, Search, Download, Volume2, VolumeX, UserPlus, Check, LayoutGrid, CreditCard, Shield, LogOut, Building2, AlarmClock, CalendarClock, Wallet } from 'lucide-react'
+import { ArrowLeft, User, CircleHelp, Bell, Search, Download, Volume2, VolumeX, UserPlus, Check, LayoutGrid, CreditCard, Shield, LogOut, Building2, AlarmClock, CalendarClock, Wallet, Award } from 'lucide-react'
 import { useAuth } from '../../context/useAuth'
 import { usePwaInstall } from '../../hooks/usePwaInstall'
 import useHideOnScroll from '../../hooks/useHideOnScroll'
@@ -13,7 +13,7 @@ import logoTxtUrl from '../../assets/padeleando-txt.webp'
 import PlayerAvatar from './PlayerAvatar'
 import { useAlerts } from '../../context/useAlerts'
 import { playTone, TONES } from '../../utils/sound'
-import { notifTitle, notifSummary, registrationText, registrationHref, isRegistrationNotif, torneoConCategoria, isFriendlyNotif, friendlyText, friendlyHref, isClaimNotif, claimText, claimHref, isMatchNotif, matchHref, bookingNotifHref, clubPlanText, clubPlanHref } from '../../utils/notifText'
+import { notifTitle, notifSummary, registrationText, registrationHref, isRegistrationNotif, torneoConCategoria, isFriendlyNotif, friendlyText, friendlyHref, isClaimNotif, claimText, claimHref, isMatchNotif, matchHref, isAchievementNotif, achievementText, achievementHref, NOTIFS_CHANGED, bookingNotifHref, clubPlanText, clubPlanHref } from '../../utils/notifText'
 import ShareAppModal from './ShareAppModal'
 import HeaderSearch from './HeaderSearch'
 import { useSummary } from '../../hooks/useSummary'
@@ -145,6 +145,7 @@ function NotifItemText({ n, onNavigate }) {
   if (isRegistrationNotif(n)) return <>{registrationText(n)}</>;
   if (isFriendlyNotif(n)) return <>{friendlyText(n)}</>;
   if (isClaimNotif(n)) return <>{claimText(n)}</>;
+  if (isAchievementNotif(n)) return <>{achievementText(n)}</>;
   // Un tipo sin rama propia se leía como una notificación en blanco.
   return <>{notifSummary(n)}</>;
 }
@@ -169,6 +170,7 @@ export default function Header({ panel = null }) {
   soundOnRef.current = notifSound
   // Contador del ciclo anterior; null hasta la primera respuesta.
   const lastCountRef = useRef(null)
+  const lastAlertRef = useRef(null)
   const { available: canInstallApp } = usePwaInstall()
   const navigate  = useNavigate()
   const location  = useLocation()
@@ -202,8 +204,9 @@ export default function Header({ panel = null }) {
   useEffect(() => {
     if (!isLoggedIn) { setNotifCount(0); lastCountRef.current = null; return; }
 
-    const fetchCount = () => {
+    const fetchCount = (e) => {
       if (document.hidden) return;
+      const forced = e?.type === NOTIFS_CHANGED;
       api.notifications.count()
         .then(d => {
           const count = d.count ?? 0;
@@ -211,7 +214,9 @@ export default function Header({ panel = null }) {
           lastCountRef.current = count;
           setNotifCount(count);
           // Sólo cuando sube: si no, cada recarga repetiría la última pendiente.
-          if (prev == null || count <= prev || !d.latest) return;
+          const nuevo = forced ? isAchievementNotif(d.latest) : prev != null && count > prev;
+          if (!d.latest || !nuevo || lastAlertRef.current === d.latest.id) return;
+          lastAlertRef.current = d.latest.id;
           if (soundOnRef.current) playTone(TONES.notification);
           pushAlert({
             kind: 'notification',
@@ -227,9 +232,11 @@ export default function Header({ panel = null }) {
     const id = setInterval(fetchCount, 45_000);
     // Al volver a la pestaña, ponerse al día sin esperar al próximo intervalo.
     document.addEventListener('visibilitychange', fetchCount);
+    window.addEventListener(NOTIFS_CHANGED, fetchCount);
     return () => {
       clearInterval(id);
       document.removeEventListener('visibilitychange', fetchCount);
+      window.removeEventListener(NOTIFS_CHANGED, fetchCount);
     };
   }, [isLoggedIn, pushAlert, navigate])
 
@@ -635,7 +642,7 @@ function DropdownNotifItem({ n, onNavigate, onFollow, onInvitation, onJoinReques
 
   return (
     <div
-      className={`flex items-start gap-3 px-4 py-3 border-b border-border-mid last:border-b-0 transition-colors ${unread ? 'bg-brand/5' : ''} ${(n.type === 'admin_message' || n.type === 'premium_claim' || (n.type === 'booking_requested' || n.type === 'booking_decided' || n.type === 'booking_cancelled' || n.type === 'fixed_turn_created' || n.type === 'fixed_turn_absence') || ((n.type === 'club_request' || n.type === 'club_claim') && isAdminViewer) || (isRegistrationNotif(n) && registrationHref(n)) || isFriendlyNotif(n) || (isClaimNotif(n) && claimHref(n)) || (isMatchNotif(n) && matchHref(n)) || n.type === 'commission_due' || n.type.startsWith('club_plan') || n.type === 'club_trial_ending') ? 'cursor-pointer hover:bg-white/5' : ''}`}
+      className={`flex items-start gap-3 px-4 py-3 border-b border-border-mid last:border-b-0 transition-colors ${unread ? 'bg-brand/5' : ''} ${(n.type === 'admin_message' || n.type === 'premium_claim' || (n.type === 'booking_requested' || n.type === 'booking_decided' || n.type === 'booking_cancelled' || n.type === 'fixed_turn_created' || n.type === 'fixed_turn_absence') || ((n.type === 'club_request' || n.type === 'club_claim') && isAdminViewer) || (isRegistrationNotif(n) && registrationHref(n)) || isFriendlyNotif(n) || (isClaimNotif(n) && claimHref(n)) || (isMatchNotif(n) && matchHref(n)) || isAchievementNotif(n) || n.type === 'commission_due' || n.type.startsWith('club_plan') || n.type === 'club_trial_ending') ? 'cursor-pointer hover:bg-white/5' : ''}`}
       onClick={
         n.type === 'admin_message' ? () => onNavigate('/notifications')
           : n.type === 'club_request' && isAdminViewer ? () => onNavigate('/admin/clubs/requests')
@@ -647,6 +654,7 @@ function DropdownNotifItem({ n, onNavigate, onFollow, onInvitation, onJoinReques
           : isFriendlyNotif(n) ? () => onNavigate(friendlyHref(n))
           : isClaimNotif(n) && claimHref(n) ? () => onNavigate(claimHref(n))
           : isMatchNotif(n) && matchHref(n) ? () => onNavigate(matchHref(n))
+          : isAchievementNotif(n) ? () => onNavigate(achievementHref(viewer?.username))
           : n.type === 'commission_due' ? () => onNavigate('/torneos/cobros')
           : (n.type.startsWith('club_plan') || n.type === 'club_trial_ending') && clubPlanHref(n) ? () => onNavigate(clubPlanHref(n))
           : undefined
@@ -661,6 +669,10 @@ function DropdownNotifItem({ n, onNavigate, onFollow, onInvitation, onJoinReques
         ) : isMatchNotif(n) ? (
           <div className="w-8 h-8 rounded-full bg-brand/15 border border-brand/30 flex items-center justify-center text-brand">
             <CalendarClock size={15} />
+          </div>
+        ) : isAchievementNotif(n) ? (
+          <div className="w-8 h-8 rounded-full bg-brand/15 border border-brand/30 flex items-center justify-center text-brand">
+            <Award size={15} />
           </div>
         ) : (n.type === 'admin_message' || n.type === 'ownership_received'
           || (n.type === 'club_claim' && n.actor_is_admin) || (n.type === 'club_request' && n.actor_is_admin)) ? (

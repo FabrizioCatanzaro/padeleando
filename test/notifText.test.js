@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { claimText, claimHref, notifTitle, notifSummary, matchText, matchHref } from '../src/utils/notifText.js';
+import { claimText, claimHref, notifTitle, notifSummary, matchText, matchHref, achievementText } from '../src/utils/notifText.js';
 
 const base = { type: 'join_request_decided', actor_username: 'org', body: 'Ana', tournament_id: 't1', tournament_name: 'Fecha 3', group_name: '7ma' };
 
@@ -34,4 +34,14 @@ test('avisos de partido', () => {
   assert.equal(matchText(partido({ kind: 'cancha', court: '2', rival: 'Ana & Bea' })), 'Te toca jugar en la Cancha 2 contra Ana & Bea. Copa (7ma).');
   assert.equal(notifTitle(partido(d)), 'Tu partido');
   assert.equal(matchHref(partido(d)), '/view/t1');
+});
+
+test('avisos de logros', () => {
+  const n = (d) => ({ type: 'achievement_unlocked', body: JSON.stringify(d) });
+  assert.equal(achievementText(n({ keys: ['habitual'] })), 'Conseguiste el logro Habitual: 10 partidos.');
+  assert.equal(achievementText(n({ keys: ['habitual', 'diegui', 'zapatero'] })), 'Conseguiste 3 logros: Habitual, Diegui y Zapatero.');
+  assert.equal(achievementText(n({ keys: ['habitual', 'diegui'], first: true })), 'Ya tenés 2 logros por todo lo que hiciste en Padeleando.');
+  assert.equal(achievementText(n({ keys: ['desconocido'] })), 'Conseguiste un logro nuevo.');
+  assert.equal(achievementText({ type: 'achievement_unlocked', body: null }), 'Conseguiste un logro nuevo.');
+  assert.equal(notifTitle(n({})), 'Logros');
 });
