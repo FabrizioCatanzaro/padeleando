@@ -27,7 +27,7 @@ export default function Medal({ item, width = 72, className = '' }) {
             {HOLES.map(([x, y]) => <circle key={`${x}-${y}`} cx={x} cy={y} r="2.1" />)}
           </g>
           {face ? (
-            <text x="36" y={face.length > 2 ? 41.5 : 43} textAnchor="middle" className="font-condensed" fontWeight="800" fontSize={face.length > 2 ? 15 : 19} fill={ink}>{face}</text>
+            <text x="36" y={face.length > 2 ? 41.5 : 43} textAnchor="middle" fontFamily="Unbounded, sans-serif" fontWeight="800" fontSize={face.length > 2 ? 15 : 19} fill={ink}>{face}</text>
           ) : (
             <Icon x="21.6" y="21.6" size={28.8} strokeWidth={2} color={ink} />
           )}
