@@ -1,6 +1,6 @@
-import { useState, useEffect, useRef } from "react";
+import { Fragment, useState, useEffect, useRef } from "react";
 import { getPairLabel, setWinner, setsWon, visibleSetsCount, scoreFromSets, setsResultReady, tournamentCourts, canchasConNombre, canchaTexto } from "../../utils/helpers";
-import { CirclePlay, CircleStop, CircleX, Play, Minimize2, Maximize2, CalendarPlus, ChevronLeft, ChevronRight, ChevronUp, ChevronDown, Check } from "lucide-react";
+import { CirclePlay, CircleStop, CircleX, Play, Minimize2, Maximize2, CalendarPlus, ChevronLeft, ChevronRight, Check, Minus, Plus } from "lucide-react";
 import { PairAvatar } from "../shared/PlayerAvatar";
 import Modal from "../shared/Modal";
 
@@ -244,64 +244,27 @@ export function MinimizedMatch({ team1Avatar, team2Avatar, score1, score2, court
   );
 }
 
-// ── Contador +/- ──────────────────────────────────────────────────────────────
-export function ScoreCounter({ value, onChange, color = "text-brand" }) {
-  const num = Number(value);
-  const btnBase = "w-8 h-8 sm:w-10 sm:h-10 rounded-full border border-border-strong bg-surface text-muted text-[18px] sm:text-[22px] flex items-center justify-center shrink-0 transition-colors";
-  return (
-    <div className="flex items-center gap-2 sm:gap-3 justify-center">
-      <button
-        className={`${btnBase} ${num <= 0 ? "opacity-30 cursor-not-allowed" : "cursor-pointer hover:border-border-strong hover:text-white"}`}
-        onClick={() => onChange(Math.max(0, num - 1))}
-        disabled={num <= 0}
-      >−</button>
-      <span className={`font-mono text-[24px] sm:text-[34px] w-8 sm:min-w-10 text-center font-bold shrink-0 ${color}`}>
-        {num}
-      </span>
-      <button
-        className={`${btnBase} ${num >= 7 ? "opacity-30 cursor-not-allowed" : "cursor-pointer hover:border-current hover:text-white"}`}
-        onClick={() => onChange(Math.min(7, num + 1))}
-        disabled={num >= 7}
-      >+</button>
-    </div>
-  );
-}
-
-// Celda del tablero: el número con sus flechas. Reemplaza al par de botones
-// redondos, que a tres sets ocupaban 264px de alto para seis números.
-function ScoreCell({ value, onChange, color, disabled = false }) {
+// ── Contador +/- ── mismo control que el partido en vivo.
+function Contador({ value, onChange, label, color, disabled = false, ancho = false }) {
   const num = Number(value) || 0;
-  const arrow = "w-full h-5 flex items-center justify-center text-muted transition-colors";
-  const dead = (cond) => cond || disabled;
+  const btn = `inline-flex items-center justify-center shrink-0 h-11 rounded-xl border cursor-pointer transition-colors disabled:opacity-35 disabled:cursor-not-allowed ${ancho ? 'w-11' : 'w-10 sm:w-11'}`;
   return (
-    <div className={`flex flex-col items-center bg-base/40 border border-border rounded-sm py-0.5 ${disabled ? "opacity-35" : ""}`}>
-      <button
-        type="button"
-        onClick={() => onChange(Math.min(7, num + 1))}
-        disabled={dead(num >= 7)}
-        aria-label="Sumar"
-        className={`${arrow} ${dead(num >= 7) ? "opacity-25 cursor-not-allowed" : "cursor-pointer hover:text-white"}`}
-      >
-        <ChevronUp size={14} />
+    <div className={`flex items-center justify-center gap-1 sm:gap-2 ${disabled ? 'opacity-35' : ''}`}>
+      <button type="button" onClick={() => onChange(Math.max(0, num - 1))} disabled={disabled || num <= 0}
+        aria-label={`Restar un game: ${label}`} className={`${btn} border-border-strong bg-surface-alt text-content hover:text-white`}>
+        <Minus size={18} strokeWidth={2.6} />
       </button>
-      <span className={`font-mono font-bold text-[21px] leading-none tabular-nums ${color}`}>{num}</span>
-      <button
-        type="button"
-        onClick={() => onChange(Math.max(0, num - 1))}
-        disabled={dead(num <= 0)}
-        aria-label="Restar"
-        className={`${arrow} ${dead(num <= 0) ? "opacity-25 cursor-not-allowed" : "cursor-pointer hover:text-white"}`}
-      >
-        <ChevronDown size={14} />
+      <span aria-live="polite" className={`text-center font-condensed font-extrabold text-[24px] leading-none tabular-nums ${ancho ? 'w-10' : 'w-7 sm:w-9'} ${color}`}>{num}</span>
+      <button type="button" onClick={() => onChange(Math.min(7, num + 1))} disabled={disabled || num >= 7}
+        aria-label={`Sumar un game: ${label}`} className={`${btn} border-brand/45 bg-brand/10 text-brand hover:bg-brand/20`}>
+        <Plus size={18} strokeWidth={2.6} />
       </button>
     </div>
   );
 }
 
 // ── Selector de formato + carga del marcador ──────────────────────────────────
-// Tablero: una fila por equipo, una columna por set — el mismo formato en que se
-// lee después el resultado. Controlado: `onChange` recibe el patch
-// { sets_format, sets, score1, score2 }. Lo comparten la liga y el cuadro.
+// Controlado: `onChange` recibe { sets_format, sets, score1, score2 }. Lo comparten la liga, la previa y el cuadro.
 export function SetsScoring({ setsFormat = null, sets = [], score1 = 0, score2 = 0, onChange, row1, row2 }) {
   function pickFormat(fmt) {
     const empty = { s1: 0, s2: 0 };
@@ -315,35 +278,21 @@ export function SetsScoring({ setsFormat = null, sets = [], score1 = 0, score2 =
     onChange({ sets_format: setsFormat, sets: next, score1: s1, score2: s2 });
   }
 
-  // Los tres sets se muestran desde el principio; los que todavía no se pueden
-  // jugar quedan inertes. Ir revelándolos movía la card debajo del dedo.
+  // Los tres sets se muestran desde el principio; los que todavía no se juegan quedan inertes.
   const nPlayable  = visibleSetsCount(setsFormat, sets);
   const [sw1, sw2] = setsWon(sets.slice(0, nPlayable));
-  const withSets   = setsFormat != null;
-  const cols       = setsFormat === 3 ? 3 : 1;
-
-  const cellsFor = (side) => Array.from({ length: cols }, (_, i) => {
-    if (!withSets) {
-      const v = side === 1 ? score1 : score2;
-      return { key: 'simple', value: v, onChange: (x) => onChange({ [`score${side}`]: x }), won: null, off: false };
-    }
-    const s = sets[i] ?? { s1: 0, s2: 0 };
-    return {
-      key: i,
-      value: side === 1 ? s.s1 : s.s2,
-      onChange: (x) => updateSet(i, side === 1 ? 's1' : 's2', x),
-      won: setWinner(s) === side,
-      off: i >= nPlayable,
-    };
-  });
-
-  const rowLabel = (content, accent) => (
-    <div className={`flex items-center gap-2 min-w-0 pr-1 font-condensed font-semibold text-[14px] ${accent}`}>
-      {content}
-    </div>
+  const equipo = (content, accent) => (
+    <div className={`flex items-center gap-2 min-w-0 font-condensed font-semibold text-[14px] ${accent}`}>{content}</div>
   );
-
-  const grid = { gridTemplateColumns: `minmax(0,1fr) repeat(${cols}, var(--cell))` };
+  // A un set, una fila por equipo; con `simple`, el marcador suelto de antes de elegir formato.
+  const unico = (side) => {
+    const s = sets[0] ?? { s1: 0, s2: 0 };
+    const simple = setsFormat == null;
+    return {
+      value: simple ? (side === 1 ? score1 : score2) : (side === 1 ? s.s1 : s.s2),
+      onChange: (x) => (simple ? onChange({ [`score${side}`]: x }) : updateSet(0, side === 1 ? 's1' : 's2', x)),
+    };
+  };
 
   return (
     <div className="min-w-0">
@@ -360,30 +309,33 @@ export function SetsScoring({ setsFormat = null, sets = [], score1 = 0, score2 =
         ))}
       </div>
 
-      <div className="grid gap-x-1 sm:gap-x-1.5 gap-y-1.5 items-center [--cell:2.25rem] sm:[--cell:2.75rem]" style={grid}>
-        {cols > 1 && (
-          <>
-            <div />
-            {Array.from({ length: cols }, (_, i) => (
-              <div key={i} className={`text-center text-[10px] font-mono tracking-widest ${i >= nPlayable ? 'text-dim/40' : 'text-dim'}`}>
-                S{i + 1}
-              </div>
-            ))}
-          </>
-        )}
-
-        {rowLabel(row1, 'text-brand')}
-        {cellsFor(1).map((c, i) => (
-          <ScoreCell key={`a${c.key}${i}`} value={c.value} onChange={c.onChange} disabled={c.off}
-            color={c.won === false ? 'text-secondary' : 'text-brand'} />
-        ))}
-
-        {rowLabel(row2, 'text-cyan')}
-        {cellsFor(2).map((c, i) => (
-          <ScoreCell key={`b${c.key}${i}`} value={c.value} onChange={c.onChange} disabled={c.off}
-            color={c.won === false ? 'text-secondary' : 'text-cyan'} />
-        ))}
-      </div>
+      {setsFormat === 3 ? (
+        <div className="grid grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,1fr)] gap-x-1 sm:gap-x-3 gap-y-2 items-center">
+          <span />
+          {equipo(row1, 'text-brand')}
+          {equipo(row2, 'text-cyan')}
+          {[0, 1, 2].map((i) => {
+            const s = sets[i] ?? { s1: 0, s2: 0 };
+            const gana = setWinner(s);
+            return (
+              <Fragment key={i}>
+                <span className={`font-condensed font-bold text-[12px] ${i >= nPlayable ? 'text-dim/40' : 'text-secondary'}`}>S{i + 1}</span>
+                <Contador value={s.s1} onChange={(x) => updateSet(i, 's1', x)} disabled={i >= nPlayable}
+                  label={`equipo 1, set ${i + 1}`} color={gana === 2 ? 'text-secondary' : 'text-white'} />
+                <Contador value={s.s2} onChange={(x) => updateSet(i, 's2', x)} disabled={i >= nPlayable}
+                  label={`equipo 2, set ${i + 1}`} color={gana === 1 ? 'text-secondary' : 'text-white'} />
+              </Fragment>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 items-center">
+          {equipo(row1, 'text-brand')}
+          <Contador ancho {...unico(1)} label="equipo 1" color="text-white" />
+          {equipo(row2, 'text-cyan')}
+          <Contador ancho {...unico(2)} label="equipo 2" color="text-white" />
+        </div>
+      )}
 
       {setsFormat === 3 && (sw1 >= 2 || sw2 >= 2) && (
         <p className="font-mono text-[11px] text-muted tracking-widest mt-2.5">

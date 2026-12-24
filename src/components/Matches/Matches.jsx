@@ -1,6 +1,6 @@
 /* eslint-disable react-hooks/exhaustive-deps */
 import { useState, useEffect } from "react";
-import { expandPair, emptyForm, localDateStr, getPairLabel, visibleSetsCount, scoreFromSets, groupMatchesByDate, courtIdDe } from "../../utils/helpers";
+import { expandPair, emptyForm, localDateStr, getPairLabel, visibleSetsCount, scoreFromSets, groupMatchesByDate, courtIdDe, hayCalendario } from "../../utils/helpers";
 import LiveMatchCard from "../Live/LiveMatchCard";
 import { liveEntries } from "../../utils/live";
 import MatchCard from "./MatchCard";
@@ -10,6 +10,7 @@ import ScheduledCard from "./ScheduledCard";
 import ScheduleForm from "./ScheduleForm";
 import FechaBar from "./FechaBar";
 import ArmarFecha from "./ArmarFecha";
+import { fechaSinConfirmar, descartarFecha } from "../../utils/borrador";
 import Modal from "../shared/Modal";
 import { esTemporada, fechaEnCurso, rangoDeFecha, libresDeFecha } from "../../utils/fechas";
 import ShareFixtureModal from "../shared/ShareFixtureModal";
@@ -19,6 +20,9 @@ import { esCopaZonas, gruposArmados } from "../../utils/copa";
 const EMPTY_TIMER = { startedAt: null, stoppedAt: null };
 const getLiveKey  = (id) => `live_${id}`;
 const genId       = () => Math.random().toString(36).slice(2, 7);
+
+// Lleva la vista hasta lo que se acaba de abrir.
+const irA = (id) => setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
 
 export default function Matches({
   tournament, isOwner, categoryName, myPlayerIds = [],
@@ -35,7 +39,9 @@ export default function Matches({
   const [fechaSel, setFechaSel] = useState(() => fechaEnCurso(fechas));
   const fecha = temporada ? (fechas.find((f) => f.number === fechaSel) ?? null) : null;
   // 'nueva' arma la fecha siguiente; 'editar' cambia la elegida.
-  const [armando, setArmando] = useState(null);
+  const [armando, setArmando] = useState(() => (
+    canEdit && temporada && !sinGrupos && !tournament.bracket && fechaSinConfirmar(tournament) ? 'nueva' : null
+  ));
   const [confirmDeshacer, setConfirmDeshacer] = useState(false);
 
   useEffect(() => {
@@ -136,7 +142,9 @@ export default function Matches({
   }
 
   function addNewMatch() {
-    setLiveMatches((prev) => [...prev, { id: genId(), form: emptyForm(), timer: EMPTY_TIMER }]);
+    const id = genId();
+    setLiveMatches((prev) => [...prev, { id, form: emptyForm(), timer: EMPTY_TIMER }]);
+    irA(`borrador-${id}`);
   }
 
   // Empezar: el partido pasa a vivir en el servidor y el borrador se cierra.
@@ -323,12 +331,8 @@ export default function Matches({
   const sorted = [...tournament.matches]
     .filter((m) => !temporada || m.round === fechaSel)
     .sort(porNumeroDesc(tournament));
-  // Los ids del fixture que ahora mismo están abiertos en un formulario. Un
-  // partido no puede estar a la vez "por jugar" y "cargándose": mientras tenga
-  // su tarjeta de carga abierta, sale de PRÓXIMOS.
-  const idsAbiertos = new Set(
-    [...liveMatches.map((lm) => lm.form?.scheduledId), ...vivos.map((e) => e.scheduledId)].filter(Boolean),
-  );
+  // Lo que está en juego sale de Próximos; lo que se está cargando se abre en su lugar.
+  const idsAbiertos = new Set(vivos.map((e) => e.scheduledId).filter(Boolean));
   const ordenFecha = (x) => `${x.scheduled_date ?? '9999'} ${x.scheduled_at ?? '99'}`;
   const programados = (tournament.scheduled_matches ?? [])
     .filter((sm) => !idsAbiertos.has(sm.id))
@@ -339,6 +343,38 @@ export default function Matches({
   // El partido del que mira, para que el fixture le resuelva cuál es el suyo.
   const esMio = (sm) => myPlayerIds.length > 0
     && [...sm.team1, ...sm.team2].some((id) => myPlayerIds.includes(id));
+  const idsProgramados = new Set(programados.map((sm) => sm.id));
+
+  const renderBorrador = (liveMatch) => (
+    <div key={liveMatch.id} id={`borrador-${liveMatch.id}`} className="scroll-mt-24">
+      <MatchForm
+        form={liveMatch.form}
+        setForm={(updater) => handleFormChange(liveMatch.id, updater)}
+        tournament={tournament}
+        onSave={() => handleSaveMatch(liveMatch.id)}
+        onCancel={() => handleCancelMatch(liveMatch.id)}
+        isEditing={false}
+        timerState={EMPTY_TIMER}
+        onTimerChange={(t) => { if (t?.startedAt) empezarAhora(liveMatch.id); }}
+        onEmpezar={() => empezarAhora(liveMatch.id)}
+        onProgramar={() => programarDesdeForm(liveMatch.id)}
+      />
+    </div>
+  );
+  const renderProgramar = (sm) => (
+    <ScheduleForm
+      key={sm?.id ?? 'nuevo'}
+      tournament={tournament}
+      scheduled={sm}
+      fecha={temporada ? fecha : null}
+      onSave={async (data) => {
+        if (sm) await onEditScheduled(sm.id, data);
+        else await onAddScheduled(data);
+        setScheduling(null);
+      }}
+      onCancel={() => setScheduling(null)}
+    />
+  );
 
   return (
     <div>
@@ -383,11 +419,11 @@ export default function Matches({
       <div className="flex justify-between items-center gap-2 flex-wrap mb-4">
         <h2 className="m-0 font-condensed font-semibold text-[15px] text-white">Partidos</h2>
         <div className="flex gap-2 flex-wrap justify-end min-w-0">
-          {sorted.length > 0 && (
+          {hayCalendario(tournament) && (
             <button
               onClick={() => setShareFixture(true)}
-              title="Compartir partidos"
-              aria-label="Compartir partidos"
+              title="Compartir el calendario"
+              aria-label="Compartir el calendario"
               className="inline-flex items-center gap-2 bg-transparent text-content border border-border-strong px-3 py-2.5 font-sans text-[13px] cursor-pointer rounded-sm hover:text-white transition-colors"
             >
               <Share2 size={15} /> Compartir
@@ -435,7 +471,7 @@ export default function Matches({
             if (res?.fecha) setFechaSel(res.fecha.number);
           }}
           onDelete={() => setConfirmDeshacer(true)}
-          onCancel={() => setArmando(null)}
+          onCancel={() => { if (armando === 'nueva') descartarFecha(tournament); setArmando(null); }}
         />
       )}
 
@@ -484,37 +520,9 @@ export default function Matches({
       )}
 
       {/* Borradores de carga */}
-      {canEdit && liveMatches.map((liveMatch) => (
-        <div key={liveMatch.id} id={`borrador-${liveMatch.id}`} className="scroll-mt-24">
-        <MatchForm
-          form={liveMatch.form}
-          setForm={(updater) => handleFormChange(liveMatch.id, updater)}
-          tournament={tournament}
-          onSave={() => handleSaveMatch(liveMatch.id)}
-          onCancel={() => handleCancelMatch(liveMatch.id)}
-          isEditing={false}
-          timerState={EMPTY_TIMER}
-          onTimerChange={(t) => { if (t?.startedAt) empezarAhora(liveMatch.id); }}
-          onEmpezar={() => empezarAhora(liveMatch.id)}
-          onProgramar={() => programarDesdeForm(liveMatch.id)}
-        />
-        </div>
-      ))}
+      {canEdit && liveMatches.filter((lm) => !idsProgramados.has(lm.form?.scheduledId)).map(renderBorrador)}
 
-      {/* El formulario de programar: equipos, cancha y hora, sin resultado. */}
-      {scheduling && (
-        <ScheduleForm
-          tournament={tournament}
-          scheduled={scheduling.nuevo ? null : scheduling}
-          fecha={temporada ? fecha : null}
-          onSave={async (data) => {
-            if (scheduling.nuevo) await onAddScheduled(data);
-            else await onEditScheduled(scheduling.id, data);
-            setScheduling(null);
-          }}
-          onCancel={() => setScheduling(null)}
-        />
-      )}
+      {scheduling?.nuevo && renderProgramar(null)}
 
       {/* PRÓXIMOS — lo que todavía no se jugó. Para el que viene a jugar es la
           respuesta a "¿contra quién y en qué cancha?"; para el organizador, la
@@ -529,8 +537,11 @@ export default function Matches({
             </span>
           </div>
           <div className="flex flex-col gap-2.5">
-            {programados.map((sm) => (
-              <ScheduledCard
+            {programados.map((sm) => {
+              const borrador = canEdit && liveMatches.find((lm) => lm.form?.scheduledId === sm.id);
+              if (borrador) return renderBorrador(borrador);
+              if (scheduling?.id === sm.id) return renderProgramar(sm);
+              return <ScheduledCard
                 key={sm.id}
                 match={sm}
                 tournament={tournament}
@@ -540,8 +551,8 @@ export default function Matches({
                 onCargar={() => abrirProgramado(sm, false)}
                 onEdit={() => setScheduling(sm)}
                 onDelete={() => setConfirmUnschedule(sm.id)}
-              />
-            ))}
+              />;
+            })}
           </div>
         </div>
       )}

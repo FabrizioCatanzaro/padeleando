@@ -4,6 +4,7 @@ import { getPairLabel } from '../../utils/helpers';
 import { parejaDeEquipo } from '../../utils/fechas';
 import { TEAM_SELECT_CLS } from './MatchForm';
 import { esCopa, grupoNombre } from '../../utils/copa';
+import { leerBorrador, guardarBorrador, borrarBorrador, claveFecha, firmaFecha } from '../../utils/borrador';
 
 const sumarDias = (iso, n) => {
   if (!iso) return '';
@@ -20,14 +21,16 @@ export default function ArmarFecha({ tournament, fecha = null, esUltima = false,
   const jugados = editando ? tournament.matches.filter((m) => m.round === fecha.number).length : 0;
   const propios = editando ? (tournament.scheduled_matches ?? []).filter((s) => s.round === fecha.number) : [];
 
-  const [inicio, setInicio] = useState(() => (editando ? fecha.start_date : sumarDias(anterior?.start_date, 7)));
-  const [fin, setFin] = useState(() => (editando ? (fecha.end_date ?? '') : sumarDias(anterior?.end_date, 7)));
-  const [modo, setModo] = useState(editando ? 'mano' : 'azar');
+  const firma = firmaFecha(tournament);
+  const [guardada] = useState(() => (editando ? null : leerBorrador(claveFecha(tournament.id), firma)));
+  const [inicio, setInicio] = useState(() => (editando ? fecha.start_date : guardada?.inicio ?? sumarDias(anterior?.start_date, 7)));
+  const [fin, setFin] = useState(() => (editando ? (fecha.end_date ?? '') : guardada?.fin ?? sumarDias(anterior?.end_date, 7)));
+  const [modo, setModo] = useState(editando ? 'mano' : guardada?.modo ?? 'azar');
   const [cruces, setCruces] = useState(() => (editando
     ? propios.map((s) => [parejaDeEquipo(s.team1, tournament.pairs) ?? '', parejaDeEquipo(s.team2, tournament.pairs) ?? ''])
-    : []));
-  const [libres, setLibres] = useState([]);
-  const [avisos, setAvisos] = useState([]);
+    : guardada?.cruces ?? []));
+  const [libres, setLibres] = useState(guardada?.libres ?? []);
+  const [avisos, setAvisos] = useState(guardada?.avisos ?? []);
   const [error, setError] = useState(null);
   const [cargando, setCargando] = useState(false);
   const [guardando, setGuardando] = useState(false);
@@ -56,7 +59,12 @@ export default function ArmarFecha({ tournament, fecha = null, esUltima = false,
   }
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { if (!editando) sortear(); }, []);
+  useEffect(() => { if (!editando && !guardada) sortear(); }, []);
+
+  useEffect(() => {
+    if (editando || (modo === 'azar' && cruces.length === 0)) return;
+    guardarBorrador(claveFecha(tournament.id), firma, { inicio, fin, modo, cruces, libres, avisos });
+  }, [editando, tournament.id, firma, inicio, fin, modo, cruces, libres, avisos]);
 
   // A mano, la fecha nueva se revisa en el servidor a medida que cambia.
   const completos = cruces.filter(([a, b]) => a && b);
@@ -122,6 +130,7 @@ export default function ArmarFecha({ tournament, fecha = null, esUltima = false,
       if (!editando) Object.assign(body, { mode: 'manual', crosses: completos });
       else if (cambiaronCruces && jugados === 0) body.crosses = completos;
       await onSave(editando ? number : null, body);
+      if (!editando) borrarBorrador(claveFecha(tournament.id));
     } catch (e) {
       setError(e.message);
       setGuardando(false);

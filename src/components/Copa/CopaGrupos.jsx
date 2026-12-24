@@ -1,14 +1,19 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Shuffle, Star, Undo2, Check, Users, Minus, Plus } from "lucide-react";
 import { getPairLabel } from "../../utils/helpers";
 import {
   grupoNombre, tablasPorGrupo, gruposArmados, copaMinPairs, copaConfigBody, ZONA_MIN_PAIRS, ZONA_MAX_PAIRS, ZONAS_MIN, ZONAS_MAX,
 } from "../../utils/copa";
+import { leerBorrador, guardarBorrador, borrarBorrador } from "../../utils/borrador";
 import { PairAvatar } from "../shared/PlayerAvatar";
 import Btn from "../shared/Btn";
 import Modal from "../shared/Modal";
 
 const activa = (p) => p.status !== 'withdrawn';
+
+const claveGrupos = (id) => `padeleando:grupos:${id}`;
+const claveUbicar = (id) => `padeleando:ubicar:${id}`;
+const idsDe = (pairs) => pairs.map((p) => p.id).sort().join(',');
 
 function Pareja({ tournament, pairId, size = 22 }) {
   const pair = tournament.pairs.find((p) => p.id === pairId);
@@ -108,13 +113,23 @@ function ArmarGrupos({ tournament, onSorteo, onSave }) {
   const config = tournament.copa_config;
   const zonas = config.zonas;
   const activas = tournament.pairs.filter(activa);
-  const [cabezas, setCabezas] = useState(() => activas.filter((p) => p.cabeza_serie != null)
-    .sort((a, b) => a.cabeza_serie - b.cabeza_serie).map((p) => p.id));
-  const [asignacion, setAsignacion] = useState(() => Object.fromEntries(activas.filter((p) => p.zona != null).map((p) => [p.id, p.zona])));
-  const [avisos, setAvisos] = useState([]);
+  // El sorteo sin confirmar vive en este navegador; con otras parejas u otra cantidad de grupos quedan solo las cabezas.
+  const [guardado] = useState(() => leerBorrador(claveGrupos(tournament.id), 'v1'));
+  const parejas = idsDe(activas);
+  const sorteoVigente = guardado?.zonas === zonas && guardado?.parejas === parejas;
+  const [cabezas, setCabezas] = useState(() => guardado?.cabezas?.filter((id) => activas.some((p) => p.id === id))
+    ?? activas.filter((p) => p.cabeza_serie != null).sort((a, b) => a.cabeza_serie - b.cabeza_serie).map((p) => p.id));
+  const [asignacion, setAsignacion] = useState(() => (sorteoVigente
+    ? guardado.asignacion
+    : Object.fromEntries(activas.filter((p) => p.zona != null).map((p) => [p.id, p.zona]))));
+  const [avisos, setAvisos] = useState(() => (sorteoVigente ? guardado.avisos : []));
   const [error, setError] = useState(null);
   const [cargando, setCargando] = useState(false);
   const [guardando, setGuardando] = useState(false);
+
+  useEffect(() => {
+    guardarBorrador(claveGrupos(tournament.id), 'v1', { cabezas, asignacion, avisos, zonas, parejas });
+  }, [tournament.id, cabezas, asignacion, avisos, zonas, parejas]);
 
   const minimo = copaMinPairs(config);
   const maximo = zonas * ZONA_MAX_PAIRS;
@@ -142,6 +157,7 @@ function ArmarGrupos({ tournament, onSorteo, onSave }) {
     setError(null);
     try {
       await onSave(activas.map((p) => ({ pair_id: p.id, zona: asignacion[p.id] })), cabezas);
+      borrarBorrador(claveGrupos(tournament.id));
     } catch (e) {
       setError(e.data?.errors?.join(' · ') ?? e.message);
       setGuardando(false);
@@ -241,7 +257,8 @@ function ArmarGrupos({ tournament, onSorteo, onSave }) {
 // Parejas confirmadas después del sorteo: el organizador las ubica en un grupo.
 function UbicarNuevas({ tournament, nuevas, onSave }) {
   const zonas = tournament.copa_config.zonas;
-  const [destino, setDestino] = useState(() => Object.fromEntries(nuevas.map((p) => [p.id, 1])));
+  const firma = `${zonas}|${idsDe(nuevas)}`;
+  const [destino, setDestino] = useState(() => leerBorrador(claveUbicar(tournament.id), firma) ?? {});
   const [error, setError] = useState(null);
   const [guardando, setGuardando] = useState(false);
   async function guardar() {
@@ -249,7 +266,8 @@ function UbicarNuevas({ tournament, nuevas, onSave }) {
     setError(null);
     try {
       const activas = tournament.pairs.filter(activa);
-      await onSave(activas.map((p) => ({ pair_id: p.id, zona: p.zona ?? destino[p.id] })));
+      await onSave(activas.map((p) => ({ pair_id: p.id, zona: p.zona ?? destino[p.id] ?? 1 })));
+      borrarBorrador(claveUbicar(tournament.id));
     } catch (e) {
       setError(e.data?.errors?.join(' · ') ?? e.message);
       setGuardando(false);
@@ -264,8 +282,12 @@ function UbicarNuevas({ tournament, nuevas, onSave }) {
           <li key={p.id} className="flex items-center gap-2">
             <span className="flex-1 min-w-0 text-[14px] text-white"><Pareja tournament={tournament} pairId={p.id} /></span>
             <select
-              aria-label="Grupo" value={destino[p.id]}
-              onChange={(e) => setDestino((prev) => ({ ...prev, [p.id]: Number(e.target.value) }))}
+              aria-label="Grupo" value={destino[p.id] ?? 1}
+              onChange={(e) => {
+                const next = { ...destino, [p.id]: Number(e.target.value) };
+                setDestino(next);
+                guardarBorrador(claveUbicar(tournament.id), firma, next);
+              }}
               className="h-9 bg-base border border-border-strong text-white px-2 rounded-md text-[13px] outline-none cursor-pointer"
             >
               {Array.from({ length: zonas }, (_, z) => <option key={z} value={z + 1}>{grupoNombre(z + 1)}</option>)}
